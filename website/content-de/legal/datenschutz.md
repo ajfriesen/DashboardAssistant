@@ -1,8 +1,7 @@
 ---
-icon: lucide/shield-check
+title: Datenschutzerklärung
+weight: 2
 ---
-
-# Datenschutzerklärung
 
 ## Verantwortlicher
 
@@ -15,7 +14,7 @@ Deutschland
 
 E-Mail: andrej@dashboardassistant.org
 
-## Überblick
+## Überblick {#uberblick}
 
 Diese Website ist eine reine Dokumentationsseite. Es gibt **kein Kontaktformular, keinen
 Newsletter, keine Benutzerkonten und keine Cookies**. Es werden keine Daten von Ihnen
@@ -25,7 +24,7 @@ Verarbeitet werden lediglich die Daten, die beim Abruf der Seite technisch anfal
 eine cookiefreie, pseudonymisierte Reichweitenmessung auf eigener Infrastruktur.
 Beides ist nachfolgend beschrieben.
 
-## Hosting: GitHub Pages
+## Hosting: GitHub Pages {#hosting-github-pages}
 
 Diese Website wird bei GitHub Pages gehostet, einem Dienst der GitHub, Inc., 88 Colin P.
 Kelly Jr. Street, San Francisco, CA 94107, USA, einem Tochterunternehmen der Microsoft
@@ -85,12 +84,11 @@ Es werden **keine Cookies gesetzt**, kein Fingerprinting betrieben und keine
 websiteübergreifenden oder geräteübergreifenden Kennungen vergeben. Eine Sitzungsaufzeichnung
 („Session Replay") findet nicht statt.
 
-!!! note "Einordnung"
-
-    Die so erhobenen Daten sind **pseudonymisiert, nicht vollständig anonym**: solange der
-    monatliche Salt gilt, ließe sich die Sitzungskennung theoretisch derselben Person
-    zuordnen. Diese Verarbeitung wird deshalb hier als Verarbeitung personenbezogener
-    Daten behandelt und nicht als anonyme Statistik ausgewiesen.
+> [!NOTE] Einordnung
+> Die so erhobenen Daten sind **pseudonymisiert, nicht vollständig anonym**: solange der
+> monatliche Salt gilt, ließe sich die Sitzungskennung theoretisch derselben Person
+> zuordnen. Diese Verarbeitung wird deshalb hier als Verarbeitung personenbezogener
+> Daten behandelt und nicht als anonyme Statistik ausgewiesen.
 
 ### Rechtsgrundlage und Widerspruch
 
@@ -108,7 +106,7 @@ Unabhängig davon können Sie der Reichweitenmessung jederzeit widersprechen (Ar
 Die Einstellung wird lokal in Ihrem Browser gespeichert und gilt nur für dieses Gerät und
 diesen Browser:
 
-<div class="da-privacy-optout" data-lang="de" markdown="1">
+<div class="da-privacy-optout" data-lang="de">
 Ohne JavaScript können Sie widersprechen, indem Sie in der Entwicklerkonsole Ihres Browsers
 `localStorage.setItem('umami.disabled', '1')` ausführen.
 </div>
@@ -164,7 +162,7 @@ The only processing that takes place is the data technically required to serve t
 plus cookieless, pseudonymised audience measurement on my own infrastructure.
 Both are described below.
 
-## Hosting: GitHub Pages
+## Hosting: GitHub Pages {#hosting-github-pages_1}
 
 This website is hosted on GitHub Pages, a service of GitHub, Inc., 88 Colin P. Kelly Jr.
 Street, San Francisco, CA 94107, USA, a subsidiary of Microsoft Corporation.
@@ -221,12 +219,11 @@ the user agent, a server-side secret and a rotating salt. By default the salt ro
 **No cookies are set**, no fingerprinting is performed, and no cross-site or cross-device
 identifiers are assigned. No session replay takes place.
 
-!!! note "How this should be read"
-
-    The data collected this way is **pseudonymised, not fully anonymous**: while a given
-    month's salt is in force, the session identifier could in principle be attributed to
-    the same person. This processing is therefore treated here as processing of personal
-    data, rather than presented as anonymous statistics.
+> [!NOTE] How this should be read
+> The data collected this way is **pseudonymised, not fully anonymous**: while a given
+> month's salt is in force, the session identifier could in principle be attributed to
+> the same person. This processing is therefore treated here as processing of personal
+> data, rather than presented as anonymous statistics.
 
 ### Legal basis and objection
 
@@ -244,7 +241,7 @@ Independently of that, you may object to audience measurement at any time (Art. 
 The setting is stored locally in your browser and applies only to this device and this
 browser:
 
-<div class="da-privacy-optout" data-lang="en" markdown="1">
+<div class="da-privacy-optout" data-lang="en">
 Without JavaScript, you can object by running
 `localStorage.setItem('umami.disabled', '1')` in your browser's developer console.
 </div>

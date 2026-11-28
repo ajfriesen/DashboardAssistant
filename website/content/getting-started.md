@@ -1,29 +1,29 @@
 ---
-icon: lucide/rocket
+title: Getting Started
+sidebar:
+  hide: true
 ---
-
-# Getting Started
 
 Going from a spare mini-PC or Raspberry Pi to a working Home Assistant dashboard
 takes four steps. Follow them in order.
 
-## Pick your image { #download }
+## Pick your image {#download}
 
 There is one image per board. **Copy address** puts the address of yours on the
 clipboard; you paste it into the flashing tool in the next step.
 
 | Board | Image | |
 |---|---|---|
-| x86_64 (mini-PC, NUC) | [`dashboard-assistant-x86_64-1.3.1.raw.xz`](https://download.dashboardassistant.org/release/x86_64/dashboard-assistant-x86_64-1.3.1.raw.xz) | <button type="button" class="da-btn da-btn--ghost da-btn--compact" data-clipboard-text="https://download.dashboardassistant.org/release/x86_64/dashboard-assistant-x86_64-1.3.1.raw.xz">:lucide-copy: Copy address</button> |
-| Raspberry Pi 4 | [`dashboard-assistant-rpi4-1.3.1.raw.xz`](https://download.dashboardassistant.org/release/rpi4/dashboard-assistant-rpi4-1.3.1.raw.xz) | <button type="button" class="da-btn da-btn--ghost da-btn--compact" data-clipboard-text="https://download.dashboardassistant.org/release/rpi4/dashboard-assistant-rpi4-1.3.1.raw.xz">:lucide-copy: Copy address</button> |
-| Raspberry Pi 5 | [`dashboard-assistant-rpi5-1.3.1.raw.xz`](https://download.dashboardassistant.org/release/rpi5/dashboard-assistant-rpi5-1.3.1.raw.xz) | <button type="button" class="da-btn da-btn--ghost da-btn--compact" data-clipboard-text="https://download.dashboardassistant.org/release/rpi5/dashboard-assistant-rpi5-1.3.1.raw.xz">:lucide-copy: Copy address</button> |
+| x86_64 (mini-PC, NUC) | [`dashboard-assistant-x86_64-1.3.1.raw.xz`](https://download.dashboardassistant.org/release/x86_64/dashboard-assistant-x86_64-1.3.1.raw.xz) | <button type="button" class="da-btn da-btn--ghost da-btn--compact" data-clipboard-text="https://download.dashboardassistant.org/release/x86_64/dashboard-assistant-x86_64-1.3.1.raw.xz">{{< icon "copy" >}} Copy address</button> |
+| Raspberry Pi 4 | [`dashboard-assistant-rpi4-1.3.1.raw.xz`](https://download.dashboardassistant.org/release/rpi4/dashboard-assistant-rpi4-1.3.1.raw.xz) | <button type="button" class="da-btn da-btn--ghost da-btn--compact" data-clipboard-text="https://download.dashboardassistant.org/release/rpi4/dashboard-assistant-rpi4-1.3.1.raw.xz">{{< icon "copy" >}} Copy address</button> |
+| Raspberry Pi 5 | [`dashboard-assistant-rpi5-1.3.1.raw.xz`](https://download.dashboardassistant.org/release/rpi5/dashboard-assistant-rpi5-1.3.1.raw.xz) | <button type="button" class="da-btn da-btn--ghost da-btn--compact" data-clipboard-text="https://download.dashboardassistant.org/release/rpi5/dashboard-assistant-rpi5-1.3.1.raw.xz">{{< icon "copy" >}} Copy address</button> |
 
 There is nothing to download by hand: the flashing tool fetches the image
 itself. To keep a copy of the file anyway, follow the link in the table.
 x86_64 machines need to boot **UEFI**; see the
 [x86_64 requirements](hardware-support/x86.md).
 
-## 1. Flash the image { #flash }
+## 1. Flash the image {#flash}
 
 Flashing writes the image to the disk the device will boot from: an SD card for
 a Raspberry Pi, the SSD or internal disk for an x86_64 machine. Connect that
@@ -32,63 +32,66 @@ NVMe/USB enclosure. If the disk cannot come out of an x86_64 machine,
 [flash it from a live USB](hardware-support/x86.md#installing-onto-an-internal-disk)
 instead.
 
-!!! warning "Flashing erases the disk"
-    Everything on the SD card or disk you pick is overwritten. Unplug other USB
-    drives and card readers first, so the right one is the only choice.
+> [!WARNING] Flashing erases the disk
+> Everything on the SD card or disk you pick is overwritten. Unplug other USB
+> drives and card readers first, so the right one is the only choice.
 
 The steps are the same on Windows, macOS and Linux.
 
 1. Download [balenaEtcher](https://etcher.balena.io/) and start it.
 2. Choose **Flash from URL**.
 
-    ![balenaEtcher's start screen, with the Flash from URL button highlighted](img/etcher-flash-from-url.png){ width="640" loading=lazy }
+    ![balenaEtcher's start screen, with the Flash from URL button highlighted](/img/etcher-flash-from-url.png)
+    {width="640"}
 
 3. Paste the address of your board's image and choose **OK**.
 
-    ![balenaEtcher's Use Image URL dialog with the address of an image pasted in](img/etcher-image-url.png){ width="640" loading=lazy }
+    ![balenaEtcher's Use Image URL dialog with the address of an image pasted in](/img/etcher-image-url.png)
+    {width="640"}
 
 4. Choose **Select target**, tick the SD card or disk to write to, and confirm
    with **Select**. Etcher hides the disk your computer runs from, so what is
    listed is what you plugged in.
 
-    ![balenaEtcher's target list with one removable drive ticked](img/etcher-select-target.png){ width="640" loading=lazy }
+    ![balenaEtcher's target list with one removable drive ticked](/img/etcher-select-target.png)
+    {width="640"}
 
 5. Check that the image and the target are the ones you mean, then choose
    **Flash!**. Etcher downloads the image, writes it and checks the result.
    The image is several GB, so this takes a while.
 
-    ![balenaEtcher with the image and the target chosen and the Flash! button enabled](img/etcher-flash.png){ width="640" loading=lazy }
+    ![balenaEtcher with the image and the target chosen and the Flash! button enabled](/img/etcher-flash.png)
+    {width="640"}
 
 If flashing stops partway, start it again.
 
 On Ethernet, move the disk into the target machine (or leave it in place) and
 boot it. For Wi-Fi, write a seed file first.
 
-??? info "Raspberry Pi 4: check your bootloader EEPROM"
+> [!NOTE]- Raspberry Pi 4: check your bootloader EEPROM
+> Pi 5 boards need nothing special. A **Raspberry Pi 4** does: these images use a
+> GPT partition table, which the Pi 4's bootloader only understands from the
+> September 2020 EEPROM onwards. Any board bought since late 2020, or that has
+> ever run a recent Raspberry Pi OS, is already fine.
+>
+> If a Pi 4 shows no sign of life after flashing, check its bootloader from a
+> Raspberry Pi OS card:
+>
+> ```bash
+> vcgencmd bootloader_version
+> ```
+>
+> and update it if the date is older than `2020/09/14`:
+>
+> ```bash
+> sudo rpi-eeprom-update -a && sudo reboot
+> ```
+>
+> This has to be done from a Raspberry Pi OS card, not from ours: the EEPROM
+> recovery file is read by a part of the chip that predates GPT support entirely,
+> so a Dashboard Assistant card cannot repair a board that cannot boot it.
 
-    Pi 5 boards need nothing special. A **Raspberry Pi 4** does: these images use a
-    GPT partition table, which the Pi 4's bootloader only understands from the
-    September 2020 EEPROM onwards. Any board bought since late 2020, or that has
-    ever run a recent Raspberry Pi OS, is already fine.
-
-    If a Pi 4 shows no sign of life after flashing, check its bootloader from a
-    Raspberry Pi OS card:
-
-    ```bash
-    vcgencmd bootloader_version
-    ```
-
-    and update it if the date is older than `2020/09/14`:
-
-    ```bash
-    sudo rpi-eeprom-update -a && sudo reboot
-    ```
-
-    This has to be done from a Raspberry Pi OS card, not from ours: the EEPROM
-    recovery file is read by a part of the chip that predates GPT support entirely,
-    so a Dashboard Assistant card cannot repair a board that cannot boot it.
-
-## 2. Get it on your network { #seed-file }
+## 2. Get it on your network {#seed-file}
 
 On Ethernet there is nothing to do; skip to [step 3](#integration).
 
@@ -119,38 +122,43 @@ computer can read: the FIRMWARE partition, labelled **`ESP`** and mounted as
 and a **`dashboard-assistant.yaml.example`**, so you can copy the example, drop
 the `.example`, and edit it. Put the file in the partition's root:
 
-=== "Linux"
+{{< tabs >}}
+{{< tab name="Linux" >}}
 
-    Linux desktops mount the btrfs root and leave the FIRMWARE partition
-    unmounted, because they treat an EFI system partition as part of the system.
-    Mount it yourself; it is the first partition, the 1 GiB one:
+Linux desktops mount the btrfs root and leave the FIRMWARE partition
+unmounted, because they treat an EFI system partition as part of the system.
+Mount it yourself; it is the first partition, the 1 GiB one:
 
-    ```sh
-    udisksctl mount -b /dev/sdX1
-    ```
+```sh
+udisksctl mount -b /dev/sdX1
+```
 
-    Replace `sdX` with the card or disk (`lsblk` lists it), copy the file to the
-    path `udisksctl` printed, and run `udisksctl unmount -b /dev/sdX1` before
-    you pull it.
+Replace `sdX` with the card or disk (`lsblk` lists it), copy the file to the
+path `udisksctl` printed, and run `udisksctl unmount -b /dev/sdX1` before
+you pull it.
 
-=== "macOS"
+{{< /tab >}}
+{{< tab name="macOS" >}}
 
-    Finder shows the FIRMWARE partition as a drive named **`ESP`**; the other
-    partition is btrfs, which macOS cannot read. Copy the file to the root of
-    `ESP` and eject the drive before you pull it.
+Finder shows the FIRMWARE partition as a drive named **`ESP`**; the other
+partition is btrfs, which macOS cannot read. Copy the file to the root of
+`ESP` and eject the drive before you pull it.
 
-=== "Windows"
+{{< /tab >}}
+{{< tab name="Windows" >}}
 
-    File Explorer shows the FIRMWARE partition as a drive named **`ESP`**; the
-    other partition is btrfs, which Windows cannot read. Copy the file to the
-    root of `ESP` and eject the drive before you pull it.
+File Explorer shows the FIRMWARE partition as a drive named **`ESP`**; the
+other partition is btrfs, which Windows cannot read. Copy the file to the
+root of `ESP` and eject the drive before you pull it.
 
-    !!! warning "Name the file exactly `dashboard-assistant.yaml`"
+> [!WARNING] Name the file exactly `dashboard-assistant.yaml`
+> "Hide extensions for known file types" makes
+> `dashboard-assistant.yaml.example` *look* like
+> `dashboard-assistant.yaml`. Turn extensions on before renaming, or the
+> device will not find the file.
 
-        "Hide extensions for known file types" makes
-        `dashboard-assistant.yaml.example` *look* like
-        `dashboard-assistant.yaml`. Turn extensions on before renaming, or the
-        device will not find the file.
+{{< /tab >}}
+{{< /tabs >}}
 
 **It is re-read when you change it.** The device records a checksum of the file
 it last imported, so:
@@ -161,31 +169,30 @@ it last imported, so:
 - **you leave it alone**: nothing is applied, on this or any later boot
 - **you delete it**: same thing. Deleting the file does not reset anything
 
-!!! warning "The file stays on the partition"
-    Importing does not delete it, and it carries your Wi-Fi password in plain
-    text, so anyone who pulls the card can read it. Delete it once the device is
-    set up if that matters where the device lives.
+> [!WARNING] The file stays on the partition
+> Importing does not delete it, and it carries your Wi-Fi password in plain
+> text, so anyone who pulls the card can read it. Delete it once the device is
+> set up if that matters where the device lives.
 
 If a device does not pick the file up, the usual cause is YAML indentation. The
 device cannot show you the parse error, so compare your file against the example
 above: two spaces per level, and every nested key under `wifi` indented below
 it.
 
-??? tip "Or use a USB stick"
-
-    Put `dashboard-assistant.yaml` in the root of a normal USB stick (any
-    filesystem the OS can mount) and plug it into a running device. Inserting
-    the stick triggers an import immediately, so you can move a device to
-    another network in the field without pulling its card.
-
-    Unlike the FIRMWARE partition, this applies **every time you plug the stick
-    in**, changed or not. There is no checksum involved.
-
-    !!! warning "Physical access = full trust"
-        Any USB stick carrying a `dashboard-assistant.yaml` is applied
-        automatically, and the file carries your Wi-Fi password in plain text.
-        Only use seed files on hardware and networks you control, and wipe the
-        stick afterwards.
+> [!TIP]- Or use a USB stick
+> Put `dashboard-assistant.yaml` in the root of a normal USB stick (any
+> filesystem the OS can mount) and plug it into a running device. Inserting
+> the stick triggers an import immediately, so you can move a device to
+> another network in the field without pulling its card.
+>
+> Unlike the FIRMWARE partition, this applies **every time you plug the stick
+> in**, changed or not. There is no checksum involved.
+>
+> > [!WARNING] Physical access = full trust
+> > Any USB stick carrying a `dashboard-assistant.yaml` is applied
+> > automatically, and the file carries your Wi-Fi password in plain text.
+> > Only use seed files on hardware and networks you control, and wipe the
+> > stick afterwards.
 
 Once the file is applied, the device joins your network and shows an "add me"
 screen until Home Assistant adds it.
@@ -195,7 +202,7 @@ seed file still sitting on its card on the next boot. That is usually what you
 want when re-deploying a device. When it is not, remove the file from the
 partition before resetting.
 
-## 3. Add it to Home Assistant { #integration }
+## 3. Add it to Home Assistant {#integration}
 
 The device is managed from Home Assistant through the **Dashboard Assistant**
 integration. Install it once and every device on your network shows up with its
@@ -228,7 +235,7 @@ If the card does not appear, Home Assistant cannot see the device's mDNS
 announcement, usually because the two are on different networks or VLANs. Add
 the device by its address instead: see [Devices on another VLAN](#vlans).
 
-### Devices on another VLAN { #vlans }
+### Devices on another VLAN {#vlans}
 
 Many people keep devices like this on their own network segment, an IoT VLAN
 for example. mDNS does not cross between segments, so Home Assistant does not
@@ -262,26 +269,26 @@ reflector or repeater).
 If the device's address changes, add it by its new address again: Home
 Assistant updates the existing entry instead of adding a second one.
 
-!!! note "A device only pairs once"
-    An already-paired device refuses to hand out its token again; that is what
-    keeps a stranger on your network from adopting your device. To pair it with
-    a new Home Assistant instance, press its **Factory reset** button first,
-    which also removes its entry. A device whose entry was deleted without a
-    reset has to be reflashed before it pairs again. See
-    [Recovery](about/use-cases.md#recovery).
+> [!NOTE] A device only pairs once
+> An already-paired device refuses to hand out its token again; that is what
+> keeps a stranger on your network from adopting your device. To pair it with
+> a new Home Assistant instance, press its **Factory reset** button first,
+> which also removes its entry. A device whose entry was deleted without a
+> reset has to be reflashed before it pairs again. See
+> [Recovery](about/use-cases.md#recovery).
 
-!!! info "The connection is encrypted"
-    Home Assistant talks to the display over TLS, and remembers the display's
-    certificate the first time it connects. Nothing on the wire is readable by
-    anyone else on your network, which matters most for the Home Assistant
-    login the display is given, since that is a credential to your Home
-    Assistant.
-
-    The certificate is the display's own, so there is nothing to buy, install or
-    renew. If you factory-reset the display it generates a new one, and its
-    Home Assistant entry stops with an error. That is expected after a reset:
-    delete the entry, and the display is discovered again and pairs. If you
-    have not just reset it, take a second look.
+> [!NOTE] The connection is encrypted
+> Home Assistant talks to the display over TLS, and remembers the display's
+> certificate the first time it connects. Nothing on the wire is readable by
+> anyone else on your network, which matters most for the Home Assistant
+> login the display is given, since that is a credential to your Home
+> Assistant.
+>
+> The certificate is the display's own, so there is nothing to buy, install or
+> renew. If you factory-reset the display it generates a new one, and its
+> Home Assistant entry stops with an error. That is expected after a reset:
+> delete the entry, and the display is discovered again and pairs. If you
+> have not just reset it, take a second look.
 
 Behind the scenes, the integration creates a dedicated **non-admin Home
 Assistant user** for the device (named after it, visible under
@@ -298,7 +305,7 @@ for **Dashboard Assistant** under **Installed**. Click **Update**, then restart 
 
 [![Open your Home Assistant instance and show what you installed from the Marketplace.](https://my.home-assistant.io/badges/marketplace_installed.svg)](https://my.home-assistant.io/redirect/marketplace_installed/)
 
-## 4. Choose the pages { #pages }
+## 4. Choose the pages {#pages}
 
 Open **Settings → Devices & services → Dashboard Assistant** and click
 **Configure**:
@@ -321,4 +328,5 @@ integration's entities, one-tap OS updates and rolling back if an update ever
 misbehaves. If something looks off, [Recovery](about/use-cases.md#recovery) covers rolling
 back and resetting the device.
 
-[Read the use cases&nbsp;→](about/use-cases.md){ .da-btn .da-btn--ghost }
+[Read the use cases&nbsp;→](about/use-cases.md)
+{.da-buttons .da-buttons--ghost}

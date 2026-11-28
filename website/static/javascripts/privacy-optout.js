@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Analytics opt-out control (website/content/legal/datenschutz.md)
+   Analytics opt-out control (website/content{,-de}/legal/datenschutz.md)
    --------------------------------------------------------------------------
    Renders the Art. 21 GDPR objection as a button instead of asking visitors to
    paste a snippet into their developer console.
@@ -10,17 +10,9 @@
    effect until the next page load. The copy below says so rather than
    pretending measurement resumed.
 
-   The site runs with `navigation.instant`, which swaps page content over XHR
-   instead of reloading. `document$` is the theme's ReplaySubject(1): it emits
-   on first load and again on every instant navigation, which is what keeps
-   this control alive when the page is reached from the footer link. It fires
-   repeatedly, so render() must be idempotent — it replaces each mount's
-   contents outright and binds a listener to a freshly created button.
-
-   This file is loaded via `extra_javascript`, which Zensical emits at the end
-   of <body> AFTER its own bundle. That ordering is why `document$` exists by
-   the time this runs; an inline <script> in the page body would run before the
-   bundle on a cold load and find it undefined.
+   Loaded with defer from layouts/_partials/custom/head-end.html, so it runs
+   once the page is parsed. Every page is a full page load; there is no
+   client-side navigation to re-render after.
    ========================================================================== */
 
 (function () {
@@ -145,11 +137,6 @@
     mountAll(mount);
   }
 
-  if (window.document$ && typeof window.document$.subscribe === "function") {
-    window.document$.subscribe(mountAll);
-  } else {
-    /* No instant navigation (or the theme bundle changed shape) — the control
-       still works on a normal page load. */
-    mountAll();
-  }
+  // Loaded with defer, so the page is parsed by the time this runs.
+  mountAll();
 })();

@@ -1,0 +1,15 @@
+# Strings for the German site. Menu entries are looked up by their identifier
+# in hugo.yaml; anything not here falls back to Hextra's own translations.
+copyright: "© 2026 Andrej Friesen · [Impressum](/de/legal/impressum/) · [Datenschutz](/de/legal/datenschutz/)"
+news: Neuigkeiten
+gettingStarted: Erste Schritte
+about: Über
+hardware: Hardware
+inAction: In Aktion
+sponsor: Sponsor
+business: Für Unternehmen
+# Alt-Texte für die Tablet-Diashow (layouts/_shortcodes/tablet.html).
+slide_home_assistant_light: Ein Home-Assistant-Dashboard im hellen Modus
+slide_home_assistant_dark: Ein Home-Assistant-Dashboard im dunklen Modus
+slide_keyboard: Die Bildschirmtastatur
+slide_random_website: Eine beliebige Website auf dem Panel

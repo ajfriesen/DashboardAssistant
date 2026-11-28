@@ -1,0 +1,404 @@
+/* ==========================================================================
+   Dashboard Assistant on Hextra
+   --------------------------------------------------------------------------
+   Hextra loads this file after its own stylesheet. It carries the brand into
+   the theme (colours, fonts) and styles the site's own components, which all
+   use `da-*` classes so they never collide with Hextra's `hx:` utilities.
+
+   THE ONE RULE: amber #E8A33D is a FILL colour, 2.2:1 on white. It never sets
+   text. Amber as text is --da-amber-ink (5.5:1 on white) or --da-amber-light
+   (10:1 on dark). Hextra sets links and the active sidebar entry in its
+   primary-600/700 shades, so the primary colour below is pitched so that
+   primary-600 is the ink, not the fill.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   Fonts: Outfit and JetBrains Mono, self-hosted from static/fonts/ so no
+   visitor IP is sent to Google (see legal/datenschutz). Both are variable
+   fonts, so each face declares a weight range. Outfit has no italic; browsers
+   synthesise an oblique. Licences: static/fonts/OFL-*.txt.
+   -------------------------------------------------------------------------- */
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: italic;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url("/fonts/jetbrains-mono-italic-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: italic;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url("/fonts/jetbrains-mono-italic-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url("/fonts/jetbrains-mono-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url("/fonts/jetbrains-mono-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Outfit";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/fonts/outfit-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Outfit";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/fonts/outfit-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* --------------------------------------------------------------------------
+   Brand tokens (static/brand/colors.css is the reference) and the theme.
+   -------------------------------------------------------------------------- */
+:root {
+  --da-amber: #E8A33D;      /* fills, primary buttons */
+  --da-amber-deep: #C4831F; /* pressed */
+  --da-amber-ink: #8F5F14;  /* amber as text */
+  --da-text: #23211D;
+  --da-text-muted: #5C574F;
+  --da-border: #DFDBD2;
+
+  /* Hextra's shades: primary-600 = lightness x 0.9 lands on the ink. */
+  --primary-hue: 37deg;
+  --primary-saturation: 75%;
+  --primary-lightness: 35%;
+
+  --hx-font-sans: "Outfit", ui-sans-serif, system-ui, sans-serif;
+  --hx-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.dark {
+  --da-amber-ink: #F5B95C;
+  --da-text: #F0EDE6;
+  --da-text-muted: #A39D93;
+  --da-border: #35322B;
+
+  /* In dark mode Hextra reads links from the lighter shades; amber-light. */
+  --primary-hue: 36deg;
+  --primary-saturation: 88%;
+  --primary-lightness: 66%;
+}
+
+/* The navbar title is the wordmark: Outfit 600, tracking -0.025em. */
+.hextra-nav-container a > span {
+  white-space: nowrap;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+
+/* Between the hamburger menu (below 768px) and a wide window, the menu needs
+   the room: the logo stays, the title goes. */
+@media (min-width: 768px) and (max-width: 1199px) {
+  .hextra-nav-container nav > a > span {
+    display: none;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Buttons. A paragraph of links with `{.da-buttons}` under it renders as
+   buttons: the first is the primary (amber fill, dark label), the rest ghost.
+   `{.da-buttons .da-buttons--ghost}` makes all of them ghost.
+   -------------------------------------------------------------------------- */
+.da-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+
+.da-buttons a,
+.da-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.65rem 1.25rem;
+  border: 1px solid var(--da-border);
+  border-radius: 9999px;
+  font-weight: 600;
+  color: var(--da-text) !important;
+  text-decoration: none !important;
+  background: transparent;
+  transition: transform 120ms ease, border-color 120ms ease, color 120ms ease, box-shadow 120ms ease;
+}
+
+.da-buttons a:hover,
+.da-btn:hover {
+  transform: translateY(-1px);
+  border-color: var(--da-amber-ink);
+  color: var(--da-amber-ink) !important;
+}
+
+.da-buttons:not(.da-buttons--ghost) a:first-child {
+  border-color: var(--da-amber);
+  color: #23211D !important; /* dark label on amber in both modes, 7.9:1 */
+  background: var(--da-amber);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--da-amber) 35%, transparent);
+}
+
+.da-buttons:not(.da-buttons--ghost) a:first-child:hover {
+  background: var(--da-amber-deep);
+  border-color: var(--da-amber-deep);
+}
+
+/* External-link arrows would crowd a button label. */
+.da-buttons a svg {
+  display: none;
+}
+
+/* The "Copy address" buttons in the image table on Getting Started
+   (javascripts/copy-address.js) and the analytics opt-out button
+   (javascripts/privacy-optout.js). */
+button.da-btn {
+  font: inherit;
+  cursor: pointer;
+  appearance: none;
+}
+
+.da-btn--compact {
+  padding: 0.15rem 0.6rem;
+  font-size: 0.875em;
+  white-space: nowrap;
+}
+
+.da-btn--compact .hextra-icon svg {
+  height: 1em;
+}
+
+.da-btn--copied {
+  border-color: var(--da-amber-ink);
+  color: var(--da-amber-ink) !important;
+}
+
+.da-privacy-optout__status {
+  margin-bottom: 0.6rem;
+  color: var(--da-text-muted);
+}
+
+/* --------------------------------------------------------------------------
+   Landing pages (home, For Business): hero with the tablet beside it, then
+   sections of Hextra feature cards.
+   -------------------------------------------------------------------------- */
+.da-hero {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3rem;
+  align-items: center;
+  width: 100%;
+  margin: 1rem 0 4rem;
+}
+
+.da-hero__text > * + * {
+  margin-top: 1.25rem;
+}
+
+@media (max-width: 960px) {
+  .da-hero {
+    grid-template-columns: 1fr;
+    gap: 2.5rem;
+  }
+}
+
+/* Accent words in a headline: ink, not fill. The headline's gradient is
+   clipped to the text, so the accent sets its own colour. */
+.da-accent {
+  color: var(--da-amber-ink);
+  -webkit-text-fill-color: var(--da-amber-ink);
+}
+
+.da-hero__hardware {
+  font-size: 0.85rem;
+  color: var(--da-text-muted);
+}
+
+.da-section {
+  width: 100%;
+  margin: 0 0 4rem;
+}
+
+.da-section-lead {
+  margin: 0.25rem 0 1.5rem;
+  font-size: 1.1rem;
+  color: var(--da-text-muted);
+}
+
+/* Running text on a landing page keeps a readable measure. */
+.da-prose > p:not(.da-section-lead) {
+  max-width: 42rem;
+  margin-top: 1rem;
+  line-height: 1.7;
+}
+
+/* --------------------------------------------------------------------------
+   Tablet mockup + crossfading screenshots (layouts/_shortcodes/tablet.html).
+   Tuned for four slides: change --da-slides, the delays and the keyframes
+   together.
+   -------------------------------------------------------------------------- */
+.da-tablet {
+  --da-slides: 4;
+  --da-slide-time: 6s;
+  position: relative;
+  width: 100%;
+  max-width: 560px;
+  margin-inline: auto;
+  padding: 3%;
+  border-radius: 1.4rem;
+  background: linear-gradient(150deg, #34343a 0%, #17171b 60%, #0e0e11 100%);
+  box-shadow:
+    0 2px 4px rgba(0, 0, 0, 0.4),
+    0 24px 55px -20px rgba(0, 0, 0, 0.55),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+
+/* Front-facing camera dot. */
+.da-tablet::before {
+  content: "";
+  position: absolute;
+  top: 1.6%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #3a3a44, #0b0b0e);
+}
+
+.da-tablet__screen {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1024 / 600; /* the screenshots' native size */
+  overflow: hidden;
+  border-radius: 0.35rem;
+  background: #000;
+}
+
+.da-tablet--portrait {
+  max-width: 340px;
+}
+
+.da-tablet--portrait .da-tablet__screen {
+  aspect-ratio: 600 / 1024;
+}
+
+.da-slide,
+.da-shot {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0 !important;
+  object-fit: cover;
+}
+
+.da-slide {
+  opacity: 0;
+  animation: da-fade calc(var(--da-slide-time) * var(--da-slides)) infinite;
+}
+
+.da-slide:nth-child(1) { animation-delay: calc(var(--da-slide-time) * 0); }
+.da-slide:nth-child(2) { animation-delay: calc(var(--da-slide-time) * 1); }
+.da-slide:nth-child(3) { animation-delay: calc(var(--da-slide-time) * 2); }
+.da-slide:nth-child(4) { animation-delay: calc(var(--da-slide-time) * 3); }
+
+@keyframes da-fade {
+  0%   { opacity: 0; }
+  4%   { opacity: 1; }
+  21%  { opacity: 1; }
+  25%  { opacity: 0; }
+  100% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .da-slide { animation: none; }
+  .da-slide:nth-child(1) { opacity: 1; }
+}
+
+/* A screenshot in a frame with a caption (In Action). */
+.da-tablet-figure {
+  margin: 2.5rem auto;
+}
+
+.da-tablet-figure figcaption {
+  margin-top: 1rem;
+  text-align: center;
+  color: var(--da-text-muted);
+}
+
+/* --------------------------------------------------------------------------
+   Click-to-play video (javascripts/video-embed.js): our copy of the
+   thumbnail with a play button, swapped for the YouTube player on click.
+   -------------------------------------------------------------------------- */
+.da-video {
+  margin: 1.5em 0;
+}
+
+.da-video__play,
+.da-video iframe {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  border-radius: 0.4rem;
+}
+
+.da-video__play {
+  position: relative;
+  padding: 0;
+  overflow: hidden;
+  cursor: pointer;
+  background: #000;
+}
+
+.da-video__play img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: 0 !important;
+  object-fit: cover;
+}
+
+.da-video__play::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 4.2rem;
+  height: 3rem;
+  transform: translate(-50%, -50%);
+  border-radius: 0.8rem;
+  background:
+    no-repeat center / 1.4rem
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='white' d='M7 4v16l13-8z'/%3E%3C/svg%3E"),
+    rgba(0, 0, 0, 0.75);
+  transition: background-color 0.15s;
+}
+
+.da-video__play:hover::after,
+.da-video__play:focus-visible::after {
+  background-color: #e00;
+}
+
+.da-video__note {
+  margin: 0.4em 0 0 !important;
+  font-size: 0.8em;
+  color: var(--da-text-muted);
+}

@@ -1,25 +1,28 @@
-# FAQ
+---
+title: FAQ
+weight: 3
+---
 
 Häufig gestellte Fragen:
 
-## Wird Android unterstützt? { #does-it-support-android }
+## Wird Android unterstützt? {#does-it-support-android}
 
 Nein.
 
-## Kann ich mich per SSH auf dem Gerät anmelden? { #can-i-ssh-into-the-device }
+## Kann ich mich per SSH auf dem Gerät anmelden? {#can-i-ssh-into-the-device}
 
 Nein. Dashboard Assistant ist eine Appliance, also ein fertiges Gerät, und kein
 weiterer PC, um den du dich kümmern musst. Das Image hat überhaupt keinen
 SSH-Server; alles, was du mit dem Gerät tun musst, erledigst du aus Home Assistant.
 
-## Kann ich Musik abspielen? { #can-i-play-music }
+## Kann ich Musik abspielen? {#can-i-play-music}
 
 Ja. Jedes Gerät bringt einen [Sendspin](https://www.sendspin-audio.com/)-Player
 mit. Damit taucht es in Music Assistant als Lautsprecher auf, auf dem du Musik
 abspielen kannst – allein oder synchron mit deinen anderen Lautsprechern. Siehe
 [Multiroom-Audio](use-cases.md#audio).
 
-## Warum noch ein Kiosk-OS? { #why-another-kiosk-os }
+## Warum noch ein Kiosk-OS? {#why-another-kiosk-os}
 
 Die meisten „Wandtablet“-Aufbauten sind ein Stapel aus Handgriffen: Sperrbildschirm
 abschalten, einen Kiosk-Browser per Sideload installieren, mit dem OS-Updater kämpfen
@@ -40,13 +43,13 @@ umgekehrten Weg:
   Steuerelementen und Sensoren zurück (Display, Helligkeit, Zoom, Screenshots, CPU,
   Temperatur und mehr).
 
-## Warum gibt es Dashboard Assistant? { #why }
+## Warum gibt es Dashboard Assistant? {#why}
 
 Ich wollte Home Assistant an der Wand haben. Was ich *nicht* wollte: das Ding
 bemuttern, das es anzeigt. Jede Lösung, die ich ausprobiert habe, hatte einen
 Haken – also habe ich die gebaut, die ich mir gewünscht hätte.
 
-### Das Problem mit den üblichen Lösungen { #the-problem-with-the-usual-options }
+### Das Problem mit den üblichen Lösungen {#the-problem-with-the-usual-options}
 
 - **Android-Tablets veralten schnell.** Die meisten günstigen Tablets bekommen nach
   ein, zwei Jahren keine Updates mehr. Die Sicherheitspatches versiegen, der Browser
@@ -64,7 +67,7 @@ Haken – also habe ich die gebaut, die ich mir gewünscht hätte.
   ein Update schief, gibt es oft keinen einfachen Weg zurück – nur einen toten
   Bildschirm und einen Abend Fehlersuche.
 
-### Was ich stattdessen wollte { #what-i-wanted-instead }
+### Was ich stattdessen wollte {#what-i-wanted-instead}
 
 - **Eine schlüsselfertige Lösung.** Flashen, auf Home Assistant zeigen lassen, fertig.
   Kein Terminal, keine Bastelei, nichts von Hand zu konfigurieren.

@@ -1,8 +1,13 @@
 ---
-icon: lucide/megaphone
+title: In the media
+# A page of its own, not a post: kept out of the News list.
+type: docs
+build:
+  list: never
+url: /news/in-the-media/
+sidebar:
+  hide: true
 ---
-
-# In the media
 
 Videos, articles and podcasts about Dashboard Assistant, newest first.
 

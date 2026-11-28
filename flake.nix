@@ -58,8 +58,8 @@
       # pytest from any other Python simply does not see them and --lg-env becomes
       # an unknown option. Bound here rather than inline in the devShell so the
       # interpreter itself can be exported as LABGRID_PYTHON — other packages in
-      # the shell (zensical) drag their own python3 onto PATH, and which one wins
-      # is an accident of ordering.
+      # the shell can drag their own python3 onto PATH, and which one wins is an
+      # accident of ordering.
       labgridPython = pkgs.python314.withPackages (ps: [
         ps.labgrid
         ps.pytest
@@ -207,10 +207,6 @@
         # source and exposed for standalone builds (`nix build .#sendspin-cli`);
         # modules/core/sendspin.nix pulls it in via callPackage.
         sendspin-cli = pkgs.callPackage ./packages/sendspin-cpp-cli/sendspin-cpp-cli.nix { };
-
-        # zensical (the website's site generator) — nixpkgs' package bumped to a
-        # newer release; the dev shell uses this one (`nix build .#zensical`).
-        zensical = pkgs.callPackage ./packages/zensical/zensical.nix { };
 
         # Raspberry Pi SD-card images, cross-built *from this x86 host*: the
         # aarch64 system compiles under binfmt while disko's image-builder VM
@@ -904,8 +900,9 @@
           pkgs.jq
           pkgs.websocat
           # Static site generator for the website in website/ (`just website-serve`).
-          # Newer than nixpkgs' — see packages/zensical/zensical.nix.
-          self.packages.${system}.zensical
+          # The Hextra theme is a Hugo module, which Hugo fetches through the Go
+          # toolchain above.
+          pkgs.hugo
           # Conventional Commits: `cz commit` for a guided message, `cz check` to
           # lint one. Matches the integration repo's dev shell.
           pkgs.commitizen

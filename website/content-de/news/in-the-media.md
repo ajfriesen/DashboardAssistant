@@ -1,8 +1,13 @@
 ---
-icon: lucide/megaphone
+title: In den Medien
+# A page of its own, not a post: kept out of the News list.
+type: docs
+build:
+  list: never
+url: /de/news/in-the-media/
+sidebar:
+  hide: true
 ---
-
-# In den Medien
 
 Videos, Artikel und Podcasts über Dashboard Assistant, die neuesten zuerst.
 

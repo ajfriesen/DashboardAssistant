@@ -1,9 +1,9 @@
 ---
+title: Verschoben
 redirect: /de/about/stack-for-nerds/
-search:
+excludeSearch: true
+sidebar:
   exclude: true
 ---
-
-# Verschoben
 
 Diese Seite ist jetzt [Stack für Nerds](about/stack-for-nerds.md), unter „Über“.

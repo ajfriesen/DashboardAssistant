@@ -1,9 +1,9 @@
 ---
+title: Verschoben
 redirect: /de/about/use-cases/#audio
-search:
+excludeSearch: true
+sidebar:
   exclude: true
 ---
-
-# Verschoben
 
 Diese Seite ist jetzt [Multiroom-Audio](../about/use-cases.md#audio), Teil der Anwendungsfälle unter „Über“.

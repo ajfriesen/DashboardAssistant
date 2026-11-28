@@ -1,8 +1,7 @@
 ---
-icon: lucide/sun-dim
+title: Monitor dimming
+weight: 4
 ---
-
-# Monitor dimming
 
 Real dimming depends on what your display supports. Dashboard Assistant detects
 the best available method once per session and uses one of three:

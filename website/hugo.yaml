@@ -1,0 +1,130 @@
+# The public website at dashboardassistant.org: Hugo with the Hextra theme.
+# English pages live in content/, their German twins at the same paths in
+# content-de/ (served under /de/). Images, fonts, brand files and scripts are in
+# static/; the site's CSS is assets/css/custom.css, which Hextra loads after its
+# own. See docs/adr/0017-the-website-is-a-hugo-project-with-hextra.md.
+baseURL: https://dashboardassistant.org/
+title: Dashboard Assistant
+enableRobotsTXT: true
+
+module:
+  # Hextra comes in as a Hugo module, pinned in go.mod (Hugo modules need Go).
+  imports:
+    - path: github.com/imfing/hextra
+
+defaultContentLanguage: en
+languages:
+  en:
+    label: English
+    weight: 1
+    contentDir: content
+    params:
+      description: A dashboard OS for Home Assistant. Flash one image to an x86 tablet, mini-PC or Raspberry Pi and it boots straight into your dashboard.
+  de:
+    label: Deutsch
+    weight: 2
+    contentDir: content-de
+    params:
+      description: Ein Dashboard-Betriebssystem für Home Assistant. Ein Image auf ein x86-Tablet, einen Mini-PC oder Raspberry Pi flashen, und es startet direkt in dein Dashboard.
+
+# News posts and their categories keep the addresses the old site gave them.
+permalinks:
+  page:
+    news: /news/:year/:month/:day/:slug/
+  term:
+    categories: /news/category/:slug/
+taxonomies:
+  category: categories
+
+markup:
+  goldmark:
+    renderer:
+      # Pages carry raw HTML: the copy buttons, the video embeds, the home page.
+      unsafe: true
+    parser:
+      attribute:
+        # `{.da-buttons}` under a paragraph, `{width="640"}` under an image.
+        block: true
+      # Lets a block attribute under an image reach the image itself.
+      wrapStandAloneImageWithinParagraph: false
+  highlight:
+    noClasses: false
+
+menus:
+  main:
+    - name: News
+      identifier: news
+      pageRef: /news
+      weight: 1
+    - name: Getting Started
+      identifier: gettingStarted
+      pageRef: /getting-started
+      weight: 2
+    - name: About
+      identifier: about
+      pageRef: /about/features
+      weight: 3
+    - name: Hardware
+      identifier: hardware
+      pageRef: /hardware-support
+      weight: 4
+    - name: In Action
+      identifier: inAction
+      pageRef: /in-action
+      weight: 5
+    - name: Sponsor
+      identifier: sponsor
+      pageRef: /sponsor
+      weight: 6
+    - name: For Business
+      identifier: business
+      pageRef: /business
+      weight: 7
+    - name: Search
+      weight: 8
+      params:
+        type: search
+    - name: Language
+      weight: 9
+      params:
+        type: language-switch
+    - name: GitHub
+      weight: 10
+      url: https://github.com/ajfriesen/DashboardAssistant
+      params:
+        icon: github
+    - name: Discord
+      weight: 11
+      url: https://discord.gg/GzNR9TqAy8
+      params:
+        icon: discord
+
+params:
+  navbar:
+    displayTitle: true
+    displayLogo: true
+    logo:
+      path: brand/mark-wide.svg
+      width: 32
+      height: 20
+  page:
+    width: normal
+  theme:
+    default: system
+    displayToggle: true
+  footer:
+    enable: true
+    displayCopyright: true
+    displayPoweredBy: false
+  search:
+    enable: true
+    type: flexsearch
+    flexsearch:
+      index: content
+  blog:
+    list:
+      sortBy: date
+      sortOrder: desc
+  editURL:
+    enable: false
+  displayUpdatedDate: false

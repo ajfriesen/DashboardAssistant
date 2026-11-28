@@ -1,15 +1,19 @@
+---
+title: Lizenz
+weight: 4
+---
+
 > Dashboard Assistant steht unter der PolyForm Noncommercial License 1.0.0. Bei Fragen hilft die [Lizenz-FAQ](license-faq.md), oder schreib mir direkt an andrej@dashboardassistant.org
 >
 > Copyright 2026 Andrej Friesen
 >
 > Required Notice: Copyright Andrej Friesen (https://dashboardassistant.org)
 
-# Lizenz
 
-!!! note "Verbindlich ist der englische Text"
-    Der Lizenztext unten ist bewusst nicht übersetzt. Rechtlich verbindlich ist
-    allein die englische Fassung. Eine verständliche Zusammenfassung auf Deutsch
-    steht in der [Lizenz-FAQ](license-faq.md).
+> [!NOTE] Verbindlich ist der englische Text
+> Der Lizenztext unten ist bewusst nicht übersetzt. Rechtlich verbindlich ist
+> allein die englische Fassung. Eine verständliche Zusammenfassung auf Deutsch
+> steht in der [Lizenz-FAQ](license-faq.md).
 
 <https://polyformproject.org/licenses/noncommercial/1.0.0>
 

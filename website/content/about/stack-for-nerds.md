@@ -1,11 +1,10 @@
 ---
-icon: lucide/cpu
+title: Stack for Nerds
+weight: 6
 ---
 
-# Stack for Nerds
-
 The technical bits, for the curious. If you just want a dashboard on your wall,
-the [landing page](../index.md) and [Get started](../getting-started.md) guide are all
+the [landing page](../_index.md) and [Get started](../getting-started.md) guide are all
 you need — this page is about *how* it works under the hood.
 
 ## Built on NixOS
@@ -21,7 +20,7 @@ Dashboard Assistant OS is a minimal, **declarative NixOS** system.
 - **Boots straight into a kiosk.** No desktop, no display manager, no login
   screen — just a full-screen Chromium locked to your dashboards.
 
-## Recovery & rollback
+## Recovery & rollback {#recovery-rollback}
 
 Because every version is retained as a generation, you can always go back.
 
@@ -37,7 +36,7 @@ Because every version is retained as a generation, you can always go back.
   it runs in — so the mechanism is finally available; switching it on is
   tracked separately. Until then recovery is manual.
 
-## Storage & flash wear
+## Storage & flash wear {#storage-flash-wear}
 
 Every device boots from flash — an SD card on the Raspberry Pi, eMMC or an SSD on
 x86. On an SD card the write budget is the scarcest resource on the board, and a
@@ -78,35 +77,34 @@ restarting its browser. Home Assistant shows how much of each is in use. Partiti
 root filesystem grows to fill the card on first boot, which avoids the
 write-amplification that comes from misaligned partitions. TRIM runs weekly.
 
-!!! tip "Check what your device is actually writing"
-
-    If you suspect a dying card, measure before replacing it. Field 10 of
-    `/proc/diskstats` is sectors written since boot, in 512-byte units:
-
-    ```bash
-    w() { awk -v d="$1" '$3==d{print $10}' /proc/diskstats; }
-    dev=$(lsblk -no PKNAME "$(findmnt -no SOURCE /)")
-    a=$(w "$dev"); sleep 3600; b=$(w "$dev")
-    echo "$(( (b-a)*512/1024 )) KiB in 1 h  ($(( (b-a)*512/1024*24/1024 )) MiB/day)"
-    ```
-
-    To see *which* service is responsible:
-
-    ```bash
-    systemd-cgtop --order=io -b -n 3
-    ```
-
-    Note that btrfs does not attribute metadata and delayed writes back to the
-    service that caused them, so treat `systemd-cgtop` as a ranking rather than
-    a measurement — `/proc/diskstats` is the honest total.
-
-    SD cards expose no standard wear counter, which is why there is no "card
-    health" sensor. eMMC and NVMe do:
-
-    ```bash
-    mmc extcsd read /dev/mmcblk0 | grep -iE 'life time|pre.?eol'   # eMMC
-    nvme smart-log /dev/nvme0 | grep -E 'data_units_written|percentage_used'
-    ```
+> [!TIP] Check what your device is actually writing
+> If you suspect a dying card, measure before replacing it. Field 10 of
+> `/proc/diskstats` is sectors written since boot, in 512-byte units:
+>
+> ```bash
+> w() { awk -v d="$1" '$3==d{print $10}' /proc/diskstats; }
+> dev=$(lsblk -no PKNAME "$(findmnt -no SOURCE /)")
+> a=$(w "$dev"); sleep 3600; b=$(w "$dev")
+> echo "$(( (b-a)*512/1024 )) KiB in 1 h  ($(( (b-a)*512/1024*24/1024 )) MiB/day)"
+> ```
+>
+> To see *which* service is responsible:
+>
+> ```bash
+> systemd-cgtop --order=io -b -n 3
+> ```
+>
+> Note that btrfs does not attribute metadata and delayed writes back to the
+> service that caused them, so treat `systemd-cgtop` as a ranking rather than
+> a measurement — `/proc/diskstats` is the honest total.
+>
+> SD cards expose no standard wear counter, which is why there is no "card
+> health" sensor. eMMC and NVMe do:
+>
+> ```bash
+> mmc extcsd read /dev/mmcblk0 | grep -iE 'life time|pre.?eol'   # eMMC
+> nvme smart-log /dev/nvme0 | grep -E 'data_units_written|percentage_used'
+> ```
 
 ## Home Assistant integration
 
@@ -138,7 +136,7 @@ rollback and factory reset run from Home Assistant.
 ## Hardware
 
 x86_64 is the primary, tested target today. Raspberry Pi and other aarch64
-boards are a work in progress — see [Hardware Support](../hardware-support/index.md) for
+boards are a work in progress — see [Hardware Support](../hardware-support/_index.md) for
 the current state.
 
 ## Development

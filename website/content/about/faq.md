@@ -1,4 +1,7 @@
-# FAQ
+---
+title: FAQ
+weight: 3
+---
 
 Frequently asked questions:
 
@@ -38,7 +41,7 @@ a reboot. Dashboard Assistant takes the opposite approach:
   controls and sensors (display, brightness, zoom, screenshots, CPU,
   temperature and more).
 
-## Why does Dashboard Assistant exist? { #why }
+## Why does Dashboard Assistant exist? {#why}
 
 I wanted Home Assistant on the wall. What I *didn't* want was to babysit the
 thing that showed it. Every option I tried came with a catch — so I built the

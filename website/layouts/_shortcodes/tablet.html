@@ -1,0 +1,25 @@
+{{- /*
+A screenshot in a tablet frame (assets/css/custom.css, "Tablet mockup").
+
+Without src it crossfades through the four standard screenshots, with alt texts
+from i18n/. The crossfade is tuned for four slides; change the list and the
+`--da-slides` count and keyframes together.
+
+@param {string} src A single screenshot, root-relative (/img/…), instead of the slideshow.
+@param {string} alt The alt text for src.
+@param {string} portrait "true" for a panel mounted on its side.
+
+@example {{< tablet >}}
+@example {{< tablet src="/img/home-assistant-vertical.jpeg" alt="…" portrait="true" >}}
+*/ -}}
+{{- $src := .Get "src" -}}
+{{- $portrait := eq (.Get "portrait") "true" -}}
+<div class="da-tablet{{ if $portrait }} da-tablet--portrait{{ end }}"><div class="da-tablet__screen">
+{{- with $src }}
+<img class="da-shot" src="{{ strings.TrimPrefix "/" . | relURL }}" alt="{{ $.Get "alt" }}">
+{{- else }}
+{{- range slice "home-assistant-light" "home-assistant-dark" "keyboard" "random-website" }}
+<img class="da-slide" src="{{ printf "img/%s.jpeg" . | relURL }}" alt="{{ T (printf "slide_%s" (replace . "-" "_")) }}">
+{{- end }}
+{{- end }}
+</div></div>

@@ -731,7 +731,7 @@ sudo sh -c 'echo 0 > /sys/bus/usb/devices/1-1/authorized; echo 1 > /sys/bus/usb/
 ## Gotchas
 
 - `python3` inside `nix develop` is **not** the interpreter that has labgrid —
-  another dependency (zensical) puts a bare python earlier on `PATH`. Use the
+  other packages in the shell can put a bare python earlier on `PATH`. Use the
   `pytest` wrapper, or `$LABGRID_PYTHON` for anything that needs to
   `import labgrid` directly. `python3 -c "import labgrid"` failing with
   `No module named labgrid.util` is this, not a broken install.

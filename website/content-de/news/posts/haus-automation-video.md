@@ -1,13 +1,14 @@
 ---
+title: haus:automation hat ein Video über Dashboard Assistant gemacht
 date: 2026-11-20
 authors:
-  - ajfriesen
+- name: Andrej Friesen
+  link: https://github.com/ajfriesen
+  image: /news/authors/ajfriesen.png
 categories:
-  - In den Medien
+- In den Medien
 slug: haus-automation-video
 ---
-
-# haus:automation hat ein Video über Dashboard Assistant gemacht
 
 Der YouTube-Kanal [haus:automation](https://www.youtube.com/@haus_automation)
 hat ein Video über Dashboard Assistant gemacht: „Touch-Display für Home
@@ -20,7 +21,7 @@ Assistant – einfacher wird es nicht!“
   <p class="da-video__note">Beim Abspielen wird das Video von YouTube (Google) geladen. Oder <a href="https://www.youtube.com/watch?v=TCX_DHqPQgc">sieh es dir auf YouTube an</a>.</p>
 </div>
 
-<!-- more -->
+<!--more-->
 
 Weitere Videos und Artikel über Dashboard Assistant findest du unter
 [In den Medien](../in-the-media.md).

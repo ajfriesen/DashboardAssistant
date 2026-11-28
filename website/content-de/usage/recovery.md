@@ -1,9 +1,9 @@
 ---
+title: Verschoben
 redirect: /de/about/use-cases/#recovery
-search:
+excludeSearch: true
+sidebar:
   exclude: true
 ---
-
-# Verschoben
 
 Diese Seite ist jetzt [Wiederherstellung](../about/use-cases.md#recovery), Teil der Anwendungsfälle unter „Über“.

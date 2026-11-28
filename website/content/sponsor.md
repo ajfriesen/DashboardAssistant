@@ -1,19 +1,21 @@
 ---
-icon: lucide/heart
+title: Sponsor Dashboard Assistant
+sidebar:
+  hide: true
 ---
 
 <!-- Verify these links resolve: enable GitHub Sponsors for @ajfriesen, and set
      the Ko-fi link (or swap it for the one-off platform you actually use). -->
 
-# Sponsor Dashboard Assistant
 
 Dashboard Assistant is built and maintained by one person, in the open. 
 
 If it put your smart home on the wall without a weekend of tinkering or if you just
 want to see where it's going, your sponsorship keeps it moving.
 
-[Sponsor on GitHub&nbsp;→](https://github.com/sponsors/ajfriesen){ .da-btn .da-btn--primary }
-[Buy me a coffee](https://ko-fi.com/ajfriesen){ .da-btn .da-btn--ghost }
+[Sponsor on GitHub&nbsp;→](https://github.com/sponsors/ajfriesen)
+[Buy me a coffee](https://ko-fi.com/ajfriesen)
+{.da-buttons}
 
 ## Where the money goes
 
@@ -28,17 +30,17 @@ forward:
 
 ## Ways to help
 
-- :lucide-heart: **Support** — a small recurring amount. Keeps the lights on and means a lot.
+- {{< icon "heart" >}} **Support** — a small recurring amount. Keeps the lights on and means a lot.
 
 
 ## Not in a position to sponsor?
 
 That's completely fine — these help just as much:
 
-- :lucide-star: **Star the [repo](https://github.com/ajfriesen/DashboardAssistant)** — it's
+- {{< icon "star" >}} **Star the [repo](https://github.com/ajfriesen/DashboardAssistant)** — it's
   the cheapest, most effective boost.
-- :lucide-megaphone: **Tell people.** Post your setup, share a screenshot, mention it in your
+- {{< icon "speakerphone" >}} **Tell people.** Post your setup, share a screenshot, mention it in your
   Home Assistant community.
-- :lucide-bug: **Create bug reports.** Bug reports, docs fixes or just say thanks on [GitHub discussions](https://github.com/ajfriesen/DashboardAssistant/discussions).
+- {{< icon "chat-alt-2" >}} **Create bug reports.** Bug reports, docs fixes or just say thanks on [GitHub discussions](https://github.com/ajfriesen/DashboardAssistant/discussions).
 
 Thank you for keeping the project alive.

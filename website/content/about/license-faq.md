@@ -1,4 +1,7 @@
-# License FAQ
+---
+title: License FAQ
+weight: 5
+---
 
 ## Can you summarize what is allowed with DashboardAssistant's license?
 

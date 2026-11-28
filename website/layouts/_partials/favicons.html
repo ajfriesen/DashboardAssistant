@@ -1,0 +1,5 @@
+{{- /* Replaces Hextra's favicons, which expect files at the site root. Ours
+   live in static/brand/, shared with the kiosk (modules/core/kiosk.nix). */ -}}
+<link rel="icon" href="{{ "brand/favicon.svg" | relURL }}" type="image/svg+xml">
+<link rel="icon" href="{{ "brand/favicon-32.png" | relURL }}" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="{{ "brand/apple-touch-icon-180.png" | relURL }}" sizes="180x180">

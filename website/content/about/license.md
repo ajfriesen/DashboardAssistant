@@ -1,10 +1,14 @@
-> DashboardAssistant is licensed under the PolyForm Noncommercial License 1.0.0. Please refer to our [License FAQ](/license-faq) if you have any questions or reach out to me directly at andrej@dashboardassistant.org
+---
+title: License
+weight: 4
+---
+
+> DashboardAssistant is licensed under the PolyForm Noncommercial License 1.0.0. Please refer to our [License FAQ](license-faq.md) if you have any questions or reach out to me directly at andrej@dashboardassistant.org
 >
 > Copyright 2026 Andrej Friesen
 >
 > Required Notice: Copyright Andrej Friesen (https://dashboardassistant.org)
 
-# License
 
 <https://polyformproject.org/licenses/noncommercial/1.0.0>
 

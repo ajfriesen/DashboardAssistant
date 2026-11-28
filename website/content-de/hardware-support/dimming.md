@@ -1,8 +1,7 @@
 ---
-icon: lucide/sun-dim
+title: Monitor dimmen
+weight: 4
 ---
-
-# Monitor dimmen
 
 Echtes Dimmen hängt davon ab, was dein Display unterstützt. Dashboard Assistant
 ermittelt einmal pro Sitzung die beste verfügbare Methode und nutzt eine von

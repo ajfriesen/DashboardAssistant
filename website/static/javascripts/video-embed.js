@@ -21,8 +21,7 @@
    mode. Without JavaScript the button does nothing and the link in the note
    still leads to the video.
 
-   `document$` emits on first load and after every instant navigation; this
-   file is loaded via `extra_javascript`, after the theme's bundle.
+   Loaded with defer from layouts/_partials/custom/head-end.html.
    ========================================================================== */
 
 (function () {
@@ -43,13 +42,11 @@
     button.replaceWith(frame);
   }
 
-  document$.subscribe(function () {
-    var videos = document.querySelectorAll(".da-video[data-youtube]");
-    Array.prototype.forEach.call(videos, function (video) {
-      var button = video.querySelector(".da-video__play");
-      if (!button || button.dataset.bound) { return; }
-      button.dataset.bound = "1";
-      button.addEventListener("click", function () { play(video); });
-    });
+  // Loaded with defer, so the page is parsed by the time this runs.
+  var videos = document.querySelectorAll(".da-video[data-youtube]");
+  Array.prototype.forEach.call(videos, function (video) {
+    var button = video.querySelector(".da-video__play");
+    if (!button) { return; }
+    button.addEventListener("click", function () { play(video); });
   });
 })();
