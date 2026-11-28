@@ -402,3 +402,8 @@ button.da-btn {
   font-size: 0.8em;
   color: var(--da-text-muted);
 }
+
+/* "Read more" under each post on the News list (layouts/blog/list.html). */
+.da-read-more {
+  color: var(--da-amber-ink);
+}
