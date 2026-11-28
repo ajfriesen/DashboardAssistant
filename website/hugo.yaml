@@ -27,14 +27,15 @@ languages:
     params:
       description: Ein Dashboard-Betriebssystem für Home Assistant. Ein Image auf ein x86-Tablet, einen Mini-PC oder Raspberry Pi flashen, und es startet direkt in dein Dashboard.
 
-# News posts and their categories keep the addresses the old site gave them.
+# News posts keep the addresses the old site gave them, and so do their tags,
+# which were categories there (Hextra only shows tags).
 permalinks:
   page:
     news: /news/:year/:month/:day/:slug/
   term:
-    categories: /news/category/:slug/
+    tags: /news/category/:slug/
 taxonomies:
-  category: categories
+  tag: tags
 
 markup:
   goldmark:
@@ -123,8 +124,12 @@ params:
       index: content
   blog:
     list:
+      displayTags: true
       sortBy: date
       sortOrder: desc
   editURL:
     enable: false
   displayUpdatedDate: false
+  # A post's tags in the right-hand column, above its table of contents.
+  toc:
+    displayTags: true

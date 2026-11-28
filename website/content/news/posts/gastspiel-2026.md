@@ -6,7 +6,7 @@ authors:
 - name: Andrej Friesen
   link: https://github.com/ajfriesen
   image: /news/authors/ajfriesen.png
-categories:
+tags:
 - Events
 slug: gastspiel-2026
 ---

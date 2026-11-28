@@ -5,7 +5,7 @@ authors:
 - name: Andrej Friesen
   link: https://github.com/ajfriesen
   image: /news/authors/ajfriesen.png
-categories:
+tags:
 - In the media
 slug: haus-automation-video
 ---
