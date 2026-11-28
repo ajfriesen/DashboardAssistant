@@ -1,6 +1,6 @@
 # Strings for the German site. Menu entries are looked up by their identifier
 # in hugo.yaml; anything not here falls back to Hextra's own translations.
-copyright: "© 2026 Andrej Friesen · [Impressum](/de/legal/impressum/) · [Datenschutz](/de/legal/datenschutz/)"
+copyright: "© 2026 Andrej Friesen · [Impressum](/de/legal/impressum/) · [Datenschutz](/de/legal/datenschutz/) · [Newsletter](/de/newsletter/)"
 news: Neuigkeiten
 gettingStarted: Erste Schritte
 about: Über
@@ -13,3 +13,12 @@ slide_home_assistant_light: Ein Home-Assistant-Dashboard im hellen Modus
 slide_home_assistant_dark: Ein Home-Assistant-Dashboard im dunklen Modus
 slide_keyboard: Die Bildschirmtastatur
 slide_random_website: Eine beliebige Website auf dem Panel
+# Newsletter-Anmeldung (layouts/_partials/newsletter.html).
+# Die listmonk-Liste für Anmeldungen: „Dashboard Assistant (German)“.
+newsletter_list: de9da357-51aa-492f-8360-651d81d6541b
+newsletter_title: Newsletter abonnieren
+newsletter_lead: Release-Notes, neue Funktionen und Tipps direkt in dein Postfach, sobald eine neue Version erscheint. Ein paar E-Mails im Jahr, kein Spam.
+newsletter_email: Deine E-Mail-Adresse
+newsletter_submit: Abonnieren
+newsletter_fine: "Du bekommst eine E-Mail zur Bestätigung, und jeder Newsletter enthält einen Abmeldelink. [Datenschutzerklärung](/de/legal/datenschutz/#newsletter)"
+newsletter_altcha_strings: '{"label":"Ich bin kein Roboter","verifying":"Wird geprüft …","verified":"Geprüft","waitAlert":"Wird geprüft … bitte warten.","error":"Prüfung fehlgeschlagen. Bitte später erneut versuchen.","expired":"Prüfung abgelaufen. Bitte erneut versuchen."}'

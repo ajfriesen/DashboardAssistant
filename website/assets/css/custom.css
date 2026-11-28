@@ -407,3 +407,77 @@ button.da-btn {
 .da-read-more {
   color: var(--da-amber-ink);
 }
+
+/* Newsletter signup box (layouts/_partials/newsletter.html). */
+.da-newsletter {
+  margin: 3rem 0 1rem;
+  padding: 1.5rem;
+  border: 1px solid var(--da-border);
+  border-radius: 1rem;
+  background: color-mix(in srgb, var(--da-amber) 7%, transparent);
+  text-align: left;
+}
+.da-newsletter p {
+  margin: 0;
+}
+.da-newsletter__title {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+.da-newsletter__lead {
+  margin-top: 0.4rem !important;
+  color: var(--da-text-muted);
+}
+.da-newsletter__form {
+  margin-top: 1rem;
+}
+.da-newsletter__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+.da-newsletter__row input {
+  flex: 1 1 16rem;
+  min-width: 0;
+  padding: 0.65rem 1rem;
+  border: 1px solid var(--da-border);
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--da-text);
+  font: inherit;
+}
+.da-newsletter__row input:focus {
+  outline: 2px solid var(--da-amber);
+  outline-offset: 1px;
+}
+.da-newsletter .da-btn--primary {
+  border-color: var(--da-amber);
+  background: var(--da-amber);
+  color: #23211D !important; /* dark label on amber in both modes */
+}
+.da-newsletter .da-btn--primary:hover {
+  background: var(--da-amber-deep);
+  border-color: var(--da-amber-deep);
+  color: #23211D !important;
+}
+.da-newsletter altcha-widget {
+  display: block;
+  margin-top: 0.75rem;
+  max-width: 260px;
+}
+.da-newsletter__fine {
+  margin-top: 0.75rem !important;
+  font-size: 0.85rem;
+  color: var(--da-text-muted);
+}
+/* Visually hidden, like listmonk's own form: kept for screen readers' label
+   and the honeypot. */
+.da-newsletter__label,
+.da-newsletter__nonce {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

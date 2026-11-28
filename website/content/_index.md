@@ -70,6 +70,12 @@ layout: hextra-home
 
 </div>
 
+<div class="da-section" id="newsletter-signup">
+
+{{< newsletter >}}
+
+</div>
+
 <div class="da-section">
 
 [Get started&nbsp;→](getting-started.md)

@@ -1,8 +1,16 @@
 # Strings for the English site. Menu entries are looked up by their identifier
 # in hugo.yaml; anything not here falls back to Hextra's own translations.
-copyright: "© 2026 Andrej Friesen · [Impressum](/legal/impressum/) · [Datenschutz](/legal/datenschutz/)"
+copyright: "© 2026 Andrej Friesen · [Impressum](/legal/impressum/) · [Datenschutz](/legal/datenschutz/) · [Newsletter](/newsletter/)"
 # Alt texts for the tablet slideshow (layouts/_shortcodes/tablet.html).
 slide_home_assistant_light: A Home Assistant dashboard in light mode
 slide_home_assistant_dark: A Home Assistant dashboard in dark mode
 slide_keyboard: The on-screen keyboard
 slide_random_website: Any website on the panel
+# Newsletter signup (layouts/_partials/newsletter.html).
+# The listmonk list a signup goes to: "Dashboard Assistant (English)".
+newsletter_list: 62103861-cf38-4cc1-a30d-bbe562fd0340
+newsletter_title: Get the newsletter
+newsletter_lead: Release notes, new features and tips, straight to your inbox when a new version ships. A few e-mails a year, no spam.
+newsletter_email: Your e-mail address
+newsletter_submit: Subscribe
+newsletter_fine: "You'll get an e-mail to confirm, and every newsletter has an unsubscribe link. [Privacy policy](/legal/datenschutz/#newsletter-en)"

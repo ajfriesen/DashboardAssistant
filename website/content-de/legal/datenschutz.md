@@ -16,9 +16,9 @@ E-Mail: andrej@dashboardassistant.org
 
 ## Überblick {#uberblick}
 
-Diese Website ist eine reine Dokumentationsseite. Es gibt **kein Kontaktformular, keinen
-Newsletter, keine Benutzerkonten und keine Cookies**. Es werden keine Daten von Ihnen
-abgefragt, und es wird kein Profil über Sie gebildet.
+Diese Website ist eine reine Dokumentationsseite. Es gibt **kein Kontaktformular, keine
+Benutzerkonten und keine Cookies**. Abgefragt wird nur Ihre E-Mail-Adresse, und nur wenn
+Sie den [Newsletter](#newsletter) abonnieren. Es wird kein Profil über Sie gebildet.
 
 Verarbeitet werden lediglich die Daten, die beim Abruf der Seite technisch anfallen, sowie
 eine cookiefreie, pseudonymisierte Reichweitenmessung auf eigener Infrastruktur.
@@ -114,6 +114,42 @@ Ohne JavaScript können Sie widersprechen, indem Sie in der Entwicklerkonsole Ih
 Weitere Informationen: [Umami-Dokumentation](https://umami.is/docs) und der
 [Quellcode von Umami](https://github.com/umami-software/umami).
 
+## Newsletter {#newsletter}
+
+Auf dieser Website können Sie einen Newsletter zu Dashboard Assistant abonnieren. Er wird
+mit listmonk versendet, einer quelloffenen Software, die **ich selbst unter
+`newsletter.andrejfriesen.com` betreibe**. Das Anmeldeformular sendet Ihre Angaben direkt
+dorthin.
+
+<!-- TODO vor Veröffentlichung: Falls die Newsletter-E-Mails über einen externen
+Versanddienst (SMTP-Anbieter) verschickt werden, hier Anbieter, Sitz und
+Auftragsverarbeitungsvertrag nennen. -->
+
+### Was verarbeitet wird
+
+Ihre E-Mail-Adresse, die abonnierte Liste sowie die Zeitpunkte von Anmeldung und
+Bestätigung. Weitere Angaben sind nicht erforderlich.
+
+### Double-Opt-in
+
+Nach dem Absenden erhalten Sie eine E-Mail mit einem Bestätigungslink. Erst wenn Sie ihn
+aufrufen, ist das Abonnement aktiv. So kann niemand eine fremde Adresse eintragen.
+
+### Schutz vor Missbrauch: ALTCHA
+
+Damit das Formular nicht automatisiert missbraucht wird, löst Ihr Browser beim Absenden
+eine kleine Rechenaufgabe (ALTCHA, quelloffen, ebenfalls auf meinem Server). Das dafür
+nötige Skript wird erst geladen, wenn Sie in das Formular klicken; dabei überträgt Ihr
+Browser technisch bedingt Ihre IP-Adresse an meinen Server. Es werden keine Cookies gesetzt
+und keine Dienste Dritter eingebunden.
+
+### Rechtsgrundlage und Abmeldung
+
+Rechtsgrundlage ist Ihre Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). Sie können sie jederzeit
+mit Wirkung für die Zukunft widerrufen (Art. 7 Abs. 3 DSGVO), über den Abmeldelink in jeder
+Newsletter-E-Mail oder per Nachricht an die oben genannte E-Mail-Adresse. Nach der Abmeldung
+erhalten Sie keine Newsletter mehr; auf Wunsch lösche ich Ihre Adresse vollständig.
+
 ## Ihre Rechte
 
 Sie haben gegenüber dem Verantwortlichen die folgenden Rechte hinsichtlich der Sie
@@ -154,9 +190,9 @@ Email: andrej@dashboardassistant.org
 
 ## Overview
 
-This website is a documentation site only. There is **no contact form, no newsletter, no
-user accounts and no cookies**. No data is requested from you and no profile is built
-about you.
+This website is a documentation site only. There is **no contact form, no user accounts
+and no cookies**. The only data requested from you is your e-mail address, and only if you
+subscribe to the [newsletter](#newsletter-en). No profile is built about you.
 
 The only processing that takes place is the data technically required to serve the page,
 plus cookieless, pseudonymised audience measurement on my own infrastructure.
@@ -248,6 +284,36 @@ Without JavaScript, you can object by running
 
 Further information: [Umami documentation](https://umami.is/docs) and the
 [Umami source code](https://github.com/umami-software/umami).
+
+## Newsletter {#newsletter-en}
+
+You can subscribe to a newsletter about Dashboard Assistant on this website. It is sent
+with listmonk, open-source software that **I operate myself at
+`newsletter.andrejfriesen.com`**. The signup form sends your details straight there.
+
+### What is processed
+
+Your e-mail address, the list you subscribe to, and the times you signed up and confirmed.
+Nothing else is required.
+
+### Double opt-in
+
+After you submit the form you get an e-mail with a confirmation link. The subscription only
+becomes active once you open it, so nobody can sign up someone else's address.
+
+### Abuse protection: ALTCHA
+
+To keep the form from being abused by bots, your browser solves a small computational
+puzzle when you submit it (ALTCHA, open source, also running on my server). The script for
+it only loads once you click into the form; loading it technically transmits your IP
+address to my server. No cookies are set and no third-party services are involved.
+
+### Legal basis and unsubscribing
+
+The legal basis is your consent (Art. 6(1)(a) GDPR). You can withdraw it at any time with
+effect for the future (Art. 7(3) GDPR), using the unsubscribe link in every newsletter
+e-mail or by writing to the e-mail address above. After you unsubscribe you receive no
+more newsletters; on request I delete your address completely.
 
 ## Your rights
 
