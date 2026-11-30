@@ -11,10 +11,21 @@
 # appear here or it never runs on a PR.
 name: vm-tests
 
+# A change only to the website or the developer docs can't affect the OS, so
+# it skips these, as boards.yml does. Nothing requires these checks to pass, so
+# a skipped run never holds up a merge.
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'website/**'
+      - 'docs/**'
+      - '.github/workflows/website.yml'
   pull_request:
+    paths-ignore:
+      - 'website/**'
+      - 'docs/**'
+      - '.github/workflows/website.yml'
 
 jobs:
   checks:

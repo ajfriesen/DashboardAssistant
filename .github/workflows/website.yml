@@ -13,11 +13,10 @@ permissions:
   contents: read
   pages: write
   id-token: write
+# Build and deploy are two jobs, as in GitHub's own Pages workflows: in one
+# job, deploy-pages ran a second after the upload and found no artifact yet.
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/configure-pages@v6
@@ -41,5 +40,12 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: website/public
+  deploy:
+    needs: build
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
       - uses: actions/deploy-pages@v5
         id: deployment
