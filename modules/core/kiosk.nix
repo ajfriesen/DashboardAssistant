@@ -1289,7 +1289,7 @@ let
   # slot there is resolution to spare. waybar can load SVG here if a square one
   # ever lands: its wrapper sets GDK_PIXBUF_MODULE_FILE to a librsvg
   # loaders.cache that registers image/svg+xml.
-  sponsorLogo = ../../website/content/brand/apple-touch-icon-180.png;
+  sponsorLogo = ../../website/static/brand/apple-touch-icon-180.png;
 
   # "Remote access" marker, shown while VNC is on so people at the device know
   # someone may be watching. The VNC agent (modules/core/vnc.nix) sets the flag

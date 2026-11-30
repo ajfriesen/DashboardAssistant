@@ -1,10 +1,9 @@
 ---
-icon: lucide/scale
+title: Impressum
+weight: 1
 ---
 
-# Impressum
-
-## Angaben gemäß § 5 DDG
+## Angaben gemäß § 5 DDG {#angaben-gema-5-ddg}
 
 Andrej Friesen<br>
 Rather Str. 5e<br>
@@ -24,14 +23,14 @@ möglich.
 Umsatzsteuer-Identifikationsnummer gemäß § 27a Umsatzsteuergesetz:
 DE436254458
 
-## Verantwortlich für den Inhalt nach § 18 Abs. 2 MStV
+## Verantwortlich für den Inhalt nach § 18 Abs. 2 MStV {#verantwortlich-fur-den-inhalt-nach-18-abs-2-mstv}
 
 Andrej Friesen<br>
 Rather Str. 5e<br>
 52353 Düren<br>
 Deutschland
 
-## Haftung für Inhalte
+## Haftung für Inhalte {#haftung-fur-inhalte}
 
 Als Diensteanbieter bin ich gemäß § 7 Abs. 1 DDG für eigene Inhalte auf diesen Seiten nach
 den allgemeinen Gesetzen verantwortlich. Nach §§ 8 bis 10 DDG bin ich als Diensteanbieter
@@ -43,7 +42,7 @@ allgemeinen Gesetzen bleiben hiervon unberührt. Eine diesbezügliche Haftung is
 ab dem Zeitpunkt der Kenntnis einer konkreten Rechtsverletzung möglich. Bei Bekanntwerden
 entsprechender Rechtsverletzungen werde ich diese Inhalte umgehend entfernen.
 
-## Haftung für Links
+## Haftung für Links {#haftung-fur-links}
 
 Dieses Angebot enthält Links zu externen Websites Dritter, auf deren Inhalte ich keinen
 Einfluss habe. Deshalb kann ich für diese fremden Inhalte auch keine Gewähr übernehmen. Für
@@ -90,7 +89,7 @@ Verbraucherschlichtungsstelle teilzunehmen.
 The German text above is the legally binding version. The following is a translation
 provided for convenience.
 
-## Information pursuant to § 5 DDG
+## Information pursuant to § 5 DDG {#information-pursuant-to-5-ddg}
 
 Andrej Friesen<br>
 Rather Str. 5e<br>
@@ -109,7 +108,7 @@ You can also get in touch directly via the project's
 VAT identification number pursuant to § 27a of the German VAT Act:
 DE436254458
 
-## Responsible for content pursuant to § 18 (2) MStV
+## Responsible for content pursuant to § 18 (2) MStV {#responsible-for-content-pursuant-to-18-2-mstv}
 
 Andrej Friesen<br>
 Rather Str. 5e<br>

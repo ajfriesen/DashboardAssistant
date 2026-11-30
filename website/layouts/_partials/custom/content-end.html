@@ -1,0 +1,3 @@
+{{- /* The newsletter signup on the News list (under its intro) and under each
+   post. */ -}}
+{{- if eq .Type "blog" }}{{ partial "newsletter.html" . }}{{ end -}}

@@ -1,9 +1,9 @@
 ---
+title: Moved
 redirect: /getting-started/#integration
-search:
+excludeSearch: true
+sidebar:
   exclude: true
 ---
-
-# Moved
 
 This page is now part of [Getting Started](../getting-started.md#integration).

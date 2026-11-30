@@ -1,14 +1,15 @@
 ---
+title: Dashboard Assistant beim Gastspiel 2026
 date: 2026-11-14
 draft: true
 authors:
-  - ajfriesen
-categories:
-  - Events
+- name: Andrej Friesen
+  link: https://github.com/ajfriesen
+  image: /news/authors/ajfriesen.png
+tags:
+- Events
 slug: gastspiel-2026
 ---
-
-# Dashboard Assistant beim Gastspiel 2026
 
 Am 14. November 2026 war ich mit meinem 10-Zoll-Rack und Dashboard Assistant
 beim Gastspiel 2026, der Veranstaltung von Spiel und Zeug (Andreas Dantz). Im
@@ -21,14 +22,15 @@ Video zum Event sieht man das Rack ab Minute 7:50.
   <p class="da-video__note">Beim Abspielen wird das Video von YouTube (Google) geladen. Oder <a href="https://www.youtube.com/watch?v=uVFtGkvLsXU&t=470">sieh es dir auf YouTube an</a>.</p>
 </div>
 
-<!-- more -->
+<!--more-->
 
-## Was ich gezeigt habe { #what-i-showed }
+## Was ich gezeigt habe {#what-i-showed}
 
 In dem Rack steckt mein Home-Assistant-Setup, und natürlich Dashboard
 Assistant, gleich zweimal:
 
-![Mein 10-Zoll-Rack beim Gastspiel 2026: das Display des Mini-PCs und oben drauf ein Raspberry Pi Touch Display 2 mit dem Onboarding-Bildschirm](/img/news/gastspiel-2026-rack.jpg){ width="800" loading=lazy }
+![Mein 10-Zoll-Rack beim Gastspiel 2026: das Display des Mini-PCs und oben drauf ein Raspberry Pi Touch Display 2 mit dem Onboarding-Bildschirm](/img/news/gastspiel-2026-rack.jpg)
+{width="800"}
 
 - **Ein x86-Mini-PC mit dem 9-Zoll-Rack-Display von GeeekPi.** Das Display
   hängt ganz normal per HDMI dran, Touch läuft über USB.

@@ -1,9 +1,9 @@
 ---
+title: Verschoben
 redirect: /de/getting-started/#integration
-search:
+excludeSearch: true
+sidebar:
   exclude: true
 ---
-
-# Verschoben
 
 Diese Seite ist jetzt Teil von [Erste Schritte](../getting-started.md#integration).

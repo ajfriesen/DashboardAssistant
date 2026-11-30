@@ -1,0 +1,18 @@
+{{- /* Buttons that open the visitor's webmail, searched for the confirmation
+   mail, on the page listmonk sends people to after they sign up
+   (newsletter-thanks.md). Without JavaScript, or when the provider isn't
+   known, it offers Gmail and Outlook. javascripts/newsletter.js remembers the
+   address typed into the signup box for the browser tab (sessionStorage,
+   never in a URL) and swaps in a button for that address's provider, the way
+   Ghost does it (its inbox links come from Buttondown's sniper-link).
+   The search looks for the address in `params.newsletter.from` (hugo.yaml),
+   which sends the confirmation mail too. */ -}}
+{{- $sender := replaceRE `^.*<(.+)>$` "$1" site.Params.newsletter.from -}}
+{{- $gmail := printf "https://mail.google.com/mail/u/0/#search/%s" (printf "from:(%s) in:anywhere newer_than:1h" $sender | urlquery) -}}
+<div class="da-inbox" data-sender="{{ $sender }}" data-label="{{ T "newsletter_open" (dict "Provider" "%s") }}">
+  <p class="da-inbox__sent" hidden>{{ T "newsletter_sent_to" }} <strong></strong></p>
+  <p class="da-buttons da-inbox__links">
+    <a href="{{ $gmail }}" target="_blank" rel="noopener">{{ T "newsletter_open" (dict "Provider" "Gmail") }}</a>
+    <a href="https://outlook.live.com/mail/" target="_blank" rel="noopener">{{ T "newsletter_open" (dict "Provider" "Outlook") }}</a>
+  </p>
+</div>

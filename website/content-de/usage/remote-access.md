@@ -1,9 +1,9 @@
 ---
+title: Verschoben
 redirect: /de/about/use-cases/#remote-access
-search:
+excludeSearch: true
+sidebar:
   exclude: true
 ---
-
-# Verschoben
 
 Diese Seite ist jetzt [Fernzugriff (VNC)](../about/use-cases.md#remote-access), Teil der Anwendungsfälle unter „Über“.

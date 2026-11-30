@@ -1,0 +1,41 @@
+{{- /* The newsletter signup: subscribes to one of the Dashboard Assistant lists
+   on listmonk, English or German, picked by the visitor and preselected with
+   the page's language (each language's `params.newsletter.list` in
+   hugo.yaml). The form posts straight to listmonk, which sends people on to
+   this site's thank-you page (newsletter-thanks.md) and sends a confirmation mail (double
+   opt-in). listmonk requires its ALTCHA captcha; the widget's script comes
+   from listmonk and only loads once someone starts filling in the form
+   (javascripts/newsletter.js), so a page view alone sends nothing there. For
+   the captcha to work, listmonk must allow this site as a CORS origin.
+   Used on the News list, under each post, on the home page and on
+   /newsletter/, via this partial or the `newsletter` shortcode. */ -}}
+{{- $listmonk := "https://newsletter.andrejfriesen.com" -}}
+<div class="da-newsletter">
+  <p class="da-newsletter__title">{{ T "newsletter_title" }}</p>
+  <p class="da-newsletter__lead">{{ T "newsletter_lead" }}</p>
+  <form class="da-newsletter__form" method="post" action="{{ $listmonk }}/subscription/form"
+        data-altcha-script="{{ $listmonk }}/public/static/altcha.umd.js">
+    <fieldset class="da-newsletter__lang">
+      <legend>{{ T "newsletter_language" }}</legend>
+      {{- range hugo.Sites }}
+      <label><input type="radio" name="l" value="{{ .Params.newsletter.list }}"
+        {{- if eq .Language.Lang site.Language.Lang }} checked{{ end }}> {{ .Language.Label }}</label>
+      {{- end }}
+    </fieldset>
+    {{- /* Where listmonk sends people after signing up: this language's
+       thank-you page. listmonk only follows it if the address is listed,
+       exactly, under Settings -> Security -> Trusted URLs. */}}
+    <input type="hidden" name="next" value="{{ (site.GetPage "/newsletter-thanks").Permalink }}">
+    {{- /* listmonk's honeypot: a bot that fills it in is turned away. */}}
+    <input class="da-newsletter__nonce" name="nonce" value="" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <label class="da-newsletter__label" for="da-newsletter-email">{{ T "newsletter_email" }}</label>
+    <div class="da-newsletter__row">
+      <input id="da-newsletter-email" type="email" name="email" required
+             autocomplete="email" placeholder="{{ T "newsletter_email" }}">
+      <button type="submit" class="da-btn da-btn--primary">{{ T "newsletter_submit" }}</button>
+    </div>
+    <altcha-widget auto="onsubmit" challenge="{{ $listmonk }}/api/public/captcha/altcha"
+      {{- with T "newsletter_altcha_strings" }} strings="{{ . }}"{{ end }}></altcha-widget>
+  </form>
+  <p class="da-newsletter__fine">{{ T "newsletter_fine" | markdownify }}</p>
+</div>

@@ -1,50 +1,34 @@
 ---
-icon: lucide/building-2
-hide:
-  - navigation
-  - toc
+title: For Business
+layout: hextra-home
 ---
 
-<section class="da-hero" markdown>
+<div class="da-hero">
+<div class="da-hero__text">
 
-<div class="da-hero__text" markdown>
+{{< hextra/hero-badge >}}For manufacturers{{< /hextra/hero-badge >}}
 
-<span class="da-hero__eyebrow">For manufacturers</span>
+{{< hextra/hero-headline >}}The software is ready. <span class="da-accent">The device isn't built yet.</span>{{< /hextra/hero-headline >}}
 
-# The software is ready. <span class="da-accent">The device isn't built yet.</span> {: .da-hero__title }
+{{< hextra/hero-subtitle >}}Dashboard Assistant turns a screen into a Home Assistant panel — flash it once and it boots straight to the dashboard, with no login and no desktop underneath. What it doesn't have is hardware anyone can buy it on. That's what I'm at the point of needing a partner for.{{< /hextra/hero-subtitle >}}
 
-<p class="da-hero__lead">
-Dashboard Assistant turns a screen into a Home Assistant panel — flash it once
-and it boots straight to the dashboard, with no login and no desktop underneath.
-What it doesn't have is hardware anyone can buy it on. That's what I'm at the
-point of needing a partner for.
-</p>
-
-<div class="da-hero__cta" markdown>
-[Let's talk&nbsp;→](#lets-talk){ .da-btn .da-btn--primary }
-[See it in action](in-action.md){ .da-btn .da-btn--ghost }
-</div>
+[Let's talk&nbsp;→](#lets-talk)
+[See it in action](in-action.md)
+{.da-buttons}
 
 <p class="da-hero__hardware">Running today on x86_64 · Raspberry Pi 4 and 5</p>
 
 </div>
 
-<div class="da-tablet">
-  <div class="da-tablet__screen">
-    <img class="da-slide" src="img/home-assistant-light.jpeg" alt="A Home Assistant dashboard in light mode">
-    <img class="da-slide" src="img/home-assistant-dark.jpeg" alt="A Home Assistant dashboard in dark mode">
-    <img class="da-slide" src="img/keyboard.jpeg" alt="The on-screen keyboard">
-    <img class="da-slide" src="img/random-website.jpeg" alt="Any website on the panel">
-  </div>
+{{< tablet >}}
+
 </div>
 
-</section>
+<div class="da-section da-prose" id="what-im-looking-for">
 
-## What I'm looking for {: .da-section-title }
+{{< hextra/hero-section >}}What I'm looking for{{< /hextra/hero-section >}}
 
-<p class="da-section-lead">
-Someone to build the device this runs on.
-</p>
+<p class="da-section-lead">Someone to build the device this runs on.</p>
 
 There is no Dashboard Assistant tablet you can order today. People flash their
 own spare hardware, which works, but it means the only people who get one are
@@ -53,13 +37,15 @@ that arrives with the software already on it.
 
 I am looking for a hardware partner.
 
+</div>
 
-## Let's talk {: .da-section-title #lets-talk }
+<div class="da-section da-prose" id="lets-talk">
 
-<p class="da-section-lead">
-If you build tablets, wall panels or displays, I'd like to hear from you.
-</p>
+{{< hextra/hero-section >}}Let's talk{{< /hextra/hero-section >}}
 
-<div class="da-hero__cta" markdown>
-[Email me&nbsp;→](mailto:andrej@dashboardassistant.org?subject=Dashboard%20Assistant%20%E2%80%94%20hardware%20partnership){ .da-btn .da-btn--primary }
+<p class="da-section-lead">If you build tablets, wall panels or displays, I'd like to hear from you.</p>
+
+[Email me&nbsp;→](mailto:andrej@dashboardassistant.org?subject=Dashboard%20Assistant%20%E2%80%94%20hardware%20partnership)
+{.da-buttons}
+
 </div>

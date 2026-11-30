@@ -1,14 +1,13 @@
 ---
-icon: lucide/hand
+title: Touchscreens
+weight: 3
 ---
-
-# Touchscreens
 
 Für einen fest montierten Bildschirm ist ein Touchscreen empfehlenswert: Damit
 weckst du das Display auf und nutzt die Bedienelemente auf dem Bildschirm.
 Zwingend ist er aber nicht.
 
-## Getestete Displays { #tested-displays }
+## Getestete Displays {#tested-displays}
 
 Die offiziellen Touch-Displays von Raspberry Pi sind getestet und funktionieren:
 

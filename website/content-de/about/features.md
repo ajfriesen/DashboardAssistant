@@ -1,8 +1,7 @@
-<!-- ---
-icon: lucide/sparkles
---- -->
-
-# Funktionen
+---
+title: Funktionen
+weight: 1
+---
 
 **Der Kiosk**
 
@@ -52,7 +51,7 @@ icon: lucide/sparkles
   nur die Navigation und die Tastatur, und die ⓘ-Ansicht ist schreibgeschützt. Die
   Wiederherstellung (Rollback, Werksreset) läuft über Home Assistant.
 
-## Home-Assistant-Integration { #home-assistant-integration }
+## Home-Assistant-Integration {#home-assistant-integration}
 
 Installiere die offizielle **Dashboard Assistant**-Integration
 ([aus dem Marketplace](../getting-started.md#integration)), und Home Assistant entdeckt das Gerät
@@ -60,7 +59,7 @@ Installiere die offizielle **Dashboard Assistant**-Integration
 übergibt sein API-Token automatisch – es gibt also nichts einzutippen und nichts am
 Gerät zu drücken. Es erscheint als ein einzelnes Gerät mit diesen Entitäten:
 
-### Steuerung { #controls }
+### Steuerung {#controls}
 
 | Entität | Typ | Was sie tut |
 |---|---|---|
@@ -88,7 +87,7 @@ Gerät zu drücken. Es erscheint als ein einzelnes Gerät mit diesen Entitäten:
 | Factory reset | `button` | Die Kopplung, die Einstellungen und das WLAN vergessen, neu starten und den Eintrag entfernen. Siehe [Wiederherstellung](use-cases.md#recovery) |
 | System update | `update` | Installierte Version gegenüber dem neuesten Release, mit Installation per Fingertipp |
 
-### Sensoren { #sensors }
+### Sensoren {#sensors}
 
 | Entität | Typ | Hinweise |
 |---|---|---|

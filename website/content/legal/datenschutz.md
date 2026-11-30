@@ -1,8 +1,7 @@
 ---
-icon: lucide/shield-check
+title: Datenschutzerklärung
+weight: 2
 ---
-
-# Datenschutzerklärung
 
 ## Verantwortlicher
 
@@ -15,17 +14,17 @@ Deutschland
 
 E-Mail: andrej@dashboardassistant.org
 
-## Überblick
+## Überblick {#uberblick}
 
-Diese Website ist eine reine Dokumentationsseite. Es gibt **kein Kontaktformular, keinen
-Newsletter, keine Benutzerkonten und keine Cookies**. Es werden keine Daten von Ihnen
-abgefragt, und es wird kein Profil über Sie gebildet.
+Diese Website ist eine reine Dokumentationsseite. Es gibt **kein Kontaktformular, keine
+Benutzerkonten und keine Cookies**. Abgefragt wird nur Ihre E-Mail-Adresse, und nur wenn
+Sie den [Newsletter](#newsletter) abonnieren. Es wird kein Profil über Sie gebildet.
 
 Verarbeitet werden lediglich die Daten, die beim Abruf der Seite technisch anfallen, sowie
 eine cookiefreie, pseudonymisierte Reichweitenmessung auf eigener Infrastruktur.
 Beides ist nachfolgend beschrieben.
 
-## Hosting: GitHub Pages
+## Hosting: GitHub Pages {#hosting-github-pages}
 
 Diese Website wird bei GitHub Pages gehostet, einem Dienst der GitHub, Inc., 88 Colin P.
 Kelly Jr. Street, San Francisco, CA 94107, USA, einem Tochterunternehmen der Microsoft
@@ -85,12 +84,11 @@ Es werden **keine Cookies gesetzt**, kein Fingerprinting betrieben und keine
 websiteübergreifenden oder geräteübergreifenden Kennungen vergeben. Eine Sitzungsaufzeichnung
 („Session Replay") findet nicht statt.
 
-!!! note "Einordnung"
-
-    Die so erhobenen Daten sind **pseudonymisiert, nicht vollständig anonym**: solange der
-    monatliche Salt gilt, ließe sich die Sitzungskennung theoretisch derselben Person
-    zuordnen. Diese Verarbeitung wird deshalb hier als Verarbeitung personenbezogener
-    Daten behandelt und nicht als anonyme Statistik ausgewiesen.
+> [!NOTE] Einordnung
+> Die so erhobenen Daten sind **pseudonymisiert, nicht vollständig anonym**: solange der
+> monatliche Salt gilt, ließe sich die Sitzungskennung theoretisch derselben Person
+> zuordnen. Diese Verarbeitung wird deshalb hier als Verarbeitung personenbezogener
+> Daten behandelt und nicht als anonyme Statistik ausgewiesen.
 
 ### Rechtsgrundlage und Widerspruch
 
@@ -108,13 +106,49 @@ Unabhängig davon können Sie der Reichweitenmessung jederzeit widersprechen (Ar
 Die Einstellung wird lokal in Ihrem Browser gespeichert und gilt nur für dieses Gerät und
 diesen Browser:
 
-<div class="da-privacy-optout" data-lang="de" markdown="1">
+<div class="da-privacy-optout" data-lang="de">
 Ohne JavaScript können Sie widersprechen, indem Sie in der Entwicklerkonsole Ihres Browsers
 `localStorage.setItem('umami.disabled', '1')` ausführen.
 </div>
 
 Weitere Informationen: [Umami-Dokumentation](https://umami.is/docs) und der
 [Quellcode von Umami](https://github.com/umami-software/umami).
+
+## Newsletter {#newsletter}
+
+Auf dieser Website können Sie einen Newsletter zu Dashboard Assistant abonnieren. Er wird
+mit listmonk versendet, einer quelloffenen Software, die **ich selbst unter
+`newsletter.andrejfriesen.com` betreibe**. Das Anmeldeformular sendet Ihre Angaben direkt
+dorthin.
+
+<!-- TODO vor Veröffentlichung: Falls die Newsletter-E-Mails über einen externen
+Versanddienst (SMTP-Anbieter) verschickt werden, hier Anbieter, Sitz und
+Auftragsverarbeitungsvertrag nennen. -->
+
+### Was verarbeitet wird
+
+Ihre E-Mail-Adresse, die abonnierte Liste sowie die Zeitpunkte von Anmeldung und
+Bestätigung. Weitere Angaben sind nicht erforderlich.
+
+### Double-Opt-in
+
+Nach dem Absenden erhalten Sie eine E-Mail mit einem Bestätigungslink. Erst wenn Sie ihn
+aufrufen, ist das Abonnement aktiv. So kann niemand eine fremde Adresse eintragen.
+
+### Schutz vor Missbrauch: ALTCHA
+
+Damit das Formular nicht automatisiert missbraucht wird, löst Ihr Browser beim Absenden
+eine kleine Rechenaufgabe (ALTCHA, quelloffen, ebenfalls auf meinem Server). Das dafür
+nötige Skript wird erst geladen, wenn Sie in das Formular klicken; dabei überträgt Ihr
+Browser technisch bedingt Ihre IP-Adresse an meinen Server. Es werden keine Cookies gesetzt
+und keine Dienste Dritter eingebunden.
+
+### Rechtsgrundlage und Abmeldung
+
+Rechtsgrundlage ist Ihre Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). Sie können sie jederzeit
+mit Wirkung für die Zukunft widerrufen (Art. 7 Abs. 3 DSGVO), über den Abmeldelink in jeder
+Newsletter-E-Mail oder per Nachricht an die oben genannte E-Mail-Adresse. Nach der Abmeldung
+erhalten Sie keine Newsletter mehr; auf Wunsch lösche ich Ihre Adresse vollständig.
 
 ## Ihre Rechte
 
@@ -156,15 +190,15 @@ Email: andrej@dashboardassistant.org
 
 ## Overview
 
-This website is a documentation site only. There is **no contact form, no newsletter, no
-user accounts and no cookies**. No data is requested from you and no profile is built
-about you.
+This website is a documentation site only. There is **no contact form, no user accounts
+and no cookies**. The only data requested from you is your e-mail address, and only if you
+subscribe to the [newsletter](#newsletter-en). No profile is built about you.
 
 The only processing that takes place is the data technically required to serve the page,
 plus cookieless, pseudonymised audience measurement on my own infrastructure.
 Both are described below.
 
-## Hosting: GitHub Pages
+## Hosting: GitHub Pages {#hosting-github-pages_1}
 
 This website is hosted on GitHub Pages, a service of GitHub, Inc., 88 Colin P. Kelly Jr.
 Street, San Francisco, CA 94107, USA, a subsidiary of Microsoft Corporation.
@@ -221,12 +255,11 @@ the user agent, a server-side secret and a rotating salt. By default the salt ro
 **No cookies are set**, no fingerprinting is performed, and no cross-site or cross-device
 identifiers are assigned. No session replay takes place.
 
-!!! note "How this should be read"
-
-    The data collected this way is **pseudonymised, not fully anonymous**: while a given
-    month's salt is in force, the session identifier could in principle be attributed to
-    the same person. This processing is therefore treated here as processing of personal
-    data, rather than presented as anonymous statistics.
+> [!NOTE] How this should be read
+> The data collected this way is **pseudonymised, not fully anonymous**: while a given
+> month's salt is in force, the session identifier could in principle be attributed to
+> the same person. This processing is therefore treated here as processing of personal
+> data, rather than presented as anonymous statistics.
 
 ### Legal basis and objection
 
@@ -244,13 +277,43 @@ Independently of that, you may object to audience measurement at any time (Art. 
 The setting is stored locally in your browser and applies only to this device and this
 browser:
 
-<div class="da-privacy-optout" data-lang="en" markdown="1">
+<div class="da-privacy-optout" data-lang="en">
 Without JavaScript, you can object by running
 `localStorage.setItem('umami.disabled', '1')` in your browser's developer console.
 </div>
 
 Further information: [Umami documentation](https://umami.is/docs) and the
 [Umami source code](https://github.com/umami-software/umami).
+
+## Newsletter {#newsletter-en}
+
+You can subscribe to a newsletter about Dashboard Assistant on this website. It is sent
+with listmonk, open-source software that **I operate myself at
+`newsletter.andrejfriesen.com`**. The signup form sends your details straight there.
+
+### What is processed
+
+Your e-mail address, the list you subscribe to, and the times you signed up and confirmed.
+Nothing else is required.
+
+### Double opt-in
+
+After you submit the form you get an e-mail with a confirmation link. The subscription only
+becomes active once you open it, so nobody can sign up someone else's address.
+
+### Abuse protection: ALTCHA
+
+To keep the form from being abused by bots, your browser solves a small computational
+puzzle when you submit it (ALTCHA, open source, also running on my server). The script for
+it only loads once you click into the form; loading it technically transmits your IP
+address to my server. No cookies are set and no third-party services are involved.
+
+### Legal basis and unsubscribing
+
+The legal basis is your consent (Art. 6(1)(a) GDPR). You can withdraw it at any time with
+effect for the future (Art. 7(3) GDPR), using the unsubscribe link in every newsletter
+e-mail or by writing to the e-mail address above. After you unsubscribe you receive no
+more newsletters; on request I delete your address completely.
 
 ## Your rights
 

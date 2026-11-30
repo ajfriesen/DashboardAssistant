@@ -1,15 +1,14 @@
 ---
-icon: lucide/cpu
+title: Stack für Nerds
+weight: 6
 ---
 
-# Stack für Nerds
-
 Die technischen Details, für Neugierige. Wenn du einfach nur ein Dashboard an der
-Wand willst, reichen dir die [Startseite](../index.md) und die Anleitung
+Wand willst, reichen dir die [Startseite](../_index.md) und die Anleitung
 [Erste Schritte](../getting-started.md) – auf dieser Seite geht es darum, *wie* es
 unter der Haube funktioniert.
 
-## Gebaut auf NixOS { #built-on-nixos }
+## Gebaut auf NixOS {#built-on-nixos}
 
 Dashboard Assistant OS ist ein minimales, **deklaratives NixOS**-System.
 
@@ -23,7 +22,7 @@ Dashboard Assistant OS ist ein minimales, **deklaratives NixOS**-System.
 - **Startet direkt in einen Kiosk.** Kein Desktop, kein Display-Manager, kein
   Anmeldebildschirm – nur Chromium im Vollbild, fest auf deine Dashboards eingestellt.
 
-## Wiederherstellung & Rollback { #recovery-rollback }
+## Wiederherstellung & Rollback {#recovery-rollback}
 
 Weil jede Version als Generation erhalten bleibt, kannst du immer zurück.
 
@@ -39,7 +38,7 @@ Weil jede Version als Generation erhalten bleibt, kannst du immer zurück.
   in der es läuft –, der Mechanismus ist also endlich verfügbar; das Einschalten wird
   separat verfolgt. Bis dahin läuft die Wiederherstellung von Hand.
 
-## Speicher & Flash-Verschleiß { #storage-flash-wear }
+## Speicher & Flash-Verschleiß {#storage-flash-wear}
 
 Jedes Gerät startet von Flash-Speicher – einer SD-Karte auf dem Raspberry Pi, eMMC
 oder einer SSD auf x86. Auf einer SD-Karte ist das Schreibbudget die knappste
@@ -86,38 +85,37 @@ Root-Dateisystem wächst beim ersten Start auf die volle Kartengröße – das v
 die Write Amplification, die durch falsch ausgerichtete Partitionen entsteht. TRIM
 läuft wöchentlich.
 
-!!! tip "Prüf nach, was dein Gerät tatsächlich schreibt"
+> [!TIP] Prüf nach, was dein Gerät tatsächlich schreibt
+> Wenn du eine sterbende Karte vermutest, miss nach, bevor du sie austauschst.
+> Feld 10 in `/proc/diskstats` sind die seit dem Start geschriebenen Sektoren, in
+> Einheiten von 512 Byte:
+>
+> ```bash
+> w() { awk -v d="$1" '$3==d{print $10}' /proc/diskstats; }
+> dev=$(lsblk -no PKNAME "$(findmnt -no SOURCE /)")
+> a=$(w "$dev"); sleep 3600; b=$(w "$dev")
+> echo "$(( (b-a)*512/1024 )) KiB in 1 h  ($(( (b-a)*512/1024*24/1024 )) MiB/day)"
+> ```
+>
+> Um zu sehen, *welcher* Dienst dafür verantwortlich ist:
+>
+> ```bash
+> systemd-cgtop --order=io -b -n 3
+> ```
+>
+> Beachte, dass btrfs Metadaten und verzögerte Schreibzugriffe nicht dem Dienst
+> zuordnet, der sie verursacht hat. Betrachte `systemd-cgtop` also als Rangliste
+> und nicht als Messung – `/proc/diskstats` ist die ehrliche Gesamtsumme.
+>
+> SD-Karten haben keinen standardisierten Verschleißzähler, deshalb gibt es keinen
+> Sensor für den „Zustand der Karte“. eMMC und NVMe haben einen:
+>
+> ```bash
+> mmc extcsd read /dev/mmcblk0 | grep -iE 'life time|pre.?eol'   # eMMC
+> nvme smart-log /dev/nvme0 | grep -E 'data_units_written|percentage_used'
+> ```
 
-    Wenn du eine sterbende Karte vermutest, miss nach, bevor du sie austauschst.
-    Feld 10 in `/proc/diskstats` sind die seit dem Start geschriebenen Sektoren, in
-    Einheiten von 512 Byte:
-
-    ```bash
-    w() { awk -v d="$1" '$3==d{print $10}' /proc/diskstats; }
-    dev=$(lsblk -no PKNAME "$(findmnt -no SOURCE /)")
-    a=$(w "$dev"); sleep 3600; b=$(w "$dev")
-    echo "$(( (b-a)*512/1024 )) KiB in 1 h  ($(( (b-a)*512/1024*24/1024 )) MiB/day)"
-    ```
-
-    Um zu sehen, *welcher* Dienst dafür verantwortlich ist:
-
-    ```bash
-    systemd-cgtop --order=io -b -n 3
-    ```
-
-    Beachte, dass btrfs Metadaten und verzögerte Schreibzugriffe nicht dem Dienst
-    zuordnet, der sie verursacht hat. Betrachte `systemd-cgtop` also als Rangliste
-    und nicht als Messung – `/proc/diskstats` ist die ehrliche Gesamtsumme.
-
-    SD-Karten haben keinen standardisierten Verschleißzähler, deshalb gibt es keinen
-    Sensor für den „Zustand der Karte“. eMMC und NVMe haben einen:
-
-    ```bash
-    mmc extcsd read /dev/mmcblk0 | grep -iE 'life time|pre.?eol'   # eMMC
-    nvme smart-log /dev/nvme0 | grep -E 'data_units_written|percentage_used'
-    ```
-
-## Home-Assistant-Integration { #home-assistant-integration }
+## Home-Assistant-Integration {#home-assistant-integration}
 
 Das Panel *zeigt* Home Assistant nicht nur an – es meldet sich dort als Gerät
 zurück.
@@ -135,7 +133,7 @@ zurück.
 Die vollständige Liste findest du in der
 [Entitäten-Referenz](features.md#home-assistant-integration).
 
-## Provisionierung { #provisioning }
+## Provisionierung {#provisioning}
 
 Am Ethernet geht ein Gerät von selbst online, und Home Assistant entdeckt es von
 dort aus. Im WLAN bringt eine kleine **YAML-Seed-Datei** mit den Zugangsdaten,
@@ -145,13 +143,13 @@ Kiosk-Anmeldung, die Seiten) kommt an, wenn Home Assistant sich mit dem Gerät k
 das Gerät umlenken: Der Bildschirm zeigt eine schreibgeschützte Info-Ansicht und
 sonst nichts; Rollback und Werksreset laufen über Home Assistant.
 
-## Hardware { #hardware }
+## Hardware {#hardware}
 
 x86_64 ist heute das primäre, getestete Ziel. Raspberry Pi und andere
 aarch64-Boards sind in Arbeit – den aktuellen Stand findest du unter
-[Hardware-Unterstützung](../hardware-support/index.md).
+[Hardware-Unterstützung](../hardware-support/_index.md).
 
-## Entwicklung { #development }
+## Entwicklung {#development}
 
 Dashboard Assistant wird aktiv auf
 [GitHub](https://github.com/ajfriesen/DashboardAssistant) entwickelt – Issues und

@@ -1,4 +1,7 @@
-# Use cases
+---
+title: Use cases
+weight: 2
+---
 
 Once provisioned, the device boots straight into your Home Assistant dashboard
 and stays there. Day-to-day you control it in two places: **on the screen
@@ -100,7 +103,7 @@ The device looks for new releases every hour. To look right away, use
 **Settings → Updates → ⋮ → Check for updates** in Home Assistant (needs
 integration 1.2.1 or later).
 
-## Multi-room audio { #audio }
+## Multi-room audio {#audio}
 
 The dashboard is also a speaker. It ships with a [Sendspin][sendspin] player, so
 any device with sound output can join a synchronized multi-room group alongside
@@ -201,7 +204,7 @@ multicast is blocked), `bufferMs` trades latency for smoother playback, and
 (`sendspin-cli -l` lists them). `dashboardAssistant.sendspin.enable = false`
 leaves the audio stack out of the image entirely.
 
-## Remote access (VNC) { #remote-access }
+## Remote access (VNC) {#remote-access}
 
 Some things are hard to do on a wall-mounted touchscreen, like signing in to
 Google Calendar so a calendar page can show your events. For those, the
@@ -266,7 +269,7 @@ next, so the app only asks again after a factory reset.
 - If you don't want remote access at all, leave the switch off. Nothing listens
   for VNC connections while it is off.
 
-## Recovery { #recovery }
+## Recovery {#recovery}
 
 The device's screen is deliberately dull. It shows your dashboard, a navigation
 bar and a read-only info view, and nothing on it can change how the device is
@@ -290,12 +293,12 @@ booting that one until it updates again.
 On a device that has only one generation, such as a freshly flashed one, the
 press is refused: there is nothing to go back to.
 
-!!! note "Automatic rollback isn't on yet"
-    An update that stops the device from reaching the network cannot be rolled
-    back from Home Assistant, because Home Assistant cannot reach it either.
-    Booting the previous generation automatically after a failed boot will cover
-    that case; until it is switched on, reflash the device, or plug in a keyboard
-    and pick an earlier generation from the boot menu.
+> [!NOTE] Automatic rollback isn't on yet
+> An update that stops the device from reaching the network cannot be rolled
+> back from Home Assistant, because Home Assistant cannot reach it either.
+> Booting the previous generation automatically after a failed boot will cover
+> that case; until it is switched on, reflash the device, or plug in a keyboard
+> and pick an earlier generation from the boot menu.
 
 ### Factory reset
 

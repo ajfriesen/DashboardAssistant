@@ -5,8 +5,8 @@ on:
     branches:
       - main
     paths:
-      # The website is one self-contained Zensical project, so a single path
-      # covers its config, its theme overrides and its content.
+      # The website is one self-contained Hugo project, so a single path covers
+      # its config, its layouts and its content.
       - 'website/**'
       - '.github/workflows/website.yml'
 permissions:
@@ -22,20 +22,24 @@ jobs:
     steps:
       - uses: actions/configure-pages@v6
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v6
+      # The same Hugo release as the dev shell (nixpkgs). The Hextra theme is a
+      # Hugo module pinned in website/go.mod, which Hugo fetches through Go.
+      - name: Install Hugo
+        env:
+          HUGO_VERSION: 0.166.0
+        run: |
+          curl -fsSLo "$RUNNER_TEMP/hugo.deb" \
+            "https://github.com/gohugoio/hugo/releases/download/v${HUGO_VERSION}/hugo_extended_${HUGO_VERSION}_linux-amd64.deb"
+          sudo dpkg -i "$RUNNER_TEMP/hugo.deb"
+      - uses: actions/setup-go@v7
         with:
-          python-version: 3.x
-      - run: pip install zensical
-      # zensical.toml is not at the repository root: it lives with the website
-      # it configures, and the build looks for it in the current directory.
-      - run: zensical build --clean
-        working-directory: website
-      # German is a second project, built into site/de/. It has to run after
-      # the English build, which recreates site/.
-      - run: zensical build --clean -f zensical.de.toml
+          go-version-file: website/go.mod
+          cache: false
+      # Both languages in one build: English at the root, German under /de/.
+      - run: hugo --gc --minify --cleanDestinationDir
         working-directory: website
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: website/site
+          path: website/public
       - uses: actions/deploy-pages@v5
         id: deployment

@@ -1,3 +1,9 @@
+---
+status: superseded
+---
+
+> Superseded by [0017](0017-the-website-is-a-hugo-project-with-hextra.md): the website is now a Hugo project. The split between the website in `website/` and the developer docs in `docs/` still holds.
+
 # The website is a self-contained Zensical project in website/
 
 The **website** lives in `website/`: `website/zensical.toml`, the theme overrides it points at, and the pages and assets in `website/content/`. Everything in `docs/` is **developer docs** — the contributor guide, the ADRs and the agent skills — read on GitHub and never published. A user-facing page belongs in `website/content/`; nothing in `docs/` is served to anyone.

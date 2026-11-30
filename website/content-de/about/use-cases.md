@@ -1,10 +1,13 @@
-# Anwendungsfälle
+---
+title: Anwendungsfälle
+weight: 2
+---
 
 Sobald es provisioniert ist, startet das Gerät direkt in dein Home-Assistant-Dashboard
 und bleibt dort. Im Alltag steuerst du es an zwei Stellen: **am Bildschirm selbst**
 und **aus Home Assistant** über die native Integration.
 
-## Am Gerät { #on-the-device }
+## Am Gerät {#on-the-device}
 
 Eine kleine Leiste gibt dir Touch-Bedienelemente, ohne den Kiosk zu verlassen:
 
@@ -18,7 +21,7 @@ Schalte in Home Assistant den Schalter **Button bar** aus, um die Leiste
 auszublenden und dem Dashboard den ganzen Bildschirm zu geben. Ihre Knöpfe
 verschwinden mit ihr, die Bildschirmtastatur lässt sich dann also nicht öffnen.
 
-## Aus Home Assistant { #from-home-assistant }
+## Aus Home Assistant {#from-home-assistant}
 
 Installiere die **Dashboard Assistant**-Integration
 ([aus dem Marketplace](../getting-started.md#integration)), und Home Assistant entdeckt das Gerät über mDNS
@@ -48,7 +51,7 @@ kannst (zum Beispiel das Panel nachts dimmen oder bei Bewegung aufwecken).
 Die vollständige Liste der Entitäten findest du in der Referenz zur
 [Home-Assistant-Integration](features.md#home-assistant-integration).
 
-### Bildschirmschoner dimmen { #dimming-the-screen-saver }
+### Bildschirmschoner dimmen {#dimming-the-screen-saver}
 
 **Screen saver brightness** legt fest, wie hell das Panel ist, solange der
 Bildschirmschoner läuft. Das Gerät regelt das Panel herunter, wenn der
@@ -87,7 +90,7 @@ automation:
           brightness_pct: "{{ 100 if trigger.id == 'day' else 50 }}"
 ```
 
-## Updates { #updates }
+## Updates {#updates}
 
 OS-Updates sind atomar und erscheinen in Home Assistant als `update`-Entität: Sie
 vergleicht die installierte Version mit dem neuesten Release und bietet die
@@ -103,7 +106,7 @@ Das Gerät sucht stündlich nach neuen Releases. Um sofort nachzusehen, nutze in
 Assistant **Einstellungen → Updates → ⋮ → Nach Updates suchen** (braucht die
 Integration 1.2.1 oder neuer).
 
-## Multiroom-Audio { #audio }
+## Multiroom-Audio {#audio}
 
 Das Dashboard ist auch ein Lautsprecher. Es bringt einen [Sendspin][sendspin]-Player
 mit, sodass jedes Gerät mit Tonausgabe synchron in einer Multiroom-Gruppe mit deinen
@@ -112,7 +115,7 @@ Millisekunde genau.
 
 [sendspin]: https://www.sendspin-audio.com/
 
-### Was du brauchst { #what-you-need }
+### Was du brauchst {#what-you-need}
 
 Sendspin besteht aus einem **Server**, der die Musik liefert, und **Playern**, die
 sie empfangen. Das Dashboard ist nur ein Player. Der Server ist [Music
@@ -131,7 +134,7 @@ Die Verbindung ist verschlüsselt. Sendspin kann einen Server sich mit einem Pla
 Dashboard verlangt das noch nicht: Jedes Music Assistant in deinem Netzwerk kann
 darauf spielen, ohne dass du etwas eintippen musst.
 
-### Benutzung { #using-it }
+### Benutzung {#using-it}
 
 Sobald das Gerät im Netzwerk ist, erscheint es in Music Assistant als Player, der
 nach dem Gerät benannt ist – **Dashboard Assistant (ab12cd)**, passend zu dem Namen,
@@ -141,7 +144,7 @@ synchron.
 
 Die Lautstärke regelst du in Music Assistant, nicht am Gerät.
 
-### Musik vom Dashboard aus steuern { #controlling-music-from-the-dashboard }
+### Musik vom Dashboard aus steuern {#controlling-music-from-the-dashboard}
 
 Ist Music Assistant als Home-Assistant-**Add-on** installiert, fügt die Integration
 dem Gerät automatisch eine Seite **Music Assistant** hinzu. Wähle sie über die
@@ -171,7 +174,7 @@ anmelden ließe. Füge seine URL von Hand als Seite hinzu (unter **Configure**, 
 [Seiten auswählen](../getting-started.md#pages))
 und melde dich einmal am Gerät an.
 
-### Ausschalten { #turning-it-off }
+### Ausschalten {#turning-it-off}
 
 Die Integration stellt einen Schalter **Sendspin player** bereit. Ausschalten stoppt
 den Player, und das Gerät verschwindet aus Music Assistant; Einschalten bringt es
@@ -181,7 +184,7 @@ Der Schalter trägt außerdem ein `status`-Attribut, das meldet, was der zugrund
 liegende Dienst tatsächlich tut (`active`, `inactive`, `failed`) – nützlich, wenn ein
 Gerät eingeschaltet ist, aber keine funktionierende Tonausgabe hat.
 
-### Eine andere Ausgabe wählen { #picking-a-different-output }
+### Eine andere Ausgabe wählen {#picking-a-different-output}
 
 Geräte mit mehr als einer Ausgabe, etwa HDMI plus ein USB-DAC oder ein
 Lautsprecher-HAT, spielen vielleicht auf der falschen. Wähle die richtige mit dem
@@ -191,7 +194,7 @@ Geräts auf, und ein USB-Lautsprecher erscheint dort, sobald er eingesteckt ist.
 Die Wahl verlegt den gesamten Ton des Geräts: Musik über Sendspin und Ton vom
 Dashboard selbst, etwa TTS oder eine Media-Karte. Sie übersteht einen Neustart.
 
-### Ein Mikrofon wählen { #picking-a-microphone }
+### Ein Mikrofon wählen {#picking-a-microphone}
 
 Das Select **Audio input** daneben wählt das Mikrofon, etwa ein USB-Mikrofon, eine
 Freisprecheinrichtung oder den Eingang einer Soundkarte. Es bleibt nicht verfügbar,
@@ -199,7 +202,7 @@ bis das Gerät eines hat, und füllt sich, sobald eines eingesteckt ist. Noch ni
 nichts auf dem Gerät davon auf; es ist für einen Sprachassistenten da. Wie bei der
 Ausgabe übersteht die Wahl einen Neustart.
 
-### Build-Optionen { #build-options }
+### Build-Optionen {#build-options}
 
 `dashboardAssistant.sendspin.name` überschreibt den Namen des Players, `server` lässt
 den Player sich mit einem bestimmten Server verbinden, statt darauf zu warten,
@@ -209,7 +212,7 @@ statt das Select Audio output zu nutzen (`sendspin-cli -l` listet sie auf).
 `dashboardAssistant.sendspin.enable = false` lässt den Audio-Stack ganz aus dem Image
 heraus.
 
-## Fernzugriff (VNC) { #remote-access }
+## Fernzugriff (VNC) {#remote-access}
 
 Manches ist an einem wandmontierten Touchscreen mühsam, etwa die Anmeldung bei Google
 Kalender, damit eine Kalenderseite deine Termine zeigen kann. Dafür kann das
@@ -221,7 +224,7 @@ VNC ist **aus**, bis du es in Home Assistant einschaltest. Nach einer Zeitspanne
 schaltet es sich von selbst wieder aus, und nach einem Neustart des Geräts ist es
 immer aus.
 
-### Einschalten { #switching-it-on }
+### Einschalten {#switching-it-on}
 
 Das Gerät hat in Home Assistant zwei Entitäten:
 
@@ -249,7 +252,7 @@ werden kann. Hast du die Leiste mit dem Schalter **Button bar** ausgeblendet, is
 auch die Markierung ausgeblendet. Das Einschalten von VNC schaltet außerdem den Bildschirm ein und beendet
 den Bildschirmschoner. Sonst würdest du auf ein dunkles Panel schauen.
 
-### Welche VNC-App du nimmst { #which-vnc-app-to-use }
+### Welche VNC-App du nimmst {#which-vnc-app-to-use}
 
 Die Verbindung ist immer verschlüsselt, und das Gerät lehnt VNC-Apps ab, die sie
 nicht verschlüsseln können. Diese Apps funktionieren:
@@ -266,7 +269,7 @@ Beim ersten Verbinden bittet dich deine VNC-App vielleicht, den Schlüssel oder 
 Zertifikat des Geräts zu bestätigen. Akzeptiere es. Der Schlüssel bleibt von Sitzung
 zu Sitzung gleich, die App fragt also erst nach einem Werksreset wieder.
 
-### Gut zu wissen { #good-to-know }
+### Gut zu wissen {#good-to-know}
 
 - Deine Maus und Tastatur funktionieren, aber das Gerät zählt sie nicht als
   Berührungen. Schaltet eine Home-Assistant-Automation den Bildschirm einige Zeit nach
@@ -276,7 +279,7 @@ zu Sitzung gleich, die App fragt also erst nach einem Werksreset wieder.
 - Wenn du gar keinen Fernzugriff willst, lass den Schalter aus. Solange er aus ist,
   lauscht nichts auf VNC-Verbindungen.
 
-## Wiederherstellung { #recovery }
+## Wiederherstellung {#recovery}
 
 Der Bildschirm des Geräts ist absichtlich langweilig. Er zeigt dein Dashboard, eine
 Navigationsleiste und eine schreibgeschützte Info-Ansicht, und nichts darauf kann
@@ -291,7 +294,7 @@ anderes in deinem Netzwerk kann das Gerät zurückrollen oder zurücksetzen.
 
 [![Öffne deine Home-Assistant-Instanz und zeige die Dashboard-Assistant-Integration an.](https://my.home-assistant.io/badges/integration.svg)](https://my.home-assistant.io/redirect/integration/?domain=dashboard_assistant)
 
-### Ein Update zurückrollen { #roll-back-an-update }
+### Ein Update zurückrollen {#roll-back-an-update}
 
 Jedes Update bleibt als NixOS-Generation erhalten, die vorherige Version liegt also
 noch auf dem Gerät. Hat ein Update etwas kaputt gemacht, drück **Roll back**. Das
@@ -301,14 +304,14 @@ lange diese, bis es wieder ein Update einspielt.
 Auf einem Gerät mit nur einer Generation, etwa einem frisch geflashten, wird der
 Druck abgelehnt: Es gibt nichts, wohin es zurückgehen könnte.
 
-!!! note "Der automatische Rollback ist noch nicht eingeschaltet"
-    Ein Update, nach dem das Gerät das Netzwerk nicht mehr erreicht, lässt sich nicht
-    aus Home Assistant zurückrollen, weil Home Assistant es dann auch nicht erreicht.
-    Diesen Fall wird der automatische Start der vorherigen Generation nach einem
-    fehlgeschlagenen Start abdecken; bis er eingeschaltet ist, flashe das Gerät neu
-    oder schließ eine Tastatur an und wähle im Boot-Menü eine frühere Generation.
+> [!NOTE] Der automatische Rollback ist noch nicht eingeschaltet
+> Ein Update, nach dem das Gerät das Netzwerk nicht mehr erreicht, lässt sich nicht
+> aus Home Assistant zurückrollen, weil Home Assistant es dann auch nicht erreicht.
+> Diesen Fall wird der automatische Start der vorherigen Generation nach einem
+> fehlgeschlagenen Start abdecken; bis er eingeschaltet ist, flashe das Gerät neu
+> oder schließ eine Tastatur an und wähle im Boot-Menü eine frühere Generation.
 
-### Werksreset { #factory-reset }
+### Werksreset {#factory-reset}
 
 **Factory reset** löscht die Kopplung des Geräts, seine Display-Einstellungen, seine
 Seitenliste **und seine gespeicherten WLAN-Netzwerke** und startet dann neu. Home
@@ -327,7 +330,7 @@ anderes Haus:
 Sobald es wieder im Netzwerk ist, füge es über die entdeckte Karte erneut hinzu, so
 wie [Home-Assistant-Integration](../getting-started.md#integration) es beschreibt.
 
-### Wenn der Eintrag schon weg ist { #if-the-entry-is-already-gone }
+### Wenn der Eintrag schon weg ist {#if-the-entry-is-already-gone}
 
 Ein Gerät koppelt sich einmal. Wurde sein Eintrag ohne vorherigen Werksreset
 gelöscht oder das Home Assistant, zu dem es gehörte, ohne Backup neu installiert,
@@ -336,7 +339,7 @@ Nichts im Netzwerk kann das rückgängig machen, und das ist Absicht: Sonst kön
 jeder in deinem Netzwerk dein Gerät übernehmen. [Flashe es neu](../getting-started.md#flash)
 und richte es wieder per Seed-Datei ein.
 
-### Wenn das Netzwerk weg ist { #if-the-network-is-gone }
+### Wenn das Netzwerk weg ist {#if-the-network-is-gone}
 
 Home Assistant muss das Gerät erreichen können, es kann also keinem helfen, das sich
 nicht mit dem Netzwerk verbindet.

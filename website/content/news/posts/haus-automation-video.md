@@ -1,13 +1,14 @@
 ---
+title: haus:automation made a video about Dashboard Assistant
 date: 2026-11-20
 authors:
-  - ajfriesen
-categories:
-  - In the media
+- name: Andrej Friesen
+  link: https://github.com/ajfriesen
+  image: /news/authors/ajfriesen.png
+tags:
+- In the media
 slug: haus-automation-video
 ---
-
-# haus:automation made a video about Dashboard Assistant
 
 The YouTube channel [haus:automation](https://www.youtube.com/@haus_automation)
 made a video about Dashboard Assistant: "Touch-Display für Home Assistant –
@@ -21,7 +22,7 @@ easier than this!"). The video is in German.
   <p class="da-video__note">Pressing play loads the video from YouTube (Google). Or <a href="https://www.youtube.com/watch?v=TCX_DHqPQgc">watch it on YouTube</a>.</p>
 </div>
 
-<!-- more -->
+<!--more-->
 
 More videos and articles about Dashboard Assistant are collected under
 [In the media](../in-the-media.md).

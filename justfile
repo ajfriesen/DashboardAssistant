@@ -32,7 +32,8 @@ help:
   @echo
   @echo "Website (the public site at dashboardassistant.org — website/):"
   @echo "  website-serve          Serve the website, English and German, with live reload"
-  @echo "  website-build          Build the website, English and German, into website/site/"
+  @echo "  website-build          Build the website, English and German, into website/public/"
+  @echo "  newsletter [-dry-run]  Create listmonk drafts from News posts marked newsletter: true"
   @echo
   @echo "Introspect:"
   @echo "  options                List the dashboardAssistant.* NixOS config options"
@@ -394,50 +395,44 @@ hw-acquire:
 hw-release:
   labgrid-client -p "$LG_PLACE" release
 
-# Serve the public website locally with live reload, both languages on one
-# address: English at http://localhost:8000/, German under /de/, with the
-# language picker working between them.
-#
-# The website recipes run in website/ because that is where the config files
-# live — zensical only looks in the current directory, so running it from the
-# repository root fails with "No config file found in the current folder."
-#
-# Each language is its own Zensical project, so this runs two servers. The
-# English one serves whatever is in site/, including site/de/, which the German
-# one keeps rebuilt. Browse on PORT only: the German server's own port (PORT+1)
-# has none of the styles and images it borrows from the English site. English
-# has to start first, because it empties site/ when it starts. A German page
-# needs a manual refresh after an edit; English pages reload by themselves.
-#
-# Only one copy can run per checkout, whatever the port: a second one would
-# empty the site/ the first is serving.
+# Serve the public website locally with live reload: English at
+# http://localhost:8008/, German under /de/. Drafts (`draft: true`) are shown
+# here and left out of website-build and the published site. The recipes cd
+# into website/, where hugo.yaml lives; Hugo fetches the Hextra theme module
+# through Go on first run.
 [doc('Serve the website, English and German, on http://localhost:8008 with live reload')]
 website-serve PORT='8008':
+  cd website && hugo server --port {{PORT}} --buildDrafts
+
+# Build the website into website/public/, the same way
+# .github/workflows/website.yml builds what GitHub Pages serves.
+# --cleanDestinationDir so a renamed or deleted page cannot survive in the output.
+[doc('Build the website, English and German, into website/public/')]
+website-build *ARGS:
+  cd website && hugo --gc --minify --cleanDestinationDir {{ARGS}}
+
+# Create a listmonk draft campaign for every News post marked `newsletter: true`
+# that has none yet, with hugo-listmonk (github.com/ajfriesen/hugo-listmonk,
+# shared with other sites; HUGO_LISTMONK=<checkout> runs a local copy). The
+# mails' frames are website/newsletter-templates/<lang>.html. Hugo exports the posts with the
+# website/newsletter.yaml overlay into website/.newsletter-build/, future-dated
+# posts included so a draft can be prepared ahead; drafts (`draft: true`) are
+# not exported. Nothing is sent: check and send each draft in listmonk.
+#   secretspec run -- just newsletter            create the drafts
+#   just newsletter -dry-run                     preview the mails, contact nobody
+[doc('Create listmonk drafts from News posts marked newsletter: true')]
+newsletter *ARGS:
   #!/usr/bin/env bash
   set -euo pipefail
-  cd website
-  if curl -so /dev/null http://localhost:{{PORT}}/; then
-    echo "Port {{PORT}} is already in use — stop what is running there, or pass another port." >&2
-    exit 1
+  out="$PWD/website/.newsletter-build"
+  (cd website && hugo --quiet --buildFuture --cleanDestinationDir \
+    --config hugo.yaml,newsletter.yaml --destination "$out")
+  args=(-templates "$PWD/website/newsletter-templates" {{ARGS}} "$out/newsletter.json" "$out/de/newsletter.json")
+  if [ -n "${HUGO_LISTMONK:-}" ]; then
+    (cd "$HUGO_LISTMONK" && go run . "${args[@]}")
+  else
+    go run github.com/ajfriesen/hugo-listmonk@latest "${args[@]}"
   fi
-  trap 'kill $(jobs -p) 2>/dev/null' EXIT
-  zensical serve --dev-addr localhost:{{PORT}} &
-  english=$!
-  until curl -fso /dev/null http://localhost:{{PORT}}/; do
-    kill -0 "$english" 2>/dev/null || exit 1
-    sleep 0.2
-  done
-  zensical serve --config-file zensical.de.toml --dev-addr localhost:$(({{PORT}} + 1)) &
-  wait
-
-# Build the website into website/site/, the same way
-# .github/workflows/website.yml builds what GitHub Pages serves: English into
-# site/, then German into site/de/. The order matters — the English build
-# recreates site/, so German has to come second. --clean so a renamed or deleted
-# page cannot survive in the output.
-[doc('Build the website, English and German, into website/site/')]
-website-build *ARGS:
-  cd website && zensical build --clean {{ARGS}} && zensical build --clean -f zensical.de.toml {{ARGS}}
 
 # Apply the R2 bucket lifecycle policy from ops/r2-lifecycle.json (R2 speaks the
 # S3 PutBucketLifecycleConfiguration API). Needs R2_ACCOUNT_ID + R2 S3 credentials

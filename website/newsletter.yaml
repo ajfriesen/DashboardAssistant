@@ -1,0 +1,12 @@
+# Overlay for `just newsletter` (hugo --config hugo.yaml,newsletter.yaml): adds
+# newsletter.json, the News posts marked `newsletter: true` that
+# hugo-listmonk turns into listmonk campaigns. The published site is built
+# without it, so it never serves that file.
+outputFormats:
+  newsletter:
+    mediaType: application/json
+    baseName: newsletter
+    isPlainText: true
+    notAlternative: true
+outputs:
+  home: [html, newsletter]

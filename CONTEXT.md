@@ -140,7 +140,7 @@ _Avoid_: CI, hardware CI
 ### Documentation
 
 **Website**:
-The public site at dashboardassistant.org, written for users and built from `website/` with Zensical.
+The public site at dashboardassistant.org, written for users and built from `website/` with Hugo.
 _Avoid_: docs, documentation (for the public pages)
 
 **Developer docs**:

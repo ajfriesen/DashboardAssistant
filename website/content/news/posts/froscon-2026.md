@@ -1,14 +1,15 @@
 ---
+title: Dashboard Assistant at FrOSCon 2026
 date: 2026-08-16
 draft: true
 authors:
-  - ajfriesen
-categories:
-  - Events
+- name: Andrej Friesen
+  link: https://github.com/ajfriesen
+  image: /news/authors/ajfriesen.png
+tags:
+- Events
 slug: froscon-2026
 ---
-
-# Dashboard Assistant at FrOSCon 2026
 
 Moin!
 
@@ -18,8 +19,9 @@ So I did, and to my surprise I got a spot!
 
 Alongside PokyPow, I showed Dashboard Assistant for the first time.
 
-![My 10-inch rack at FrOSCon 2026](../../img/news/froscon-2026.jpg){ width="800" loading=lazy }
+![My 10-inch rack at FrOSCon 2026](/img/news/froscon-2026.jpg)
+{width="800"}
 
 Thorsten from [Thorsten-Voice](https://www.thorsten-voice.de/en/) came by.
 
-<!-- more -->
+<!--more-->

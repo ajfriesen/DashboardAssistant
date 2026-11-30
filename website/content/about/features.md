@@ -1,8 +1,7 @@
-<!-- ---
-icon: lucide/sparkles
---- -->
-
-# Features
+---
+title: Features
+weight: 1
+---
 
 **The kiosk**
 

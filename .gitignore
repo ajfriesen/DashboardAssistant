@@ -6,11 +6,10 @@ result-*
 /daemon/dashboard-assistant-api
 ha.yaml
 
-# Zensical build output and cache — both land beside website/zensical.toml
-/website/site/
-/website/.cache/
-# ...and at the root when zensical is run from there instead of website/
-/site/
+# Hugo build output, its resource cache and lock file, beside website/hugo.yaml
+/website/public/
+/website/resources/
+/website/.hugo_build.lock
 # Writable copy of the disk image booted by `just qemu-run`
 .qemu-disk.raw
 
@@ -23,3 +22,4 @@ ha.yaml
 /labgrid/logs/
 /labgrid/.bmap-cache/
 __pycache__/
+/website/.newsletter-build/

@@ -2,7 +2,10 @@
 
 Operational config for the Cloudflare R2 images bucket (the one the release
 workflows publish to; see `.github/workflows/boards.yml`, which builds and
-publishes every board's image).
+publishes every board's image). `just newsletter`, which turns News posts
+into listmonk drafts with
+[hugo-listmonk](https://github.com/ajfriesen/hugo-listmonk), uses the same
+secrets setup.
 
 ## Bucket layout
 

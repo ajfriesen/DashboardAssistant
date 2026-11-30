@@ -1,9 +1,9 @@
 ---
+title: Verschoben
 redirect: /de/about/faq/#why
-search:
+excludeSearch: true
+sidebar:
   exclude: true
 ---
-
-# Verschoben
 
 Diese Seite ist jetzt Teil der [FAQ](faq.md#why).

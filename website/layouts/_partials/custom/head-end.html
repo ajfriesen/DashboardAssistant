@@ -1,0 +1,32 @@
+{{- /* Added to every page's <head> by Hextra. */ -}}
+
+{{- /* A page that moved keeps its old address as a stub whose front matter says
+   `redirect: <new URL>` (German stubs point into /de/). /flash/seed/ must stay
+   one for good: devices show it on their waiting screen and in the README on
+   the card. */ -}}
+{{- with .Params.redirect }}
+  <meta http-equiv="refresh" content="0; url={{ . }}">
+  <link rel="canonical" href="{{ . }}">
+{{- end }}
+
+{{- /* data-do-not-track is opt-in: the tracker only checks the browser's DNT
+   signal when this attribute is literally the string "true"
+   (src/tracker/index.ts, `config('do-not-track') === _true`). Without it a
+   visitor sending DNT is still counted. Documented in
+   content/legal/datenschutz.md. */}}
+<script
+  defer
+  src="https://analytics.ajfriesen.com/curious-penguin"
+  data-website-id="f53b06cf-9ffc-4eef-8b99-821402b9dbb9"
+  data-performance="true"
+  data-do-not-track="true"
+></script>
+
+{{- /* No font <link> here on purpose. Outfit and JetBrains Mono are self-hosted
+   from static/fonts/ and declared in assets/css/custom.css, so nothing is
+   requested from Google and no visitor IP reaches it. */}}
+
+<script defer src="{{ "javascripts/privacy-optout.js" | relURL }}"></script>
+<script defer src="{{ "javascripts/video-embed.js" | relURL }}"></script>
+<script defer src="{{ "javascripts/copy-address.js" | relURL }}"></script>
+<script defer src="{{ "javascripts/newsletter.js" | relURL }}"></script>
