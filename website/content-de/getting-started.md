@@ -5,7 +5,7 @@ sidebar:
 ---
 
 Vom übrigen Mini-PC oder Raspberry Pi zum fertigen Home-Assistant-Dashboard
-sind es vier Schritte. Geh sie der Reihe nach durch.
+sind es fünf Schritte. Geh sie der Reihe nach durch.
 
 ## Wähle dein Image {#download}
 
@@ -334,8 +334,7 @@ Erscheint ein neues Release der Integration, zeigt der Marketplace unter
 
 ![Die Integration Dashboard Assistant in Home Assistant, mit dem Gerät und dem Zahnrad zum Konfigurieren](/img/screenshots/de/ha-integration.png)
 
-Es fragt, welche Einstellung des Geräts du ändern willst: seine **Pages** oder
-seine **Time zone and language**.
+Es fragt, welche Einstellung des Geräts du ändern willst. Wähl **Pages**:
 
 ![Das Menü von Configure: Pages oder Time zone and language](/img/screenshots/de/ha-options.png)
 
@@ -363,12 +362,23 @@ eine. Gib einen **Name** ein und entweder die **Home Assistant page** oder die
 
 Beim Speichern geht die Liste sofort an das Gerät.
 
-**Time zone and language** stellt die Uhr auf dem Bildschirmschoner und in
-jeder Seite ein, und die Sprache des Geräts: Die Seiten von Home Assistant
-folgen ihr, und die Bildschirmtastatur übernimmt ihr Layout. Wenn du die
-Sprache änderst, startet das Dashboard auf dem Gerät neu.
+## 5. Zeitzone und Sprache einstellen {#region}
+
+Klick bei der Integration noch einmal auf **Configure** und wähl **Time zone
+and language**:
 
 ![Time zone and language](/img/screenshots/de/ha-options-region.png)
+
+- **Time zone**: stellt die Uhr auf dem Bildschirmschoner und in jeder Seite
+  ein.
+- **Language**: die Sprache des Browsers auf dem Gerät und das Layout der
+  Bildschirmtastatur. Die Seiten von Home Assistant folgen ihr, außer der
+  Benutzer des Geräts hat in seinem Profil eine Sprache gewählt.
+
+Zum Vergleich zeigt das Formular, welche Zeitzone und Sprache Home Assistant
+selbst verwendet. Beim Speichern gehen beide sofort an das Gerät. Wenn du die
+Sprache änderst, startet das Dashboard auf dem Gerät neu, das dauert ein paar
+Sekunden.
 
 Das war's. [Anwendungsfälle](about/use-cases.md) beschreibt die Bedienung am
 Gerät, die Entitäten der Integration, OS-Updates mit einem Tipp und das

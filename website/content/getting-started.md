@@ -5,7 +5,7 @@ sidebar:
 ---
 
 Going from a spare mini-PC or Raspberry Pi to a working Home Assistant dashboard
-takes four steps. Follow them in order.
+takes five steps. Follow them in order.
 
 ## Pick your image {#download}
 
@@ -314,8 +314,7 @@ Open **Settings → Devices & services → Dashboard Assistant** and click
 
 ![The Dashboard Assistant integration in Home Assistant, with the device and its Configure cog](/img/screenshots/en/ha-integration.png)
 
-It asks which of the device's settings to change: its **Pages**, or its **Time
-zone and language**.
+It asks which of the device's settings to change. Pick **Pages**:
 
 ![The Configure menu: Pages, or Time zone and language](/img/screenshots/en/ha-options.png)
 
@@ -339,12 +338,21 @@ and either the **Home Assistant page** or the **Website**:
 
 Saving sends the list to the device straight away.
 
-**Time zone and language** sets the clock on the screen saver and in every
-page, and the device's language: Home Assistant's pages follow it, and the
-on-screen keyboard takes its layout. Changing the language restarts the
-dashboard on the device.
+## 5. Set the time zone and language {#region}
+
+Click **Configure** on the integration again and pick **Time zone and
+language**:
 
 ![Time zone and language](/img/screenshots/en/ha-options-region.png)
+
+- **Time zone**: sets the clock on the screen saver and in every page.
+- **Language**: the device's browser language and the on-screen keyboard's
+  layout. Home Assistant's pages follow it, unless the device's user picked a
+  language in their profile.
+
+The form shows which time zone and language Home Assistant itself uses, to
+compare. Saving sends both to the device straight away. Changing the language
+restarts the dashboard on the device, which takes a few seconds.
 
 That's it. [Use cases](about/use-cases.md) covers the on-device controls, the
 integration's entities, one-tap OS updates and rolling back if an update ever
