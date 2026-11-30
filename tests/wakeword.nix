@@ -27,25 +27,7 @@ let
   };
   python = pkgs.python3.withPackages (_: [ pymicro-features ]);
 
-  # Only the synthesizer: no training, no HTTP server, no Japanese.
-  piper = pkgs.piper-tts.override {
-    withAlignment = false;
-    withHTTP = false;
-    withJapanese = false;
-    withTrain = false;
-  };
-
-  # One voice with 904 speakers (LibriTTS-R, CC BY 4.0), so "several voices"
-  # is one download.
-  voiceBase = "https://huggingface.co/rhasspy/piper-voices/resolve/03b8afc6a42ab34599a268d00c874e0024f4345c/en/en_US/libritts_r/medium";
-  voice = pkgs.fetchurl {
-    url = "${voiceBase}/en_US-libritts_r-medium.onnx";
-    hash = "sha256-ELuF4HHWFvz0Bx82nxeZ0EkUkqs8XVUuwZ+1SPrBMZU=";
-  };
-  voiceConfig = pkgs.fetchurl {
-    url = "${voiceBase}/en_US-libritts_r-medium.onnx.json";
-    hash = "sha256-tHHcYNLYM16BnDk9GW1vv3koF/QAUSV7Jph4UFvJr7M=";
-  };
+  inherit (import ./wakeword/piper.nix { inherit pkgs; }) piper voice;
 
   # The v1 manifest ESPHome's repository still carries, to prove it is refused.
   v1Manifest = pkgs.writeText "alexa-v1.json" (
@@ -130,14 +112,10 @@ pkgs.runCommand "wakeword"
       if [ "$got" = "$2" ]; then echo "ok $1"; else echo "FAIL $1: got '$got', want '$2'"; fail=1; fi
     }
 
-    # Piper finds the config as <model>.json, whatever -c says.
-    cp ${voice} voice.onnx
-    cp ${voiceConfig} voice.onnx.json
-
     echo "== wake words are detected, by their own model only"
     for s in ${toString speakers}; do
       while IFS=$'\t' read -r id text; do
-        echo "$text" | piper -m voice.onnx -s $s --noise-scale 0 --noise-w-scale 0 -f clip.wav 2>piper.log || { cat piper.log; exit 1; }
+        echo "$text" | piper -m ${voice}/voice.onnx -s $s --noise-scale 0 --noise-w-scale 0 -f clip.wav 2>piper.log || { cat piper.log; exit 1; }
         pcm clip.wav > clip.pcm
         expect "$id, speaker $s" "detected $id" clip.pcm
       done < ${positives}
@@ -148,7 +126,7 @@ pkgs.runCommand "wakeword"
     for s in ${toString speakers}; do
       while IFS= read -r text; do
         n=$((n + 1))
-        echo "$text" | piper -m voice.onnx -s $s --noise-scale 0 --noise-w-scale 0 -f clip.wav 2>piper.log || { cat piper.log; exit 1; }
+        echo "$text" | piper -m ${voice}/voice.onnx -s $s --noise-scale 0 --noise-w-scale 0 -f clip.wav 2>piper.log || { cat piper.log; exit 1; }
         pcm clip.wav > clip.pcm
         expect "negative $n (speaker $s): $text" "" clip.pcm
       done < ${negatives}

@@ -250,6 +250,7 @@
         # da-wakeword (the voice assistant's wake word detector) and its
         # models, likewise (`nix build .#da-wakeword`).
         da-wakeword = pkgs.callPackage ./packages/da-wakeword/da-wakeword.nix { };
+        da-voice-agent = pkgs.callPackage ./packages/da-voice-agent/da-voice-agent.nix { };
 
         # Raspberry Pi SD-card images, cross-built *from this x86 host*: the
         # aarch64 system compiles under binfmt while disko's image-builder VM
@@ -299,6 +300,10 @@
         # da-wakeword on real audio: models load, features match
         # pymicro-features, wake words are detected and nothing else is.
         wakeword = import ./tests/wakeword.nix { inherit pkgs; };
+        voice = import ./tests/voice.nix {
+          inherit pkgs version;
+          withoutVoice = self.nixosConfigurations.dashboard-assistant-x86-disk.config;
+        };
 
         # Flash-wear flags on the browser command line. This is an eval-time
         # check rather than an assertion in first-boot.nix because that test
