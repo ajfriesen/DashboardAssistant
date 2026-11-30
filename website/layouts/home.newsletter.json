@@ -1,0 +1,23 @@
+{{- /* newsletter.json (only with newsletter.yaml, see there): every News post
+   with `newsletter: true` in front matter, for hugo-listmonk to turn into a
+   listmonk draft campaign. `content` is the post as rendered for the website;
+   hugo-listmonk makes it fit for mail. One file per language. */ -}}
+{{- $cfg := site.Params.newsletter -}}
+{{- $posts := slice -}}
+{{- range where (where site.RegularPages "Section" "news") "Params.newsletter" true -}}
+  {{- $posts = $posts | append (dict
+      "name"       (printf "%s-%s" site.Language.Lang (.Slug | default .File.ContentBaseName))
+      "lang"       site.Language.Lang
+      "title"      .Title
+      "subject"    (.Params.newsletter_subject | default .Title)
+      "date"       (.Date.Format "2006-01-02T15:04:05Z07:00")
+      "permalink"  .Permalink
+      "summary"    (.Summary | plainify | htmlUnescape | strings.TrimSpace)
+      "content"    .Content
+      "from"       $cfg.from
+      "list"       $cfg.list
+      "templateId" ($cfg.template | default 0)
+      "readOnline" (T "newsletter_read_online")
+  ) -}}
+{{- end -}}
+{{- dict "posts" $posts | jsonify (dict "indent" "  ") -}}

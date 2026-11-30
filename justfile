@@ -33,6 +33,7 @@ help:
   @echo "Website (the public site at dashboardassistant.org — website/):"
   @echo "  website-serve          Serve the website, English and German, with live reload"
   @echo "  website-build          Build the website, English and German, into website/public/"
+  @echo "  newsletter [-dry-run]  Create listmonk drafts from News posts marked newsletter: true"
   @echo
   @echo "Introspect:"
   @echo "  options                List the dashboardAssistant.* NixOS config options"
@@ -409,6 +410,29 @@ website-serve PORT='8008':
 [doc('Build the website, English and German, into website/public/')]
 website-build *ARGS:
   cd website && hugo --gc --minify --cleanDestinationDir {{ARGS}}
+
+# Create a listmonk draft campaign for every News post marked `newsletter: true`
+# that has none yet, with hugo-listmonk (github.com/ajfriesen/hugo-listmonk,
+# shared with other sites; HUGO_LISTMONK=<checkout> runs a local copy). The
+# mails' frames are website/newsletter-templates/<lang>.html. Hugo exports the posts with the
+# website/newsletter.yaml overlay into website/.newsletter-build/, future-dated
+# posts included so a draft can be prepared ahead; drafts (`draft: true`) are
+# not exported. Nothing is sent: check and send each draft in listmonk.
+#   secretspec run -- just newsletter            create the drafts
+#   just newsletter -dry-run                     preview the mails, contact nobody
+[doc('Create listmonk drafts from News posts marked newsletter: true')]
+newsletter *ARGS:
+  #!/usr/bin/env bash
+  set -euo pipefail
+  out="$PWD/website/.newsletter-build"
+  (cd website && hugo --quiet --buildFuture --cleanDestinationDir \
+    --config hugo.yaml,newsletter.yaml --destination "$out")
+  args=(-templates "$PWD/website/newsletter-templates" {{ARGS}} "$out/newsletter.json" "$out/de/newsletter.json")
+  if [ -n "${HUGO_LISTMONK:-}" ]; then
+    (cd "$HUGO_LISTMONK" && go run . "${args[@]}")
+  else
+    go run github.com/ajfriesen/hugo-listmonk@latest "${args[@]}"
+  fi
 
 # Apply the R2 bucket lifecycle policy from ops/r2-lifecycle.json (R2 speaks the
 # S3 PutBucketLifecycleConfiguration API). Needs R2_ACCOUNT_ID + R2 S3 credentials

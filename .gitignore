@@ -22,3 +22,4 @@ ha.yaml
 /labgrid/logs/
 /labgrid/.bmap-cache/
 __pycache__/
+/website/.newsletter-build/
