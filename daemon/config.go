@@ -76,6 +76,11 @@ var (
 	audioDevicesFile = "/run/audio-agent/devices.json"
 	audioFifo        = stateDir + "/audio.fifo"
 
+	// The voice assistant's settings (see voice.go): the daemon's copy, and the
+	// agent's EnvironmentFile, which must match modules/core/voice.nix.
+	voiceFile    = stateDir + "/voice.json"
+	voiceEnvFile = stateDir + "/voice.env"
+
 	// The system's IANA zones, the directory systemd-timedated checks a
 	// SetTimezone against (NixOS points it at /etc/zoneinfo). The daemon reads
 	// the same directory, so it refuses exactly the zones timedated would.
@@ -282,6 +287,9 @@ func provisioningStatePaths() []string {
 		tlsCertFile, tlsKeyFile,
 		// VNC keys and timeout: a reset device gets a fresh VNC identity too.
 		vncFile, vncRSAKeyFile, vncTLSKeyFile, vncTLSCertFile,
+		// The voice assistant goes back to off: a reset device may be on its
+		// way to another home, and its microphone must not come on there.
+		voiceFile, voiceEnvFile,
 	}
 }
 

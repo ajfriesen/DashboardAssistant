@@ -1,6 +1,10 @@
 """A fake Home Assistant on the voice agent's Wyoming socket (tests/voice.nix).
 
-client.py <socket> <seconds>
+client.py <socket or https://host:port> <seconds>
+
+Given a URL it opens the daemon's tunnel (GET /api/ha/voice with the upgrade
+headers and the device API token from $TOKEN_FILE) instead of dialling the
+socket; anything but 101 prints the status line and exits 1.
 
 Starts the satellite (run-satellite, describe), answers nothing, and prints
 one line per event the agent sends for <seconds>: its type, plus the wake
@@ -9,7 +13,9 @@ end; a closed connection is an error. Standard library only.
 """
 
 import json
+import os
 import socket
+import ssl
 import sys
 import time
 
@@ -30,13 +36,35 @@ def read_exact(f, n):
     return buf
 
 
+def connect(target):
+    if not target.startswith("https://"):
+        sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        sock.connect(target)
+        return sock, sock.makefile("rb")
+    host, port = target.removeprefix("https://").rsplit(":", 1)
+    # The device's certificate is self-signed; the integration pins it.
+    ctx = ssl._create_unverified_context()
+    sock = ctx.wrap_socket(socket.create_connection((host, int(port))))
+    token = open(os.environ["TOKEN_FILE"]).read().strip()
+    sock.sendall(
+        f"GET /api/ha/voice HTTP/1.1\r\nHost: {host}\r\nAuthorization: Bearer {token}\r\n"
+        "Connection: Upgrade\r\nUpgrade: wyoming\r\n\r\n".encode()
+    )
+    f = sock.makefile("rb")
+    status = f.readline().decode().strip()
+    while f.readline() not in (b"\r\n", b""):
+        pass
+    if status.split()[1:2] != ["101"]:
+        print(status, flush=True)
+        sys.exit(1)
+    return sock, f
+
+
 def main():
-    path, seconds = sys.argv[1], float(sys.argv[2])
-    sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    sock.connect(path)
+    target, seconds = sys.argv[1], float(sys.argv[2])
+    sock, f = connect(target)
     send(sock, "run-satellite")
     send(sock, "describe")
-    f = sock.makefile("rb")
     end = time.monotonic() + seconds
     while (left := end - time.monotonic()) > 0:
         sock.settimeout(left)

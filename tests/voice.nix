@@ -1,11 +1,12 @@
-# VM test for the voice assistant (modules/core/voice.nix, docs/adr/0018):
-# the wake word, said into the device's microphone, starts a request on the
-# Wyoming socket, and nothing else does.
+# VM test for the voice assistant (modules/core/voice.nix, daemon/voice.go,
+# docs/adr/0018): switched on from Home Assistant, the wake word said into the
+# device's microphone starts a request in the Wyoming tunnel, and nothing else
+# does.
 #
 # The microphone is a PipeWire loopback: whatever plays into its sink half
 # comes out of its source half, which is the only source and so the default
-# one. A fake Home Assistant (voice/client.py) connects to the agent's socket
-# and prints what the agent sends. The clip is "Okay Nabu" from the same Piper
+# one. A fake Home Assistant (voice/client.py) opens the daemon's tunnel on the
+# TLS port, as the integration does, and prints what the agent sends. The clip is "Okay Nabu" from the same Piper
 # voice tests/wakeword.nix uses.
 #
 # Also checked here, without booting anything: an image built without voice
@@ -39,7 +40,7 @@ let
         sox clip.wav -r 16000 -c 1 -b 16 $out pad 1.5 1
       '';
 
-  client = "${pkgs.python3}/bin/python3 -I ${./voice/client.py} /run/da-voice/wyoming.sock";
+  client = "TOKEN_FILE=/var/lib/dashboard-assistant/api-token ${pkgs.python3}/bin/python3 -I ${./voice/client.py} https://localhost:8443";
 in
 assert lib.assertMsg (
   !withoutVoice.systemd.services ? da-voice-agent
@@ -89,15 +90,46 @@ pkgs.testers.runNixOSTest {
     };
 
   testScript = ''
+    import json
+
     machine.start()
     machine.wait_for_unit("dashboard-assistant-daemon.service")
+    # The unit is active before the daemon has written its token.
+    token = machine.wait_until_succeeds("cat /var/lib/dashboard-assistant/api-token").strip()
 
-    with subtest("nothing starts the agent but the daemon"):
+    def voice(body=None):
+        cmd = f"curl -fsS -H 'Authorization: Bearer {token}' http://localhost:8081/api/ha/"
+        if body is None:
+            cmd += "state"
+        else:
+            cmd += f"voice -X POST -H 'Content-Type: application/json' -d '{json.dumps(body)}'"
+        return json.loads(machine.succeed(cmd))["voice"]
+
+    def fake_ha(seconds):
+        machine.succeed("rm -f /tmp/events; systemctl reset-failed fake-ha.service || true")
+        machine.succeed(f"systemd-run --unit=fake-ha -p StandardOutput=file:/tmp/events sh -c '${client} {seconds}'")
+
+    def fake_ha_ended(timeout):
+        machine.wait_until_fails("systemctl is-active fake-ha.service", timeout=timeout)
+        ok = machine.succeed("systemctl show -P Result fake-ha.service").strip() == "success"
+        return ok, machine.succeed("cat /tmp/events").splitlines()
+
+    with subtest("the voice assistant is off until Home Assistant switches it on"):
         machine.sleep(5)
         machine.fail("systemctl is-active da-voice-agent.service")
+        v = voice()
+        assert v["on"] is False and v["state"] == "off" and v["wake_word"] == "okay_nabu", v
+        assert [w["id"] for w in v["wake_words"]] == ["okay_nabu", "hey_jarvis", "alexa"], v
 
-    machine.succeed("systemctl start da-voice-agent.service")
-    machine.wait_for_file("/run/da-voice/wyoming.sock")
+    with subtest("the tunnel is refused while it is off"):
+        out = machine.fail("${client} 1")
+        assert "503" in out, out
+
+    with subtest("Home Assistant's switch starts the agent"):
+        assert voice({"on": True})["on"] is True
+        machine.wait_for_unit("da-voice-agent.service")
+        machine.wait_for_file("/run/da-voice/wyoming.sock")
+        retry(lambda _: voice()["state"] == "idle", timeout_seconds=30)
 
     with subtest("only the voice group can reach the agent"):
         for sock in ["wyoming", "control"]:
@@ -122,20 +154,38 @@ pkgs.testers.runNixOSTest {
         assert out == ["info okay_nabu"], out
 
     with subtest("the wake word starts a request"):
-        machine.succeed("systemd-run --unit=fake-ha -p StandardOutput=file:/tmp/events ${client} 10")
+        fake_ha(10)
         machine.sleep(2)
-        machine.succeed(
-            "XDG_RUNTIME_DIR=/run/pipewire pw-play --target test-speaker ${okayNabu}"
-        )
-        machine.wait_until_fails("systemctl is-active fake-ha.service", timeout=20)
-        machine.succeed("systemctl show -P Result fake-ha.service | grep -qx success")
-        out = machine.succeed("cat /tmp/events").splitlines()
+        machine.succeed("XDG_RUNTIME_DIR=/run/pipewire pw-play --target test-speaker ${okayNabu}")
+        ok, out = fake_ha_ended(20)
         machine.log(f"events: {out[:6]} … {len(out)} in all")
+        assert ok, out
         assert out[1:4] == ["detection okay_nabu", "run-pipeline asr", "audio-start"], out
         chunks = out.count("audio-chunk")
         assert chunks >= 20, f"only {chunks} audio chunks"
 
-    with subtest("the agent stays up"):
+    with subtest("one tunnel at a time"):
+        fake_ha(10)
+        machine.wait_until_succeeds("grep -q info /tmp/events")
+        out = machine.fail("${client} 1")
+        assert "409" in out, out
+        fake_ha_ended(20)
+
+    with subtest("a wake word picked in Home Assistant reaches the running agent"):
+        v = voice({"wake_word": "alexa", "sensitivity": -0.05})
+        assert v["wake_word"] == "alexa" and v["sensitivity"] == -0.05, v
+        machine.wait_until_succeeds("journalctl -u da-voice-agent.service | grep -q 'loaded alexa'")
+        machine.succeed("grep -qx DA_VOICE_WAKE_WORD=alexa /var/lib/dashboard-assistant/voice.env")
+
+    with subtest("switching off closes the tunnel and stops the agent"):
+        fake_ha(60)
+        machine.wait_until_succeeds("grep -q info /tmp/events")
+        assert voice({"on": False})["state"] == "off"
+        ok, out = fake_ha_ended(15)
+        assert not ok, "the tunnel outlived the switch"
+        machine.wait_until_fails("systemctl is-active da-voice-agent.service")
+
+    with subtest("the agent never restarted"):
         restarts = machine.succeed("systemctl show -P NRestarts da-voice-agent.service").strip()
         assert restarts == "0", f"the agent restarted {restarts} times"
   '';
