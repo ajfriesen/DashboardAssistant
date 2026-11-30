@@ -51,6 +51,9 @@ assert lib.assertMsg (
 assert lib.assertMsg (
   !withoutVoice.systemd.services.dashboard-assistant-daemon.environment ? DASHBOARD_ASSISTANT_VOICE
 ) "an image without voice tells the daemon it has one";
+assert lib.assertMsg (lib.all (bar: !(lib.hasInfix "custom/voice" (builtins.readFile bar))) (
+  lib.attrValues withoutVoice.dashboardAssistant.kiosk.waybarConfigs
+)) "an image without voice has a voice button";
 pkgs.testers.runNixOSTest {
   name = "voice";
 
@@ -60,9 +63,16 @@ pkgs.testers.runNixOSTest {
   };
 
   nodes.machine =
-    { lib, ... }:
+    { config, lib, ... }:
     {
       imports = [ ../modules/core/default.nix ];
+
+      # The bars as the kiosk session would start them, to read the voice
+      # button's commands from.
+      environment.etc."voice-test/bar.json".source =
+        config.dashboardAssistant.kiosk.waybarConfigs.labelled;
+      environment.etc."voice-test/bar-compact.json".source =
+        config.dashboardAssistant.kiosk.waybarConfigs.compact;
 
       dashboardAssistant.voice.enable = true;
       systemd.services.greetd.enable = lib.mkForce false;
@@ -170,6 +180,33 @@ pkgs.testers.runNixOSTest {
         out = machine.fail("${client} 1")
         assert "409" in out, out
         fake_ha_ended(20)
+
+    with subtest("both bars have the voice button"):
+        bars = [json.loads(machine.succeed(f"cat /etc/voice-test/{b}.json")) for b in ["bar", "bar-compact"]]
+        for bar in bars:
+            assert "custom/voice" in bar["modules-right"], bar["modules-right"]
+            button = bar["custom/voice"]
+            assert button["return-type"] == "json", button
+            # Hidden by an empty text while voice is off (kiosk-bar counts the
+            # pills with it off), so the text while on must never be empty.
+            assert button.get("hide-empty-text") is True, button
+        button = bars[0]["custom/voice"]
+
+    with subtest("the voice button shows the state"):
+        # It runs until Waybar stops it, so stop it here.
+        machine.succeed(f"runuser -u kiosk -- timeout 3 {button['exec']} > /tmp/bar || [ $? = 124 ]")
+        line = machine.succeed("grep -m1 idle /tmp/bar")
+        state = json.loads(line)
+        assert state["class"] == "idle" and state["alt"] == "idle", state
+        assert state["text"], f"voice is on but the button's text is empty, so Waybar hides it: {state}"
+
+    with subtest("a tap on the voice button starts a request without the wake word"):
+        fake_ha(8)
+        machine.wait_until_succeeds("grep -q info /tmp/events")
+        machine.succeed(f"runuser -u kiosk -- {button['on-click']}")
+        ok, out = fake_ha_ended(20)
+        assert ok, out
+        assert out[1:3] == ["run-pipeline asr", "audio-start"], out
 
     with subtest("a wake word picked in Home Assistant reaches the running agent"):
         v = voice({"wake_word": "alexa", "sensitivity": -0.05})

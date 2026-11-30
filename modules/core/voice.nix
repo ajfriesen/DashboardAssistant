@@ -69,6 +69,14 @@ in
       description = "Wake word until one is picked in Home Assistant.";
     };
 
+    agent = lib.mkOption {
+      type = lib.types.package;
+      default = da-voice-agent;
+      internal = true;
+      readOnly = true;
+      description = "da-voice-agent, for the bar's voice button (modules/core/kiosk.nix).";
+    };
+
     extraArgs = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = [ ];
