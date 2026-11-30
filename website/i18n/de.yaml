@@ -14,11 +14,17 @@ slide_home_assistant_dark: Ein Home-Assistant-Dashboard im dunklen Modus
 slide_keyboard: Die Bildschirmtastatur
 slide_random_website: Eine beliebige Website auf dem Panel
 # Newsletter-Anmeldung (layouts/_partials/newsletter.html).
-# Die listmonk-Liste für Anmeldungen: „Dashboard Assistant (German)“.
-newsletter_list: de9da357-51aa-492f-8360-651d81d6541b
 newsletter_title: Newsletter abonnieren
 newsletter_lead: Release-Notes, neue Funktionen und Tipps direkt in dein Postfach, sobald eine neue Version erscheint. Ein paar E-Mails im Jahr, kein Spam.
 newsletter_email: Deine E-Mail-Adresse
+newsletter_language: "Newsletter auf:"
 newsletter_submit: Abonnieren
+# Letzte Zeile einer Newsletter-Kampagne (layouts/home.newsletter.json).
+newsletter_read_online: Diesen Beitrag auf der Website lesen
+# Die Danke-Seite nach der Anmeldung (layouts/_shortcodes/newsletter-inbox.html).
+newsletter_sent_to: "Geschickt an"
+newsletter_open: "{{ .Provider }} öffnen"
+newsletter_more_title: Mehr von Andrej
+newsletter_more_lead: Dashboard Assistant ist nicht alles, was ich mache. Kreuz an, was dich auch interessiert; eine Bestätigungsmail gilt für alle.
 newsletter_fine: "Du bekommst eine E-Mail zur Bestätigung, und jeder Newsletter enthält einen Abmeldelink. [Datenschutzerklärung](/de/legal/datenschutz/#newsletter)"
 newsletter_altcha_strings: '{"label":"Ich bin kein Roboter","verifying":"Wird geprüft …","verified":"Geprüft","waitAlert":"Wird geprüft … bitte warten.","error":"Prüfung fehlgeschlagen. Bitte später erneut versuchen.","expired":"Prüfung abgelaufen. Bitte erneut versuchen."}'

@@ -1,0 +1,34 @@
+{{- /* "More from Andrej": a second signup on the thank-you page
+   (newsletter-thanks.md) for the lists in data/newsletters.yaml. One
+   submission subscribes to every ticked list, with one confirmation mail,
+   and listmonk sends people back to this page. javascripts/newsletter.js
+   fills in the address from the first signup. Like the main box
+   (_partials/newsletter.html) it needs listmonk's ALTCHA captcha, and this
+   page's address in listmonk's Trusted URLs. */ -}}
+{{- $listmonk := "https://newsletter.andrejfriesen.com" -}}
+{{- $lang := site.Language.Lang -}}
+<div class="da-newsletter da-newsletter--more">
+  <p class="da-newsletter__title">{{ T "newsletter_more_title" }}</p>
+  <p class="da-newsletter__lead">{{ T "newsletter_more_lead" }}</p>
+  <form class="da-newsletter__form" method="post" action="{{ $listmonk }}/subscription/form"
+        data-altcha-script="{{ $listmonk }}/public/static/altcha.umd.js">
+    <input type="hidden" name="next" value="{{ .Page.Permalink }}">
+    <input class="da-newsletter__nonce" name="nonce" value="" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <ul class="da-newsletter__choices">
+      {{- range hugo.Data.newsletters }}
+      <li><label>
+        <input type="checkbox" name="l" value="{{ .list }}">
+        <span><strong>{{ .name }}</strong>{{ with .url }} <a href="{{ . }}" target="_blank" rel="noopener">{{ strings.TrimSuffix "/" (strings.TrimPrefix "https://" .) }}</a>{{ end }}<br>{{ index . $lang }}</span>
+      </label></li>
+      {{- end }}
+    </ul>
+    <label class="da-newsletter__label" for="da-newsletter-more-email">{{ T "newsletter_email" }}</label>
+    <div class="da-newsletter__row">
+      <input id="da-newsletter-more-email" type="email" name="email" required
+             autocomplete="email" placeholder="{{ T "newsletter_email" }}">
+      <button type="submit" class="da-btn da-btn--primary">{{ T "newsletter_submit" }}</button>
+    </div>
+    <altcha-widget auto="onsubmit" challenge="{{ $listmonk }}/api/public/captcha/altcha"
+      {{- with T "newsletter_altcha_strings" }} strings="{{ . }}"{{ end }}></altcha-widget>
+  </form>
+</div>

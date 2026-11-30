@@ -1,0 +1,18 @@
+# Andrej's other listmonk lists, offered on the newsletter thank-you page
+# (layouts/_shortcodes/newsletter-more.html). `list` is the list's UUID from
+# https://newsletter.andrejfriesen.com/subscription/form; each list must be
+# public there, or listmonk ignores it.
+- list: e8713075-de47-43ca-b266-12dde2d3573a
+  name: PokyPow
+  url: https://pokypow.com/
+  en: Be the first to know when the PokyPow campaign launches on Crowd Supply, plus hardware updates, new firmware features and Home Assistant tips for remote PC power control.
+  de: Erfahre als Erstes, wann die PokyPow-Kampagne auf Crowd Supply startet, dazu Hardware-Neuigkeiten, neue Firmware-Funktionen und Home-Assistant-Tipps, um PCs aus der Ferne ein- und auszuschalten. Auf Englisch.
+- list: 99a7238a-06cd-4997-b102-641a590d4431
+  name: Blog
+  url: https://ajfriesen.com/
+  en: New posts from ajfriesen.com on self-hosting, home automation and whatever I'm tinkering with. Usually a few e-mails a month.
+  de: Neue Beiträge von ajfriesen.com über Self-Hosting, Hausautomation und woran ich gerade bastle. Meist ein paar E-Mails im Monat. Auf Englisch.
+- list: ed519eba-1897-42d6-b1c5-8df88578dfbb
+  name: Meetups
+  en: Dates and details of upcoming Home Assistant meetups around Cologne, so you know first when and where the next one is. In German.
+  de: Termine und Infos zu kommenden Meetups. Du erfährst als Erstes, wann und wo das nächste Treffen stattfindet.

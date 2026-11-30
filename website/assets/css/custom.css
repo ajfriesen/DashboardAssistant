@@ -107,10 +107,32 @@
 }
 
 /* Between the hamburger menu (below 768px) and a wide window, the menu needs
-   the room: the logo stays, the title goes. */
+   the room (the German labels are the longest): the logo stays but the title
+   goes, the search box shrinks to its icon as on a phone, and the items sit
+   closer. Only the first link is the logo; the menu links' labels are spans
+   too, so the title rule must not reach them. */
 @media (min-width: 768px) and (max-width: 1199px) {
-  .hextra-nav-container nav > a > span {
+  .hextra-nav-container nav {
+    column-gap: 0.25rem;
+  }
+  .hextra-nav-container nav > a:first-child > span {
     display: none;
+  }
+  .hextra-nav-container nav > a:not(:first-child) {
+    padding-left: 0.25rem;
+    padding-right: 0.25rem;
+  }
+  .hextra-search,
+  .hextra-search-trigger {
+    width: auto !important;
+    min-width: 0 !important;
+  }
+  .hextra-search-trigger {
+    padding: 0.375rem !important;
+  }
+  .hextra-search-trigger-label,
+  .hextra-search-trigger-kbd {
+    display: none !important;
   }
 }
 
@@ -431,6 +453,31 @@ button.da-btn {
 .da-newsletter__form {
   margin-top: 1rem;
 }
+.da-newsletter__lang {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 1rem;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  border: 0;
+  font-size: 0.95rem;
+}
+.da-newsletter__lang legend {
+  float: left; /* lets the legend sit on the line with the choices */
+  margin-right: 0.25rem;
+  padding: 0;
+  color: var(--da-text-muted);
+}
+.da-newsletter__lang label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  cursor: pointer;
+}
+.da-newsletter__lang input {
+  accent-color: var(--da-amber-deep);
+}
 .da-newsletter__row {
   display: flex;
   flex-wrap: wrap;
@@ -480,4 +527,90 @@ button.da-btn {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* The thank-you page's "Open Gmail" buttons (layouts/_shortcodes/
+   newsletter-inbox.html). */
+.da-inbox {
+  margin: 1.5rem 0;
+}
+.da-inbox__sent {
+  color: var(--da-text-muted);
+}
+.da-inbox__links {
+  margin-top: 0.75rem;
+}
+/* "More from Andrej" on the thank-you page (layouts/_shortcodes/
+   newsletter-more.html): one checkbox per list. */
+.da-newsletter__choices {
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+.da-newsletter__choices li + li {
+  margin-top: 0.75rem;
+}
+.da-newsletter__choices label {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+  cursor: pointer;
+}
+.da-newsletter__choices input {
+  margin-top: 0.3rem;
+  accent-color: var(--da-amber-deep);
+}
+.da-newsletter__choices span {
+  color: var(--da-text-muted);
+  font-size: 0.95rem;
+}
+.da-newsletter__choices strong {
+  color: var(--da-text);
+}
+.da-newsletter__choices a {
+  color: var(--da-amber-ink);
+  font-size: 0.85rem;
+}
+.da-newsletter .da-btn--primary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* GitHub and Discord at the right of the footer's copyright line
+   (layouts/_partials/footer.html, the `social` menu in hugo.yaml). */
+.da-footer-social {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+.da-footer-social a {
+  color: inherit;
+}
+.da-footer-social a:hover {
+  color: var(--da-amber-ink);
+}
+@media (max-width: 639px) {
+  /* Under the copyright on a phone, centred like it. */
+  .hextra-footer .hextra-max-footer-width:has(> .da-footer-social) {
+    flex-direction: column;
+    align-items: center;
+    gap: 1.5rem;
+  }
+}
+
+/* The navbar's language switch says which language the page is in, EN or
+   DE, instead of Hextra's translate icon. The button keeps its aria-label
+   ("Change language"). */
+.hextra-nav-container .hextra-language-switcher svg {
+  display: none;
+}
+.hextra-nav-container .hextra-language-switcher > div::after {
+  content: "EN";
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.hextra-nav-container .hextra-language-switcher:lang(de) > div::after {
+  content: "DE";
 }
