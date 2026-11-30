@@ -59,6 +59,8 @@ over mDNS. A device that has not been added yet
 hands over its API token automatically, so there is nothing to type and nothing to
 press on the tablet. It appears as a single device with these entities:
 
+![The Dashboard Assistant device in Home Assistant, with its controls, sensors, configuration and diagnostic entities](/img/screenshots/en/ha-device.png)
+
 ### Controls
 
 | Entity | Type | What it does |

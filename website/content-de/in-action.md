@@ -28,6 +28,6 @@ Ein paar Eindrücke von Dashboard Assistant auf echter Hardware.
 </figure>
 
 <figure class="da-tablet-figure">
-{{< tablet src="/img/keyboard.jpeg" alt="Die Bildschirmtastatur auf einem Gerät, das nur per Touch bedient wird" >}}
+{{< tablet src="/img/screenshots/de/device-keyboard.png" alt="Die Bildschirmtastatur auf einem Gerät, das nur per Touch bedient wird" >}}
 <figcaption>Die Bildschirmtastatur für Texteingaben auf reinen Touch-Geräten (experimentell).</figcaption>
 </figure>
