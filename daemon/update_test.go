@@ -299,3 +299,38 @@ func TestRetryBacksOffToTheInterval(t *testing.T) {
 		t.Fatalf("after a success the wait = %v, want the interval %v", w, time.Hour)
 	}
 }
+
+// A second install while one is running must be refused, not started: each tag
+// is its own dashboard-assistant-update@<tag> unit, so two would race their
+// nixos-rebuilds and the device would boot whichever finished last. Picking a
+// version mid-update (a mis-click on the picker is enough) is the way in.
+func TestInstallRefusedWhileOneIsRunning(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		body   string
+		handle func(*HAHub) http.HandlerFunc
+	}{
+		{"install_version", `{"tag":"v1.1.0"}`, func(h *HAHub) http.HandlerFunc { return h.handleInstallVersion }},
+		{"update", ``, func(h *HAHub) http.HandlerFunc { return h.handleUpdate }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			u := &UpdateChecker{
+				installed:    "1.3.1",
+				installable:  true,
+				haveReleases: true,
+				installing:   true, // v1.4.0 is already being applied
+				releases:     []Release{{TagName: "v1.4.0"}, {TagName: "v1.3.1"}, {TagName: "v1.1.0", Prerelease: true}},
+			}
+			h := &HAHub{upd: u}
+			rec := httptest.NewRecorder()
+			tc.handle(h)(rec, httptest.NewRequest(http.MethodPost, "/api/ha/"+tc.name, strings.NewReader(tc.body)))
+
+			if rec.Code != http.StatusConflict {
+				t.Fatalf("status = %d (%s), want 409 while an install is running", rec.Code, rec.Body)
+			}
+			if !u.State().InProgress {
+				t.Fatal("the refusal cleared in_progress, but the first install is still running")
+			}
+		})
+	}
+}

@@ -892,6 +892,51 @@
               touch "$out"
             '';
 
+        # One update at a time. Each tag runs as its own
+        # dashboard-assistant-update@<tag> unit and systemd runs those side by
+        # side, so two would race their nixos-rebuilds and the device would boot
+        # whichever finished last. The daemon refuses a second install while it
+        # knows of one, but it forgets across a restart, so the script itself
+        # takes a lock before it builds anything.
+        updates-run-one-at-a-time =
+          let
+            installable = lib.filterAttrs (
+              _: s: s.config.dashboardAssistant.update.installable
+            ) self.nixosConfigurations;
+            # As in updates-finish-with-a-reboot: read the text, don't build it.
+            commands =
+              s:
+              lib.filter (l: l != "" && !(lib.hasPrefix "#" l)) (
+                map lib.trim (lib.splitString "\n" s.config.dashboardAssistant.update.script.text)
+              );
+            locksFirst =
+              s:
+              let
+                cmds = commands s;
+                lockAt = lib.lists.findFirstIndex (lib.hasInfix "flock -n") null cmds;
+                buildAt = lib.lists.findFirstIndex (lib.hasInfix "/bin/nix build") null cmds;
+              in
+              lockAt != null && buildAt != null && lockAt < buildAt;
+            problems = lib.concatLists (
+              lib.mapAttrsToList (
+                name: s:
+                lib.optional (!locksFirst s) "${name}'s update does not take the update lock (flock -n) before it builds"
+              ) installable
+            );
+          in
+          pkgs.runCommand "updates-run-one-at-a-time"
+            {
+              boards = toString (lib.attrNames installable);
+              problems = builtins.unsafeDiscardStringContext (lib.concatMapStrings (p: "FAIL: ${p}\n") problems);
+            }
+            ''
+              set -euo pipefail
+              [ -n "$boards" ] || { echo "FAIL: no installable board found" >&2; exit 1; }
+              if [ -n "$problems" ]; then printf '%s' "$problems" >&2; exit 1; fi
+              echo "checked: $boards"
+              touch "$out"
+            '';
+
         # /etc/machine-id is the device's identity: the daemon derives its Home
         # Assistant node_id from it. NixOS must never manage that file. A managed
         # /etc file is deleted when a switch goes to a config that does not

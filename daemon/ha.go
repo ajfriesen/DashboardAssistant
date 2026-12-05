@@ -1285,7 +1285,10 @@ func (h *HAHub) handleUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.upd.SetInstalling(true)
+	if !h.upd.BeginInstall() {
+		writeJSON(w, http.StatusConflict, map[string]string{"error": "an update is already being installed"})
+		return
+	}
 	h.broadcast()
 	log.Printf("ha: installing update %s", tag)
 
@@ -1327,7 +1330,10 @@ func (h *HAHub) handleInstallVersion(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.upd.SetInstalling(true)
+	if !h.upd.BeginInstall() {
+		writeJSON(w, http.StatusConflict, map[string]string{"error": "an update is already being installed"})
+		return
+	}
 	h.broadcast()
 	log.Printf("ha: installing version %s", tag)
 

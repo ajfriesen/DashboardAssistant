@@ -365,6 +365,23 @@ func (u *UpdateChecker) HasVersion(tag string) bool {
 	return false
 }
 
+// BeginInstall claims the one install slot: it marks an update in progress and
+// reports true, or reports false and changes nothing when one is already
+// running. Check and claim share the lock, so two requests can't both win. Each
+// tag runs as its own dashboard-assistant-update@<tag> unit, which systemd
+// happily runs side by side; two racing nixos-rebuilds would leave the device
+// booting whichever finished last.
+func (u *UpdateChecker) BeginInstall() bool {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if u.installing {
+		return false
+	}
+	u.installing = true
+	u.lastError = ""
+	return true
+}
+
 // SetInstalling marks an update as in progress (or done), for the HA entity's
 // in_progress flag. Starting an attempt also clears the previous attempt's
 // failure reason, so a retry doesn't show a stale error while it runs.

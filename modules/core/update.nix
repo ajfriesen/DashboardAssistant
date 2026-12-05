@@ -39,6 +39,17 @@ let
     case "$ref" in "" | *[!A-Za-z0-9._-]*) echo "invalid ref: $ref" >&2; exit 1 ;; esac
     target="${cfg.flakeRef}/$ref#${cfg.flakeAttr}"
 
+    # One update at a time. Every tag is its own unit instance, and systemd runs
+    # those side by side: two racing nixos-rebuilds leave the device booting
+    # whichever finished last. The daemon refuses a second install while it
+    # knows of one; this lock also holds across a daemon restart. It lives on
+    # /run, so a reboot (or the kernel, when this script dies) releases it.
+    exec 9>/run/dashboard-assistant-update.lock
+    ${lib.getExe' pkgs.util-linux "flock"} -n 9 || {
+      echo "dashboard-assistant-update: another update is already being installed; not starting $ref" >&2
+      exit 1
+    }
+
     # Preflight: refuse a release whose declared layout differs from the
     # mounted one. `nixos-rebuild switch` would activate such a config without
     # complaint (the running root is never remounted), and the device would
@@ -134,8 +145,9 @@ in
       readOnly = true;
       default = updateScript;
       description = ''
-        The update script, for the updates-finish-with-a-reboot check in
-        flake.nix to read without building it (a Pi board's is an aarch64 build).
+        The update script, for the update checks in flake.nix to read without
+        building it (a Pi board's is an aarch64 build): updates-finish-with-a-reboot
+        and updates-run-one-at-a-time.
       '';
     };
 
