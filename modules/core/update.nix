@@ -34,10 +34,39 @@ let
   updateScript = pkgs.writeShellScript "dashboard-assistant-update" ''
     set -eu
     ref=''${1:-}
+
+    # Why a failure right now stops the update, in words for the person in front
+    # of Home Assistant: a release device has no shell, so the journal is no
+    # help to them. Each step sets it before it runs; when the script fails, the
+    # trap leaves it in the marker file the daemon reads and puts on the HA
+    # update entity (daemon/update.go). The path matches the daemon's stateDir
+    # default. The update-failures-say-why check in flake.nix runs this script.
+    refused=/var/lib/dashboard-assistant/update-refused
+    mkdir -p /var/lib/dashboard-assistant
+    step=""
+    trap 'rc=$?; if [ "$rc" -ne 0 ] && [ -n "$step" ]; then
+      echo "dashboard-assistant-update: $step" >&2
+      printf "%s\n" "$step" > "$refused"
+    fi' EXIT
+    fail() { step=$1; exit 1; }
+
     # Re-validate the tag the daemon passed (it also validates) before splicing
     # it into the flake ref — only safe git-tag characters, no shell metachars.
-    case "$ref" in "" | *[!A-Za-z0-9._-]*) echo "invalid ref: $ref" >&2; exit 1 ;; esac
+    case "$ref" in "" | *[!A-Za-z0-9._-]*) fail "'$ref' is not a release tag." ;; esac
     target="${cfg.flakeRef}/$ref#${cfg.flakeAttr}"
+
+    # One update at a time. Every tag is its own unit instance, and systemd runs
+    # those side by side: two racing nixos-rebuilds leave the device booting
+    # whichever finished last. The daemon refuses a second install while it
+    # knows of one; this lock also holds across a daemon restart. It lives on
+    # /run, so a reboot (or the kernel, when this script dies) releases it.
+    exec 9>/run/dashboard-assistant-update.lock
+    ${lib.getExe' pkgs.util-linux "flock"} -n 9 ||
+      fail "Another update is already being installed. Wait for it to finish, then try again."
+
+    # Ours now: clear the reason an earlier attempt left, so it can't outlive
+    # this run. (Not before the lock: that reason may be the running update's.)
+    rm -f "$refused"
 
     # Preflight: refuse a release whose declared layout differs from the
     # mounted one. `nixos-rebuild switch` would activate such a config without
@@ -56,16 +85,9 @@ let
     #
     # Building the toplevel here is not wasted work: nixos-rebuild below
     # re-evaluates, but every build product comes out of the local store.
-    #
-    # A refusal is recorded in a marker file the daemon reads to surface the
-    # reason on the HA update entity (daemon/update.go); the path matches the
-    # daemon's stateDir default. Cleared up front so a stale reason from an
-    # earlier attempt can't outlive this run.
-    refused=/var/lib/dashboard-assistant/update-refused
-    mkdir -p /var/lib/dashboard-assistant
-    rm -f "$refused"
 
     echo "dashboard-assistant-update: building $target"
+    step="Downloading $ref failed. The device keeps running its current version; check its internet connection and try again."
     toplevel=$(${lib.getExe' config.nix.package "nix"} build --no-link --print-out-paths --refresh \
       "${cfg.flakeRef}/$ref#nixosConfigurations.${cfg.flakeAttr}.config.system.build.toplevel")
     # Declared layout, from the release's own fstab; "-" when it declares no
@@ -85,16 +107,10 @@ let
     # — refuse rather than compare, or two unknowns would compare equal and
     # wave the switch through.
     if [ "$targetFs" = "-" ] || [ "$runningFs" = "-" ]; then
-      msg="Cannot determine the root filesystem (release: '$targetFs', device: '$runningFs'); refusing to switch."
-      echo "dashboard-assistant-update: $msg" >&2
-      echo "$msg" > "$refused"
-      exit 1
+      fail "Cannot determine the root filesystem (release: '$targetFs', device: '$runningFs'); refusing to switch."
     fi
     if [ "$targetFs" != "$runningFs" ]; then
-      msg="Release $ref needs a $targetFs root filesystem, but this device runs $runningFs. An in-place update cannot convert it — reflash the device with the $ref image instead (settings re-seed from dashboard-assistant.yaml)."
-      echo "dashboard-assistant-update: $msg" >&2
-      echo "$msg" > "$refused"
-      exit 1
+      fail "Release $ref needs a $targetFs root filesystem, but this device runs $runningFs. An in-place update cannot convert it — reflash the device with the $ref image instead (settings re-seed from dashboard-assistant.yaml)."
     fi
 
     # Same test for /boot. Reported separately rather than folded into the
@@ -108,10 +124,7 @@ let
     targetBootFs=$(declaredFs /boot)
     runningBootFs=$(mountedFs /boot)
     if [ "$targetBootFs" != "$runningBootFs" ]; then
-      msg="Release $ref expects /boot to be $targetBootFs, but on this device it is $runningBootFs. The partition layout changed (the boot files moved to an EFI system partition), which an in-place update cannot do — reflash the device with the $ref image instead (settings re-seed from dashboard-assistant.yaml)."
-      echo "dashboard-assistant-update: $msg" >&2
-      echo "$msg" > "$refused"
-      exit 1
+      fail "Release $ref expects /boot to be $targetBootFs, but on this device it is $runningBootFs. The partition layout changed (the boot files moved to an EFI system partition), which an in-place update cannot do — reflash the device with the $ref image instead (settings re-seed from dashboard-assistant.yaml)."
     fi
 
     # Install as the next boot's default and reboot, rather than switching the
@@ -121,8 +134,10 @@ let
     # docs/adr/0009 counts boots. The reboot is queued, so this unit still ends
     # "done" and the daemon reports the install before the device goes down.
     echo "dashboard-assistant-update: installing $target"
+    step="Installing $ref failed. The device keeps running its current version; try again."
     ${pkgs.nixos-rebuild}/bin/nixos-rebuild boot --flake "$target" --refresh
     echo "dashboard-assistant-update: rebooting into $target"
+    step="Installed $ref, but the device could not restart. Restart it to finish the update."
     ${pkgs.systemd}/bin/systemctl reboot
   '';
 in
@@ -134,8 +149,9 @@ in
       readOnly = true;
       default = updateScript;
       description = ''
-        The update script, for the updates-finish-with-a-reboot check in
-        flake.nix to read without building it (a Pi board's is an aarch64 build).
+        The update script, for the update checks in flake.nix to read without
+        building it (a Pi board's is an aarch64 build): updates-finish-with-a-reboot,
+        updates-run-one-at-a-time and update-failures-say-why.
       '';
     };
 

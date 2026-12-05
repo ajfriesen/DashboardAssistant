@@ -231,9 +231,17 @@ func TestFinishInstallFailureReason(t *testing.T) {
 	if err := os.Remove(marker); err != nil {
 		t.Fatal(err)
 	}
+	// Without a marker (the script died before it could leave one), the
+	// fallback is for the person in front of Home Assistant: a release device
+	// has no shell, so no journalctl and no unit names. It says which release
+	// failed and that the device keeps running the one it has.
 	u.FinishInstall("v9", "failed")
-	if st := u.State(); !strings.Contains(st.LastError, "dashboard-assistant-update@v9") {
-		t.Fatalf("fallback should name the unit, got %q", st.LastError)
+	st := u.State()
+	if strings.Contains(st.LastError, "journalctl") || strings.Contains(st.LastError, "dashboard-assistant-update@") {
+		t.Fatalf("fallback points at a shell the user doesn't have: %q", st.LastError)
+	}
+	if !strings.Contains(st.LastError, "v9") || !strings.Contains(st.LastError, "1.4.0") {
+		t.Fatalf("fallback should name the failed release and the one still running, got %q", st.LastError)
 	}
 
 	u.SetInstalling(true)
@@ -297,5 +305,40 @@ func TestRetryBacksOffToTheInterval(t *testing.T) {
 	}
 	if w := u.nextWait(true, time.Hour); w != time.Hour {
 		t.Fatalf("after a success the wait = %v, want the interval %v", w, time.Hour)
+	}
+}
+
+// A second install while one is running must be refused, not started: each tag
+// is its own dashboard-assistant-update@<tag> unit, so two would race their
+// nixos-rebuilds and the device would boot whichever finished last. Picking a
+// version mid-update (a mis-click on the picker is enough) is the way in.
+func TestInstallRefusedWhileOneIsRunning(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		body   string
+		handle func(*HAHub) http.HandlerFunc
+	}{
+		{"install_version", `{"tag":"v1.1.0"}`, func(h *HAHub) http.HandlerFunc { return h.handleInstallVersion }},
+		{"update", ``, func(h *HAHub) http.HandlerFunc { return h.handleUpdate }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			u := &UpdateChecker{
+				installed:    "1.3.1",
+				installable:  true,
+				haveReleases: true,
+				installing:   true, // v1.4.0 is already being applied
+				releases:     []Release{{TagName: "v1.4.0"}, {TagName: "v1.3.1"}, {TagName: "v1.1.0", Prerelease: true}},
+			}
+			h := &HAHub{upd: u}
+			rec := httptest.NewRecorder()
+			tc.handle(h)(rec, httptest.NewRequest(http.MethodPost, "/api/ha/"+tc.name, strings.NewReader(tc.body)))
+
+			if rec.Code != http.StatusConflict {
+				t.Fatalf("status = %d (%s), want 409 while an install is running", rec.Code, rec.Body)
+			}
+			if !u.State().InProgress {
+				t.Fatal("the refusal cleared in_progress, but the first install is still running")
+			}
+		})
 	}
 }
