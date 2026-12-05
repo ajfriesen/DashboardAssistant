@@ -5,7 +5,7 @@ sidebar:
 ---
 
 Going from a spare mini-PC or Raspberry Pi to a working Home Assistant dashboard
-takes four steps. Follow them in order.
+takes five steps. Follow them in order.
 
 ## Pick your image {#download}
 
@@ -312,6 +312,14 @@ Open **Settings → Devices & services → Dashboard Assistant** and click
 
 [![Open your Home Assistant instance and show the Dashboard Assistant integration.](https://my.home-assistant.io/badges/integration.svg)](https://my.home-assistant.io/redirect/integration/?domain=dashboard_assistant)
 
+![The Dashboard Assistant integration in Home Assistant, with the device and its Configure cog](/img/screenshots/en/ha-integration.png)
+
+It asks which of the device's settings to change. Pick **Pages**:
+
+![The Configure menu: Pages, or Time zone and language](/img/screenshots/en/ha-options.png)
+
+![The device's pages: a list with an edit and a remove button on each, and Add below](/img/screenshots/en/ha-options-pages.png)
+
 - **Pages**: the pages the device shows, in order. Each page is either a
   **Home Assistant page**, picked from your dashboards and their tabs, or a
   **Website**, the address of any site. The device signs in to Home Assistant
@@ -321,7 +329,30 @@ Open **Settings → Devices & services → Dashboard Assistant** and click
   button goes back to it. Drag a page to the top to make it the home.
 - The **Page** select and the next/previous buttons switch between the pages.
 
+**Add** a page, or click the pencil beside one to change it. Fill in a **Name**
+and either the **Home Assistant page** or the **Website**:
+
+![Editing a page that shows a Home Assistant dashboard](/img/screenshots/en/ha-options-page-ha.png)
+
+![Editing a page that shows a website](/img/screenshots/en/ha-options-page-website.png)
+
 Saving sends the list to the device straight away.
+
+## 5. Set the time zone and language {#region}
+
+Click **Configure** on the integration again and pick **Time zone and
+language**:
+
+![Time zone and language](/img/screenshots/en/ha-options-region.png)
+
+- **Time zone**: sets the clock on the screen saver and in every page.
+- **Language**: the device's browser language and the on-screen keyboard's
+  layout. Home Assistant's pages follow it, unless the device's user picked a
+  language in their profile.
+
+The form shows which time zone and language Home Assistant itself uses, to
+compare. Saving sends both to the device straight away. Changing the language
+restarts the dashboard on the device, which takes a few seconds.
 
 That's it. [Use cases](about/use-cases.md) covers the on-device controls, the
 integration's entities, one-tap OS updates and rolling back if an update ever

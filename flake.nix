@@ -30,6 +30,15 @@
 
     # Board profiles (firmware, GPU, kernel bits) for the Raspberry Pi target.
     nixos-hardware.url = "github:NixOS/nixos-hardware";
+
+    # The Home Assistant integration the website's screenshots are taken with
+    # (tests/screenshots.nix). Pinned to a release tag, so the screenshots show
+    # what a user installs; move the tag when a new release should be pictured.
+    # Nothing in an image depends on it.
+    dashboard-assistant-integration = {
+      url = "github:ajfriesen/dashboard-assistant-integration/v1.2.2";
+      flake = false;
+    };
   };
 
   outputs =
@@ -39,6 +48,7 @@
       impermanence,
       disko,
       nixos-hardware,
+      dashboard-assistant-integration,
     }:
     let
       system = "x86_64-linux";
@@ -207,6 +217,35 @@
         # source and exposed for standalone builds (`nix build .#sendspin-cli`);
         # modules/core/sendspin.nix pulls it in via callPackage.
         sendspin-cli = pkgs.callPackage ./packages/sendspin-cpp-cli/sendspin-cpp-cli.nix { };
+
+        # The website's screenshots, English and German, taken in a VM against a
+        # real Home Assistant. A package rather than a check: it photographs
+        # instead of asserting, and takes minutes. `just screenshots` builds it
+        # and copies the PNGs into website/static/img/screenshots/.
+        # The PNGs only, losslessly recompressed: the test's own output also
+        # carries its logs.
+        screenshots =
+          let
+            shots = import ./tests/screenshots.nix {
+              inherit pkgs version;
+              integrationSrc = dashboard-assistant-integration;
+            };
+          in
+          # passthru.test: the test itself, whose driver runs outside the
+          # sandbox and keeps its output when a shot fails:
+          #   nix build .#screenshots.test.driver -o result-shots-driver
+          #   result-shots-driver/bin/nixos-test-driver -o /tmp/shots
+          pkgs.runCommand "screenshots"
+            {
+              nativeBuildInputs = [ pkgs.oxipng ];
+              passthru.test = shots;
+            }
+            ''
+              mkdir -p $out
+              cp -r ${shots}/en ${shots}/de $out/
+              chmod -R u+w $out
+              oxipng --quiet --opt 4 --strip safe --recursive $out
+            '';
 
         # Raspberry Pi SD-card images, cross-built *from this x86 host*: the
         # aarch64 system compiles under binfmt while disko's image-builder VM

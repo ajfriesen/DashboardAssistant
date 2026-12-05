@@ -5,7 +5,7 @@ sidebar:
 ---
 
 Vom übrigen Mini-PC oder Raspberry Pi zum fertigen Home-Assistant-Dashboard
-sind es vier Schritte. Geh sie der Reihe nach durch.
+sind es fünf Schritte. Geh sie der Reihe nach durch.
 
 ## Wähle dein Image {#download}
 
@@ -332,6 +332,14 @@ Erscheint ein neues Release der Integration, zeigt der Marketplace unter
 
 [![Öffne deine Home-Assistant-Instanz und zeige die Integration Dashboard Assistant.](https://my.home-assistant.io/badges/integration.svg)](https://my.home-assistant.io/redirect/integration/?domain=dashboard_assistant)
 
+![Die Integration Dashboard Assistant in Home Assistant, mit dem Gerät und dem Zahnrad zum Konfigurieren](/img/screenshots/de/ha-integration.png)
+
+Es fragt, welche Einstellung des Geräts du ändern willst. Wähl **Pages**:
+
+![Das Menü von Configure: Pages oder Time zone and language](/img/screenshots/de/ha-options.png)
+
+![Die Seiten des Geräts: eine Liste mit je einer Schaltfläche zum Bearbeiten und zum Entfernen, darunter Hinzufügen](/img/screenshots/de/ha-options-pages.png)
+
 - **Pages**: die Seiten, die das Gerät zeigt, in dieser Reihenfolge. Jede Seite
   ist entweder eine **Home Assistant page**, ausgewählt aus deinen Dashboards
   und deren Tabs, oder eine **Website**, also die Adresse einer beliebigen
@@ -344,7 +352,33 @@ Erscheint ein neues Release der Integration, zeigt der Marketplace unter
 - Die Auswahl **Page** und die Schaltflächen für vor und zurück wechseln
   zwischen den Seiten.
 
+Mit **Hinzufügen** kommt eine Seite dazu, mit dem Stift daneben änderst du
+eine. Gib einen **Name** ein und entweder die **Home Assistant page** oder die
+**Website**:
+
+![Eine Seite, die ein Dashboard von Home Assistant zeigt, wird bearbeitet](/img/screenshots/de/ha-options-page-ha.png)
+
+![Eine Seite, die eine Website zeigt, wird bearbeitet](/img/screenshots/de/ha-options-page-website.png)
+
 Beim Speichern geht die Liste sofort an das Gerät.
+
+## 5. Zeitzone und Sprache einstellen {#region}
+
+Klick bei der Integration noch einmal auf **Configure** und wähl **Time zone
+and language**:
+
+![Time zone and language](/img/screenshots/de/ha-options-region.png)
+
+- **Time zone**: stellt die Uhr auf dem Bildschirmschoner und in jeder Seite
+  ein.
+- **Language**: die Sprache des Browsers auf dem Gerät und das Layout der
+  Bildschirmtastatur. Die Seiten von Home Assistant folgen ihr, außer der
+  Benutzer des Geräts hat in seinem Profil eine Sprache gewählt.
+
+Zum Vergleich zeigt das Formular, welche Zeitzone und Sprache Home Assistant
+selbst verwendet. Beim Speichern gehen beide sofort an das Gerät. Wenn du die
+Sprache änderst, startet das Dashboard auf dem Gerät neu, das dauert ein paar
+Sekunden.
 
 Das war's. [Anwendungsfälle](about/use-cases.md) beschreibt die Bedienung am
 Gerät, die Entitäten der Integration, OS-Updates mit einem Tipp und das

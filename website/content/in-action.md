@@ -28,6 +28,6 @@ A few looks at Dashboard Assistant running on real hardware.
 </figure>
 
 <figure class="da-tablet-figure">
-{{< tablet src="/img/keyboard.jpeg" alt="The on-screen keyboard on a touch-only device" >}}
+{{< tablet src="/img/screenshots/en/device-keyboard.png" alt="The on-screen keyboard on a touch-only device" >}}
 <figcaption>The on-screen keyboard for text entry on touch-only devices (experimental).</figcaption>
 </figure>

@@ -34,6 +34,7 @@ help:
   @echo "  website-serve          Serve the website, English and German, with live reload"
   @echo "  website-build          Build the website, English and German, into website/public/"
   @echo "  newsletter [-dry-run]  Create listmonk drafts from News posts marked newsletter: true"
+  @echo "  screenshots            Retake the website screenshots (English and German) in a VM"
   @echo
   @echo "Introspect:"
   @echo "  options                List the dashboardAssistant.* NixOS config options"
@@ -410,6 +411,21 @@ website-serve PORT='8008':
 [doc('Build the website, English and German, into website/public/')]
 website-build *ARGS:
   cd website && hugo --gc --minify --cleanDestinationDir {{ARGS}}
+
+# Retake the website's screenshots: the kiosk's screen (dashboard, keyboard)
+# and Home Assistant's pages for the device, in English and German. Built in a
+# VM against a real Home Assistant (tests/screenshots.nix; several minutes, ~6
+# GB of RAM) and copied over website/static/img/screenshots/{en,de}/. Review
+# them with git diff before committing. To add one: a page goes in PAGES in
+# tests/screenshots/ha.py, a device screen in shoot_device in the test.
+[doc('Retake the website screenshots (English and German) in a VM')]
+screenshots:
+  nix build .#screenshots --out-link result-screenshots --accept-flake-config -L
+  for lang in en de; do \
+    mkdir -p website/static/img/screenshots/$lang; \
+    install -m 644 result-screenshots/$lang/*.png website/static/img/screenshots/$lang/; \
+  done
+  @git status --short website/static/img/screenshots/
 
 # Create a listmonk draft campaign for every News post marked `newsletter: true`
 # that has none yet, with hugo-listmonk (github.com/ajfriesen/hugo-listmonk,

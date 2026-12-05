@@ -34,6 +34,18 @@ For working on Dashboard Assistant OS. Everything in this directory is for contr
 - **VM tests** run in CI (`.github/workflows/vm-tests.yml`); locally with `nix build .#checks.x86_64-linux.<name>`.
 - **Bench**: `just hw-test` flashes the Pi 5 dev image to the bench board and asserts first boot. The hardware hangs off the bench host and is reached through a labgrid coordinator ([ADR 0010](adr/0010-the-bench-is-driven-through-a-labgrid-coordinator.md)), so this needs non-interactive ssh to it; `just hw-status` shows the place and who holds it. There is no x86 hardware on the bench yet.
 
+## Screenshots
+
+The website's screenshots of the device's screen and of Home Assistant are generated, not hand-made. `just screenshots` takes them all again, in English and German, and copies them over `website/static/img/screenshots/{en,de}/`. Look over the result with `git diff` before you commit it. It needs about 6 GB of RAM and a few minutes, so it is a package (`.#screenshots`) rather than a check, and CI does not run it.
+
+[`tests/screenshots.nix`](../tests/screenshots.nix) boots two VMs: Home Assistant from nixpkgs, and a device running the image's own configuration with Sway on a headless output. Home Assistant pairs the device, and the kiosk signs itself in, as it would on real hardware. Hardware a VM lacks (a battery, a temperature sensor, a btrfs root, a sound card) is faked where the daemon looks for it, so every entity appears. The Home Assistant pages are taken with Playwright ([`tests/screenshots/ha.py`](../tests/screenshots/ha.py)).
+
+- **A new Home Assistant page**: add it to `PAGES` in `ha.py`.
+- **A new step of the integration's Configure dialog**: add it to `DIALOGS` in `ha.py`. Pairing gives the device a Home Assistant page and a website besides its own, so the page list has both kinds to show.
+- **A new screen on the device**: add a `grim` shot to `shoot_device` in the test.
+- **A new integration release**: the screenshots show the release pinned by the `dashboard-assistant-integration` flake input. Change the tag in `flake.nix` and run `nix flake update dashboard-assistant-integration`.
+- **When a shot fails**: build the driver with `nix build .#screenshots.test.driver -o result-shots-driver` and run `result-shots-driver/bin/nixos-test-driver -o <existing dir>`. Its output survives the failure, including a capture of what the screen showed instead.
+
 ## Bumping nixpkgs
 
 Every board builds from a pinned `nixos-unstable` ([ADR 0008](adr/0008-every-board-builds-from-pinned-nixos-unstable.md)). Bump it about once a month, on purpose:

@@ -59,6 +59,8 @@ Installiere die offizielle **Dashboard Assistant**-Integration
 übergibt sein API-Token automatisch – es gibt also nichts einzutippen und nichts am
 Gerät zu drücken. Es erscheint als ein einzelnes Gerät mit diesen Entitäten:
 
+![Das Gerät Dashboard Assistant in Home Assistant, mit seinen Steuerungs-, Sensor-, Konfigurations- und Diagnose-Entitäten](/img/screenshots/de/ha-device.png)
+
 ### Steuerung {#controls}
 
 | Entität | Typ | Was sie tut |

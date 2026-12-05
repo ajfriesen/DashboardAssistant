@@ -1,5 +1,22 @@
 {
   "nodes": {
+    "dashboard-assistant-integration": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1795794568,
+        "narHash": "sha256-Ssx4vpoZZDQ9WvDy/pBfFFcRL2G+BzqdoPjf/dXWqxg=",
+        "owner": "ajfriesen",
+        "repo": "dashboard-assistant-integration",
+        "rev": "d6a71e118e543f32041544df0fb173d2d5486142",
+        "type": "github"
+      },
+      "original": {
+        "owner": "ajfriesen",
+        "ref": "v1.2.2",
+        "repo": "dashboard-assistant-integration",
+        "type": "github"
+      }
+    },
     "disko": {
       "inputs": {
         "nixpkgs": [
@@ -125,6 +142,7 @@
     },
     "root": {
       "inputs": {
+        "dashboard-assistant-integration": "dashboard-assistant-integration",
         "disko": "disko",
         "impermanence": "impermanence",
         "nixos-hardware": "nixos-hardware",
