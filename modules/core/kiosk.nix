@@ -14,6 +14,7 @@
 let
   autoLogin = config.dashboardAssistant.kiosk.autoLogin;
   vnc = config.dashboardAssistant.vnc;
+  voice = config.dashboardAssistant.voice;
   # On-screen keyboard, packaged from source (not in nixpkgs). See packages/vboard/.
   vboard = pkgs.callPackage ../../packages/vboard/vboard.nix { };
   # Fallback dashboard target if runtime.env is somehow missing. Normal config
@@ -1310,6 +1311,28 @@ let
     '';
   vncModuleRef = lib.optionalString vnc.enable ''"custom/vnc", '';
 
+  # Voice assistant button (modules/core/voice.nix): a microphone whose colour
+  # is the assistant's state, and a tap starts a request without the wake
+  # word (or ends one that is listening). `da-voice-agent bar` prints one JSON
+  # line per state, with an empty text while the assistant is off, which hides
+  # the button. Icon-only on both bars: the labelled bar has no width to spare
+  # (see waybarStart), and the colour says what a label would.
+  # The agent hides the button while voice is off by printing an empty text.
+  # Waybar only hides a module whose formatted output is empty, and the icon in
+  # "format" never is: without hide-empty-text the button showed with voice off
+  # (kiosk-bar counts the pills).
+  voiceModule = lib.optionalString voice.enable ''
+    "custom/voice": {
+      "exec": "${lib.getExe voice.agent} bar",
+      "return-type": "json",
+      "format": "🎙",
+      "hide-empty-text": true,
+      "on-click": "${lib.getExe voice.agent} ptt",
+      "tooltip": false
+    },
+  '';
+  voiceModuleRef = lib.optionalString voice.enable ''"custom/voice", '';
+
   waybarConfig = pkgs.writeText "ha-kiosk-waybar.json" ''
     {
       "layer": "bottom",
@@ -1317,8 +1340,9 @@ let
       "height": 50,
       "modules-left": ["custom/home"],
       "modules-center": ["custom/prev", "custom/sponsor", "custom/next"],
-      "modules-right": [${vncModuleRef}"custom/kbd"],
+      "modules-right": [${vncModuleRef}${voiceModuleRef}"custom/kbd"],
       ${vncModule "●  Remote access"}
+      ${voiceModule}
       "custom/kbd": {
         "format": "⌨  Keyboard",
         "tooltip": false,
@@ -1363,8 +1387,9 @@ let
       "height": 50,
       "modules-left": ["custom/home"],
       "modules-center": ["custom/prev", "custom/sponsor", "custom/next"],
-      "modules-right": [${vncModuleRef}"custom/kbd"],
+      "modules-right": [${vncModuleRef}${voiceModuleRef}"custom/kbd"],
       ${vncModule "●"}
+      ${voiceModule}
       "custom/kbd":     { "format": "⌨", "tooltip": false, "on-click": "${oskToggle}" },
       "custom/home":    { "format": "🏠", "tooltip": false, "on-click": "${navHome}" },
       "custom/prev":    { "format": "◀", "tooltip": false, "on-click": "${pagePrev}" },
@@ -1433,6 +1458,17 @@ let
       background-color: #b91c1c;
       border-radius: 10px;
     }
+    /* Voice assistant button: the pill's colour is the assistant's state. */
+    #custom-voice {
+      padding: 0 16px;
+      margin: 5px;
+      background-color: #1e2633;
+      border-radius: 10px;
+    }
+    #custom-voice.listening { background-color: #2563eb; }
+    #custom-voice.processing { background-color: #7c3aed; }
+    #custom-voice.responding { background-color: #059669; }
+    #custom-voice.error { background-color: #b91c1c; }
     #custom-sponsor {
       padding: 0 20px;
       min-width: 32px;
@@ -1449,7 +1485,8 @@ let
     window#waybar.compact #custom-prev,
     window#waybar.compact #custom-next,
     window#waybar.compact #custom-kbd,
-    window#waybar.compact #custom-vnc {
+    window#waybar.compact #custom-vnc,
+    window#waybar.compact #custom-voice {
       padding: 0 10px;
       margin: 5px 3px;
     }
@@ -1623,6 +1660,13 @@ in
   # otherwise invisible from `config`. Losing the cache flags would therefore be
   # undetectable until a customer's SD card wore out. internal + readOnly: this
   # is an assertion surface, not a knob.
+  # The two bottom bars, for tests that read a button's commands from them.
+  options.dashboardAssistant.kiosk.waybarConfigs = lib.mkOption {
+    type = lib.types.attrsOf lib.types.path;
+    internal = true;
+    readOnly = true;
+  };
+
   options.dashboardAssistant.kiosk.launcher = lib.mkOption {
     type = lib.types.package;
     internal = true;
@@ -1727,6 +1771,10 @@ in
 
   config = {
     dashboardAssistant.kiosk.launcher = kioskLauncher;
+    dashboardAssistant.kiosk.waybarConfigs = {
+      labelled = waybarConfig;
+      compact = waybarConfigCompact;
+    };
     dashboardAssistant.kiosk.urls = kioskUrls;
     dashboardAssistant.kiosk.region = regionEnv;
     dashboardAssistant.kiosk.languagePrefs = languagePrefs;

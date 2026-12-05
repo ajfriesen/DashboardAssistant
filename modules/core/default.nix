@@ -10,6 +10,7 @@
     ./configimport.nix
     ./seed.nix
     ./sendspin.nix
+    ./voice.nix
     ./audio.nix
     ./vnc.nix
     ./debug.nix

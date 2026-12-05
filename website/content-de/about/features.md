@@ -23,6 +23,15 @@ weight: 1
   Home-Assistant-Identität des Geräts weiterreicht.
 - Der Ton verlässt nie dein Netzwerk, und nirgends auf dem Weg gibt es ein Cloud-Konto.
 
+**Sprachassistent**
+
+- Sag „Okay Nabu“, „Hey Jarvis“ oder „Alexa“, oder tippe auf das Mikrofon in der
+  Leiste, und Assist aus Home Assistant antwortet über den Lautsprecher des Geräts.
+- Das Aktivierungswort erkennt das Gerät selbst. Bis dahin wird nichts aufgenommen
+  oder gesendet, und das Mikrofon erreicht Home Assistant nur über die verschlüsselte
+  Verbindung des Geräts.
+- Aus, bis du ihn in Home Assistant einschaltest, und er braucht ein Mikrofon.
+
 **Fernzugriff** – siehe [Fernzugriff (VNC)](use-cases.md#remote-access).
 
 - Schalte von Home Assistant aus einen VNC-Server ein, um das Dashboard von deinem
@@ -81,6 +90,10 @@ Gerät zu drücken. Es erscheint als ein einzelnes Gerät mit diesen Entitäten:
 | Audio output | `select` | Auf welcher Ausgabe das Gerät spielt (HDMI, Kopfhörerbuchse, ein USB-Lautsprecher): Sendspin und Ton vom Dashboard gleichermaßen. Nur bei Builds mit Audio-Stack |
 | Audio input | `select` | Von welchem Mikrofon das Gerät aufnimmt (ein USB-Mikrofon, eine Freisprecheinrichtung), für einen Sprachassistenten. Nicht verfügbar, bis eines eingesteckt ist. Nur bei Builds mit Audio-Stack |
 | Sendspin player | `switch` | Den Multiroom-Audio-Player des Geräts ein-/ausschalten; trägt ein `status`-Attribut. Nur bei Builds mit Audio-Stack |
+| Voice assistant | `switch` | Den Sprachassistenten ein-/ausschalten. Aus, bis er eingeschaltet wird. Nur bei Builds mit Audio-Stack |
+| Assist satellite | `assist_satellite` | Das Gerät in Assist von Home Assistant: sein Zustand (wartet, hört zu, verarbeitet, antwortet) und das Aktivierungswort, auf das es hört (Okay Nabu, Hey Jarvis, Alexa) |
+| Assistant / Finished speaking detection | `select` | Welche Assist-Pipeline antwortet und wie lange eine Pause eine Anfrage beendet: die eigenen Einstellungen von Home Assistant für einen Sprachsatelliten |
+| Wake word sensitivity | `select` | Etwas, mäßig oder sehr empfindlich: empfindlicher erkennt das Aktivierungswort leichter und wacht öfter versehentlich auf |
 | VNC | `switch` | Den Fernzugriff über VNC starten oder stoppen. Solange er läuft, tragen die Attribute die Adresse, den Benutzernamen, das Passwort dieser Sitzung und den Zeitpunkt, zu dem er sich schließt |
 | VNC timeout | `number` | Minuten, bis VNC sich selbst ausschaltet, 0–240; bei 0 bleibt es an, bis du es ausschaltest |
 | Charge start / Charge stop | `number` | Akkustand in Prozent, unter dem das Laden beginnt und bei dem es aufhört, für ein Gerät, das immer am Strom hängt. Zeigt, was der Akku tatsächlich übernommen hat, und folgt einer Änderung im BIOS. Nur, wenn der Akku das unterstützt (zum Beispiel Laptops und Tablets von ThinkPad, Dell und ASUS); manche haben nur einen Stopp-Wert |

@@ -117,6 +117,26 @@ func (h *HAHub) SetVNC(v *VNC) {
 	v.SetObserver(func() { h.broadcast() })
 }
 
+// SetVoice gives the hub the voice assistant, set after construction like
+// SetVNC. The display wakes when the assistant starts listening, as it does
+// for a VNC session: someone is talking to the device.
+func (h *HAHub) SetVoice(v *Voice) {
+	h.voice = v
+	v.SetObserver(func() { h.broadcast() })
+	v.onListening = func() {
+		if h.disp != nil {
+			if err := h.disp.Set(true); err != nil {
+				log.Printf("voice: wake display: %v", err)
+			}
+		}
+		if h.scr != nil {
+			if err := h.scr.Stop(); err != nil {
+				log.Printf("voice: stop screen saver: %v", err)
+			}
+		}
+	}
+}
+
 // SetRegion gives the hub the timezone and locale, set after construction like
 // SetScreensaver, and wires its observer to the SSE broadcast.
 func (h *HAHub) SetRegion(r *Region) {
@@ -219,6 +239,8 @@ type stateSnapshot struct {
 	Sendspin *sendspinState `json:"sendspin,omitempty"`
 	// Omitted entirely on builds without VNC, like Sendspin.
 	VNC *vncState `json:"vnc,omitempty"`
+	// Omitted entirely on builds without the voice assistant, like Sendspin.
+	Voice *voiceState `json:"voice,omitempty"`
 	// Omitted on builds without the audio stack, and until the audio agent
 	// has listed the devices.
 	Audio *AudioState `json:"audio,omitempty"`
@@ -308,6 +330,7 @@ type HAHub struct {
 	charge *ChargeControl
 	bar    *Bar
 	audio  *Audio
+	voice  *Voice
 
 	mu   sync.Mutex
 	subs map[chan []byte]struct{}
@@ -454,6 +477,10 @@ func (h *HAHub) snapshot() stateSnapshot {
 	}
 
 	s.VNC = h.vncSnapshot()
+	if h.voice != nil && h.voice.Available() {
+		vs := h.voice.Snapshot()
+		s.Voice = &vs
+	}
 	s.Audio = h.audio.State()
 	s.Region = h.region.Prefs()
 
@@ -545,6 +572,7 @@ func (h *HAHub) routes() http.Handler {
 	mux.HandleFunc("/api/ha/sendspin", h.auth(h.handleSendspin))
 	mux.HandleFunc("/api/ha/audio", h.auth(h.handleAudio))
 	mux.HandleFunc("/api/ha/vnc", h.auth(h.handleVNC))
+	mux.HandleFunc("/api/ha/voice", h.auth(h.handleVoice))
 	mux.HandleFunc("/api/ha/region", h.auth(h.handleRegion))
 	mux.HandleFunc("/api/ha/power", h.auth(h.handlePower))
 	mux.HandleFunc("/api/ha/reset", h.auth(h.handleReset))
@@ -780,6 +808,7 @@ func (h *HAHub) handleInfo(w http.ResponseWriter, r *http.Request) {
 		"has_btrfs":       hasBtrfs,
 		"has_sendspin":    h.snd.Available(),
 		"has_vnc":         h.vnc != nil && h.vnc.Available(),
+		"has_voice":       h.voice != nil && h.voice.Available(),
 		// The first page is the device's home: it starts there and the Home
 		// button goes there. Before, both used the kiosk login's ha_url, so the
 		// integration keeps sending a home in it to a device without this.
