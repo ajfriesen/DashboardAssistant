@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.4.0](https://github.com/ajfriesen/DashboardAssistant/compare/v1.3.1...v1.4.0) (2026-12-05)
+
+
+### Features
+
+* **core:** ship fonts for every Home Assistant language script ([#158](https://github.com/ajfriesen/DashboardAssistant/issues/158)) ([5ebb24e](https://github.com/ajfriesen/DashboardAssistant/commit/5ebb24ebd6b81966c677cec6af920c8dc214d1bf))
+
+
+### Documentation
+
+* **website:** flash from a URL, add News and German, fold the nav into About ([#130](https://github.com/ajfriesen/DashboardAssistant/issues/130)) ([869ac46](https://github.com/ajfriesen/DashboardAssistant/commit/869ac46c182bf907e15dde03ff732f58ba0941ec))
+* **website:** move to Hugo with Hextra and add a newsletter ([#152](https://github.com/ajfriesen/DashboardAssistant/issues/152)) ([086257a](https://github.com/ajfriesen/DashboardAssistant/commit/086257afbbf69abdefe382cc2144ebd76b8ab75d))
+
 ## [1.3.1](https://github.com/ajfriesen/DashboardAssistant/compare/v1.3.0...v1.3.1) (2026-11-27)
 
 
