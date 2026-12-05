@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.4.1](https://github.com/ajfriesen/DashboardAssistant/compare/v1.4.0...v1.4.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **core:** one update at a time, and say why one failed ([#159](https://github.com/ajfriesen/DashboardAssistant/issues/159)) ([17d4dea](https://github.com/ajfriesen/DashboardAssistant/commit/17d4dea12ed5fa989783e7a977ca903df7e0f4d1))
+
+
+### Documentation
+
+* **website:** retake screenshots in a VM with just screenshots ([#154](https://github.com/ajfriesen/DashboardAssistant/issues/154)) ([83179f6](https://github.com/ajfriesen/DashboardAssistant/commit/83179f6d62078733b1e6d355680e51519b382d60))
+
 ## [1.4.0](https://github.com/ajfriesen/DashboardAssistant/compare/v1.3.1...v1.4.0) (2026-12-05)
 
 
