@@ -396,15 +396,20 @@ func (u *UpdateChecker) SetInstalling(v bool) {
 
 // FinishInstall records the outcome of an install attempt: clears the
 // in-progress flag and, on failure, captures a reason for the HA entity. The
-// update script's preflight guard leaves its refusal reason in a marker file
-// under stateDir (see modules/core/update.nix) — that message wins over the
-// generic fallback. On success the reason resets and the installed version is
+// update script leaves the reason it stopped in a marker file under stateDir
+// (see modules/core/update.nix); that message wins over the generic fallback. On success the reason resets and the installed version is
 // re-read (the marker is already gone: the script clears it before switching).
 func (u *UpdateChecker) FinishInstall(tag, result string) {
+	u.mu.Lock()
+	installed := u.installed
+	u.mu.Unlock()
 	msg := ""
 	if result != "done" {
+		// The reader is in front of Home Assistant on a device with no shell,
+		// so the fallback names no unit or log, only what happened and what
+		// the device runs now.
 		if msg = readUpdateRefusal(); msg == "" {
-			msg = fmt.Sprintf("install of %s %s — see journalctl -u dashboard-assistant-update@%s", tag, result, tag)
+			msg = fmt.Sprintf("Installing %s failed. The device keeps running %s; try again.", tag, installed)
 		}
 	}
 	u.mu.Lock()
@@ -416,8 +421,8 @@ func (u *UpdateChecker) FinishInstall(tag, result string) {
 	}
 }
 
-// readUpdateRefusal returns the preflight guard's refusal reason, or "" when
-// the last update run got past the guard (it clears the marker up front).
+// readUpdateRefusal returns the reason the last update run stopped, or "" when
+// it left none (it clears the marker up front).
 func readUpdateRefusal() string {
 	b, err := os.ReadFile(filepath.Join(stateDir, "update-refused"))
 	if err != nil {

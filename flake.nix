@@ -937,6 +937,82 @@
               touch "$out"
             '';
 
+        # A failed update says why, in words for the person in front of Home
+        # Assistant: a release device has no shell, so "see the journal" is no
+        # help. The script leaves the reason in the marker file the daemon puts
+        # on the update entity. This runs the x86 release's real script with
+        # nix, findmnt, nixos-rebuild and systemctl swapped for stubs, and the
+        # lock and state paths moved into the sandbox.
+        update-failures-say-why =
+          let
+            release = self.nixosConfigurations.dashboard-assistant-x86-disk;
+            rpkgs = release.pkgs;
+            # [ what the script uses  what the test puts there ]
+            stubbed = [
+              [ "/run/dashboard-assistant-update.lock" "$LOCK" ]
+              [ "/var/lib/dashboard-assistant" "$STATE" ]
+              [ (lib.getExe' release.config.nix.package "nix") "$STUBS/nix" ]
+              [ (lib.getExe' rpkgs.util-linux "findmnt") "$STUBS/findmnt" ]
+              [ "${rpkgs.nixos-rebuild}/bin/nixos-rebuild" "$STUBS/nixos-rebuild" ]
+              [ "${rpkgs.systemd}/bin/systemctl" "$STUBS/systemctl" ]
+            ];
+            uses = map lib.head stubbed;
+            original = release.config.dashboardAssistant.update.script.text;
+            text = lib.replaceStrings uses (map lib.last stubbed) original;
+            missed = lib.filter (p: !(lib.hasInfix p (builtins.unsafeDiscardStringContext original))) (map builtins.unsafeDiscardStringContext uses);
+            script =
+              if missed != [ ] then
+                throw "update-failures-say-why: the script no longer uses ${toString missed}; update the stubs"
+              else
+                pkgs.writeText "update-script" text;
+          in
+          pkgs.runCommand "update-failures-say-why"
+            {
+              inherit script;
+              nativeBuildInputs = [ pkgs.util-linux ];
+            }
+            ''
+              set -euo pipefail
+              export STUBS=$TMPDIR/stubs LOCK=$TMPDIR/update.lock STATE=$TMPDIR/state
+              mkdir -p "$STUBS" "$TMPDIR/toplevel/etc"
+              printf '/dev/a / btrfs defaults 0 0\n/dev/b /boot vfat defaults 0 2\n' > "$TMPDIR/toplevel/etc/fstab"
+              printf '#!/bin/sh\n[ -z "''${NIX_FAILS:-}" ] || exit 1\necho %s\n' "$TMPDIR/toplevel" > "$STUBS/nix"
+              printf '#!/bin/sh\nfor a; do m=$a; done\n[ "$m" = / ] && echo "''${ROOT_FS:-btrfs}" || echo vfat\n' > "$STUBS/findmnt"
+              printf '#!/bin/sh\n[ -z "''${REBUILD_FAILS:-}" ] || exit 1\n' > "$STUBS/nixos-rebuild"
+              printf '#!/bin/sh\ntouch %s\n' "$TMPDIR/rebooted" > "$STUBS/systemctl"
+              chmod +x "$STUBS"/*
+
+              fail=0
+              # expect <name> <reason substring, or "" for success> <command...>
+              expect() {
+                name=$1 want=$2; shift 2
+                rm -rf "$STATE" "$TMPDIR/rebooted"
+                if "$@" >/dev/null 2>&1; then rc=0; else rc=$?; fi
+                got=$(cat "$STATE/update-refused" 2>/dev/null || true)
+                if [ -z "$want" ]; then
+                  [ "$rc" = 0 ] && [ -z "$got" ] && [ -e "$TMPDIR/rebooted" ] ||
+                    { echo "FAIL: $name: want success and a reboot, got exit $rc, reason '$got'" >&2; fail=1; }
+                  return
+                fi
+                if [ "$rc" = 0 ]; then echo "FAIL: $name: exited 0" >&2; fail=1; fi
+                case "$got" in
+                  *"$want"*) ;;
+                  *) echo "FAIL: $name: want a reason with '$want', got '$got'" >&2; fail=1 ;;
+                esac
+                case "$got" in
+                  *journalctl* | *dashboard-assistant-update@*) echo "FAIL: $name: reason points at a shell: '$got'" >&2; fail=1 ;;
+                esac
+              }
+
+              expect "lock held" "Another update is already being installed" flock "$LOCK" bash "$script" v1.4.0
+              expect "download fails" "Downloading v1.4.0 failed" env NIX_FAILS=1 bash "$script" v1.4.0
+              expect "layout refused" "needs a btrfs root filesystem" env ROOT_FS=ext4 bash "$script" v1.4.0
+              expect "install fails" "Installing v1.4.0 failed" env REBUILD_FAILS=1 bash "$script" v1.4.0
+              expect "success" "" bash "$script" v1.4.0
+              [ "$fail" = 0 ] || exit 1
+              touch "$out"
+            '';
+
         # /etc/machine-id is the device's identity: the daemon derives its Home
         # Assistant node_id from it. NixOS must never manage that file. A managed
         # /etc file is deleted when a switch goes to a config that does not

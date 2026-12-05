@@ -231,9 +231,17 @@ func TestFinishInstallFailureReason(t *testing.T) {
 	if err := os.Remove(marker); err != nil {
 		t.Fatal(err)
 	}
+	// Without a marker (the script died before it could leave one), the
+	// fallback is for the person in front of Home Assistant: a release device
+	// has no shell, so no journalctl and no unit names. It says which release
+	// failed and that the device keeps running the one it has.
 	u.FinishInstall("v9", "failed")
-	if st := u.State(); !strings.Contains(st.LastError, "dashboard-assistant-update@v9") {
-		t.Fatalf("fallback should name the unit, got %q", st.LastError)
+	st := u.State()
+	if strings.Contains(st.LastError, "journalctl") || strings.Contains(st.LastError, "dashboard-assistant-update@") {
+		t.Fatalf("fallback points at a shell the user doesn't have: %q", st.LastError)
+	}
+	if !strings.Contains(st.LastError, "v9") || !strings.Contains(st.LastError, "1.4.0") {
+		t.Fatalf("fallback should name the failed release and the one still running, got %q", st.LastError)
 	}
 
 	u.SetInstalling(true)
