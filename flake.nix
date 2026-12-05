@@ -302,7 +302,12 @@
         wakeword = import ./tests/wakeword.nix { inherit pkgs; };
         voice = import ./tests/voice.nix {
           inherit pkgs version;
-          withoutVoice = self.nixosConfigurations.dashboard-assistant-x86-disk.config;
+          # The shipped x86 configuration with voice switched off: every board
+          # ships it, so a build without it has to ask (boards-ship-voice).
+          withoutVoice =
+            (self.nixosConfigurations.dashboard-assistant-x86-disk.extendModules {
+              modules = [ { dashboardAssistant.voice.enable = false; } ];
+            }).config;
         };
 
         # Flash-wear flags on the browser command line. This is an eval-time
@@ -1062,6 +1067,34 @@
               expect "install fails" "Installing v1.4.0 failed" env REBUILD_FAILS=1 bash "$script" v1.4.0
               expect "success" "" bash "$script" v1.4.0
               [ "$fail" = 0 ] || exit 1
+              touch "$out"
+            '';
+
+        # Every board with the audio stack ships the voice assistant, as every
+        # board ships the Sendspin player: it costs ~52 MiB and stays off until
+        # someone switches it on in Home Assistant, but a device that lacks it
+        # can only gain it by reflashing.
+        boards-ship-voice =
+          let
+            problems = lib.concatLists (
+              lib.mapAttrsToList (
+                name: s:
+                let
+                  c = s.config.dashboardAssistant;
+                in
+                lib.optional (c.sendspin.enable && !c.voice.enable) "${name} has the audio stack but not the voice assistant"
+              ) self.nixosConfigurations
+            );
+          in
+          pkgs.runCommand "boards-ship-voice"
+            {
+              boards = toString (lib.attrNames self.nixosConfigurations);
+              problems = lib.concatMapStrings (p: "FAIL: ${p}\n") problems;
+            }
+            ''
+              set -euo pipefail
+              if [ -n "$problems" ]; then printf '%s' "$problems" >&2; exit 1; fi
+              echo "checked: $boards"
               touch "$out"
             '';
 

@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # The voice assistant speaks Wyoming through the daemon
@@ -43,6 +43,7 @@ Inside the tunnel the agent behaves as a Wyoming satellite with a local wake wor
 ## Consequences
 
 - The voice assistant needs the audio stack, so a build with `dashboardAssistant.voice.enable` and without `dashboardAssistant.sendspin.enable` fails evaluation.
+- Every board with the audio stack ships it (`dashboardAssistant.voice.enable` follows `sendspin.enable`, held by the boards-ship-voice check): about 52 MiB, because a device that lacks it can only gain it by reflashing. Shipped is not on: it stays off until someone switches it on in Home Assistant.
 - Echo cancellation only works when the reply and any music play through the same board the microphone is on. The integration raises a repair when the audio output and input are on different cards.
 - The tunnel is a long-lived connection on the device API listener, which has no write timeout for the same reason the state stream needs none.
 - The image ships three wake words. Others, and openWakeWord, would be more models in the same package; the protocol already lists what the device offers.

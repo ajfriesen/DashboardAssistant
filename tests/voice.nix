@@ -11,7 +11,7 @@
 #
 # Also checked here, without booting anything: an image built without voice
 # has no agent and no polkit rule for one (`withoutVoice` is the shipped x86
-# configuration).
+# configuration with dashboardAssistant.voice.enable = false).
 #
 # greetd stays off, as in first-boot.nix.
 {

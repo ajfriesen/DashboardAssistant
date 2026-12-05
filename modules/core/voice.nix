@@ -45,11 +45,14 @@ in
   options.dashboardAssistant.voice = {
     enable = lib.mkOption {
       type = lib.types.bool;
-      default = false;
+      default = config.dashboardAssistant.sendspin.enable;
+      defaultText = lib.literalExpression "config.dashboardAssistant.sendspin.enable";
       description = ''
         Ship the voice assistant: wake word detection on the device, requests
         answered by Home Assistant's Assist pipeline. Needs the audio stack
-        (`dashboardAssistant.sendspin.enable`) and a microphone.
+        (`dashboardAssistant.sendspin.enable`) and a microphone. On wherever the
+        audio stack is (the boards-ship-voice check holds this): about 52 MiB,
+        and a device that lacks it can only gain it by reflashing.
 
         This is the build-time switch: it decides whether the agent exists at
         all. Home Assistant's "Voice assistant" switch starts and stops it at
