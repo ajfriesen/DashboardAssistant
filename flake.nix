@@ -637,6 +637,50 @@
               touch $out
             '';
 
+        # Home Assistant is translated into languages written in many scripts,
+        # and a dashboard shows them in names, areas and states. A script no
+        # shipped font covers renders as a row of empty boxes. One character per
+        # script Home Assistant ships a language in, checked against the release
+        # image's own fonts.packages like web-glyphs-have-fonts.
+        language-scripts-have-fonts =
+          let
+            release = self.nixosConfigurations.dashboard-assistant-x86-disk.config;
+          in
+          pkgs.runCommand "language-scripts-have-fonts"
+            {
+              FONTCONFIG_FILE = pkgs.makeFontsConf { fontDirectories = release.fonts.packages; };
+              nativeBuildInputs = [
+                pkgs.fontconfig
+                pkgs.python3
+              ];
+            }
+            ''
+              set -euo pipefail
+              export HOME=$TMPDIR
+              python3 - <<'PY'
+              import subprocess, sys
+              samples = {
+                  "Latin": "ß", "Greek": "λ", "Cyrillic": "ж", "Armenian": "ա",
+                  "Georgian": "ა", "Hebrew": "א", "Arabic": "ع", "Devanagari": "क",
+                  "Bengali": "ক", "Gujarati": "ક", "Gurmukhi": "ਕ", "Tamil": "க",
+                  "Telugu": "క", "Kannada": "ಕ", "Malayalam": "ക", "Sinhala": "ක",
+                  "Thai": "ก", "Lao": "ກ", "Khmer": "ក", "Myanmar": "က",
+                  "Ethiopic": "አ", "Hangul": "한", "Hiragana": "あ", "Katakana": "ア",
+                  "Han": "中",
+              }
+              missing = []
+              for script, ch in samples.items():
+                  out = subprocess.run(["fc-list", f":charset={ord(ch):x}", "family"],
+                                       capture_output=True, text=True, check=True).stdout
+                  if not out.strip():
+                      missing.append(f"{script} (U+{ord(ch):04X} {ch})")
+              for m in missing:
+                  print(f"FAIL: no shipped font covers {m}; a dashboard in that language renders as empty boxes.", file=sys.stderr)
+              sys.exit(1 if missing else 0)
+              PY
+              touch $out
+            '';
+
         screenshot-path-agreement =
           pkgs.runCommand "screenshot-path-agreement"
             {

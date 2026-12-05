@@ -17,13 +17,18 @@
   # HA) does no client-side Web Speech synthesis, so cut the whole chain.
   services.speechd.enable = lib.mkForce false;
 
-  # Fonts: the default set ships Noto CJK sans+serif (~115 MiB) and CJK isn't
-  # used by a Latin-script HA dashboard. Replace the defaults with a minimal set
-  # that still gives Chromium sans/serif/mono coverage plus colour emoji.
+  # Fonts: a dashboard shows Home Assistant in whatever language it is set to,
+  # so every script HA ships a language in needs a font (the
+  # language-scripts-have-fonts check holds this). noto-fonts covers the
+  # non-CJK scripts and noto-fonts-cjk-sans Chinese, Japanese and Korean.
+  # The default set would also pull in CJK serif (~55 MiB more), which a
+  # dashboard doesn't need, so pick the packages by hand.
   fonts.enableDefaultPackages = false;
   fonts.packages = with pkgs; [
     dejavu_fonts
     liberation_ttf
+    noto-fonts
+    noto-fonts-cjk-sans
     noto-fonts-color-emoji
   ];
 
