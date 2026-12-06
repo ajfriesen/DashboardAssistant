@@ -13,7 +13,11 @@ white tiles are its eyes and the amber tile its mouth.
   as the bar button does
 - processing: the eyes look about, the mouth shrinks to a thinking line
 - responding: the mouth talks
-- error: the eyes squint, the mouth goes small
+- error: the eyes squint, the mouth goes small; only as the end of a request
+
+It gets out of the way whenever it cannot be sure it is wanted: a tap the
+agent does not take, a state that has not changed for a minute (the agent ends
+a request well before that), or a control socket that closes.
 """
 
 import argparse
@@ -40,6 +44,12 @@ LABELS = {
     "error": "Sorry, that didn't work",
 }
 
+# The states a request goes through, and what is shown: everything else, an
+# unknown state included, is nothing on screen.
+REQUEST = ("listening", "processing", "responding")
+SHOWN = REQUEST + ("error",)
+
+STUCK = 60  # seconds in one state before it gets out of the way
 FRAME = 1 / 30  # seconds per frame
 FADE = 0.25  # seconds in and out
 BACKDROP = 0.6  # how dark the screen goes behind the avatar
@@ -60,11 +70,13 @@ class Overlay(Gtk.Window):
         super().__init__()
         self.control = control
         self.state = "idle"
+        self.quiet = False
         self.since = time.monotonic()
         self.opacity = 0.0
         self.dismissed = False
         self.ticking = None
         self.last_tap = 0.0
+        self.box = None  # where the avatar and its label are drawn, once known
 
         GtkLayerShell.init_for_window(self)
         GtkLayerShell.set_namespace(self, "da-voice-overlay")
@@ -94,17 +106,25 @@ class Overlay(Gtk.Window):
     # --- the agent's state
 
     def watch(self):
+        failed = None
         while True:
             try:
                 with socket.socket(socket.AF_UNIX) as s:
                     s.connect(self.control)
                     s.sendall(b"watch\n")
-                    for line in s.makefile("r"):
+                    if failed is not None:
+                        print("control socket: connected", flush=True)
+                        failed = None
+                    for line in s.makefile("r", errors="replace"):
                         kind, _, value = line.strip().partition(" ")
                         if kind == "state":
                             GLib.idle_add(self.set_state, value)
-            except OSError as e:
-                print(f"control socket: {e}", flush=True)
+            except Exception as e:
+                # Once per kind of failure: with voice off, the default, the
+                # socket is missing for good, and this runs every 2 seconds.
+                if str(e) != failed:
+                    print(f"control socket: {e}", flush=True)
+                    failed = str(e)
             # The agent is off or restarting: nothing to show until it is back.
             GLib.idle_add(self.set_state, "idle")
             time.sleep(2)
@@ -112,6 +132,10 @@ class Overlay(Gtk.Window):
     def set_state(self, s):
         if s != self.state:
             print(f"state: {s}", flush=True)
+            # An error is shown only as the end of a request. On its own it is
+            # the wake word detector failing, which the agent retries every few
+            # seconds: the bar shows that, the whole screen must not.
+            self.quiet = s == "error" and self.state not in REQUEST
             self.state = s
             self.since = time.monotonic()
             self.dismissed = False
@@ -119,17 +143,26 @@ class Overlay(Gtk.Window):
         return False
 
     def wanted(self):
-        return self.state != "idle" and not self.dismissed
+        return self.state in SHOWN and not self.quiet and not self.dismissed
 
     def command(self, cmd):
+        """Sends cmd to the agent; whether it said ok."""
         try:
             with socket.socket(socket.AF_UNIX) as s:
                 s.settimeout(2)
                 s.connect(self.control)
                 s.sendall(cmd.encode() + b"\n")
-                s.recv(256)
+                return s.recv(256).startswith(b"ok")
         except OSError:
-            pass
+            return False
+
+    def get_out_of_the_way(self, since, why):
+        # Only if nothing has happened since: a newer state decides for itself.
+        if self.since == since and not self.dismissed:
+            print(f"out of the way: {why}", flush=True)
+            self.dismissed = True
+            self.animate()
+        return False
 
     # --- taps
 
@@ -151,8 +184,15 @@ class Overlay(Gtk.Window):
         self.last_tap = now
         print(f"tapped while {self.state}", flush=True)
         if self.state == "listening":
-            # "I'm done talking", as the bar button.
-            threading.Thread(target=self.command, args=("ptt",), daemon=True).start()
+            # "I'm done talking", as the bar button. If the agent does not take
+            # it, nothing else will end the request from here.
+            since = self.since
+
+            def ptt():
+                if not self.command("ptt"):
+                    GLib.idle_add(self.get_out_of_the_way, since, "the agent did not take the tap")
+
+            threading.Thread(target=ptt, daemon=True).start()
         else:
             # Nothing to stop from here: get out of the way until the next state.
             self.dismissed = True
@@ -167,8 +207,12 @@ class Overlay(Gtk.Window):
             self.ticking = GLib.timeout_add(int(FRAME * 1000), self.tick)
 
     def tick(self):
+        if self.wanted() and time.monotonic() - self.since > STUCK:
+            self.get_out_of_the_way(self.since, f"no change in {STUCK} s")
         step = FRAME / FADE
+        steady = False
         if self.wanted():
+            steady = self.opacity == 1.0
             self.opacity = min(1.0, self.opacity + step)
         else:
             self.opacity = max(0.0, self.opacity - step)
@@ -177,7 +221,12 @@ class Overlay(Gtk.Window):
                 self.hide()
                 self.ticking = None
                 return False
-        self.queue_draw()
+        if steady and self.box is not None:
+            # Faded in: only the avatar moves, so only it is redrawn. A Pi
+            # paints this in software, 30 times a second.
+            self.queue_draw_area(*self.box)
+        else:
+            self.queue_draw()
         return True
 
     # --- drawing
@@ -198,19 +247,39 @@ class Overlay(Gtk.Window):
         y0 = h / 2 - 18 * u - 2 * unit
         if self.state != "error":
             y0 += math.sin(t * 2.0) * 0.6 * u
+        font = max(18.0, 3.2 * unit)
 
-        cr.push_group()
+        # Everything that moves, with room to spare: the plate as it bobs and
+        # the label under it.
+        bw = max(80 * unit, 16 * font)
+        top = h / 2 - 24 * unit
+        self.box = (
+            int(w / 2 - bw / 2),
+            int(top),
+            int(bw) + 1,
+            int(h / 2 + 24 * unit + 2 * font - top) + 1,
+        )
+
+        if self.opacity < 1.0:
+            # Fading: the avatar as one layer, so its parts don't show through
+            # each other. Only as big as the avatar.
+            cr.save()
+            cr.rectangle(*self.box)
+            cr.clip()
+            cr.push_group()
         cr.set_source_rgb(*PLATE)
         rounded(cr, x0, y0, 60 * u, 36 * u, 8 * u)
         cr.fill()
         self.draw_face(cr, x0, y0, u, t)
-        cr.pop_group_to_source()
-        cr.paint_with_alpha(self.opacity)
+        if self.opacity < 1.0:
+            cr.pop_group_to_source()
+            cr.paint_with_alpha(self.opacity)
+            cr.restore()
 
         label = LABELS.get(self.state, "")
         if label:
             cr.select_font_face("sans-serif", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
-            cr.set_font_size(max(18.0, 3.2 * unit))
+            cr.set_font_size(font)
             ext = cr.text_extents(label)
             cr.move_to(w / 2 - ext.width / 2 - ext.x_bearing, y0 + 36 * u + 8 * unit)
             cr.set_source_rgba(1, 1, 1, 0.9 * self.opacity)

@@ -8,10 +8,14 @@
 # state and reads back the commands it got. Everything is judged from grim
 # screenshots:
 #
-# - idle: nothing is drawn, and a tap goes through (the agent gets no ptt)
+# - idle: nothing is drawn, and a tap goes through: the overlay never sees it,
+#   so it is unmapped, not just transparent
 # - listening: the screen dims, and the avatar sits in the middle in the mark's
 #   white and amber; a tap is a ptt, the bar button's "I'm done talking"
-# - error: shown as well; back to idle: gone again
+# - an error after a request: shown as well; back to idle: gone again
+# - an error with no request (a wake word detector that keeps failing): nothing
+# - stuck states: a ptt the agent never answers, a state that never changes,
+#   and an agent that goes away all take the overlay off the screen
 #
 # And the kiosk's own Sway config starts the overlay on a voice build.
 {
@@ -35,6 +39,7 @@ let
     SOCK = "/run/fake-agent/control.sock"
     STATE = "/run/fake-agent/state"
     LOG = "/run/fake-agent/commands"
+    HANG = "/run/fake-agent/hang"
 
 
     def state():
@@ -49,6 +54,12 @@ let
         f = conn.makefile("rw")
         for line in f:
             cmd = line.strip()
+            if cmd == "ptt" and os.path.exists(HANG):
+                # A hung agent: takes the command and never answers.
+                with open(LOG, "a") as log:
+                    log.write(cmd + "\n")
+                time.sleep(60)
+                continue
             if cmd == "watch":
                 last = None
                 while True:
@@ -235,6 +246,18 @@ pkgs.testers.runNixOSTest {
     def commands():
         return machine.succeed("cat /run/fake-agent/commands 2>/dev/null || true").split()
 
+    def overlay_log():
+        return machine.succeed("cat /tmp/overlay.log")
+
+    def taps_seen():
+        return overlay_log().count("tapped while")
+
+    def stays_hidden(seconds, what):
+        for _ in range(seconds * 2):
+            v = look()
+            assert hidden(v), f"{what}: {v}\noverlay log:\n{overlay_log()}"
+            time.sleep(0.5)
+
     with subtest("the kiosk session starts the overlay on a voice build"):
         machine.succeed("grep -q '${overlay.pname}' /etc/voice-overlay-test/sway.conf")
 
@@ -247,6 +270,7 @@ pkgs.testers.runNixOSTest {
         tap()
         machine.sleep(1)
         assert "ptt" not in commands(), commands()
+        assert taps_seen() == 0, f"the overlay caught a tap while idle:\n{overlay_log()}"
 
     with subtest("listening: the screen dims and the avatar shows"):
         set_state("listening")
@@ -272,16 +296,62 @@ pkgs.testers.runNixOSTest {
             until(shown, f"the avatar went at {state}")
             keep(state)
 
-    with subtest("back to idle: gone again"):
+    with subtest("back to idle: gone again, and taps reach the dashboard"):
         set_state("idle")
         until(hidden, "the overlay stayed")
+        machine.sleep(1)
+        before = taps_seen()
+        tap()
+        machine.sleep(1)
+        assert taps_seen() == before, f"the overlay caught a tap after it went:\n{overlay_log()}"
 
-    with subtest("an error shows too, and goes with idle"):
+    with subtest("an error after a request shows too, and goes with idle"):
+        set_state("listening")
+        until(shown, "the avatar never showed")
         set_state("error")
+        time.sleep(1)
         until(shown, "the error never showed")
         keep("error")
         set_state("idle")
         until(hidden, "the overlay stayed after the error")
+
+    with subtest("an error with no request shows nothing"):
+        # What a wake word detector that keeps failing looks like: error, idle,
+        # error, ... with no request in between.
+        for _ in range(2):
+            set_state("error")
+            stays_hidden(2, "an error with no request covered the screen")
+            set_state("idle")
+            machine.sleep(1)
+
+    with subtest("a tap the agent never answers still clears the screen"):
+        machine.succeed("touch /run/fake-agent/hang")
+        set_state("listening")
+        until(shown, "the avatar never showed")
+        tap()
+        until(hidden, "a hung agent kept the overlay up")
+        machine.succeed("rm /run/fake-agent/hang")
+        set_state("idle")
+        machine.sleep(1)
+
+    with subtest("a state that never changes does not hold the screen"):
+        # The agent gives up on a request itself well within a minute.
+        set_state("listening")
+        until(shown, "the avatar never showed")
+        machine.sleep(62)
+        until(hidden, "the overlay stayed up past a minute with no change")
+        set_state("idle")
+        machine.sleep(1)
+
+    with subtest("the agent going away clears the screen, and is logged once"):
+        set_state("listening")
+        until(shown, "the avatar never showed")
+        lines = overlay_log().count("control socket")
+        machine.succeed("systemctl stop fake-agent.service")
+        until(hidden, "the overlay stayed after the agent went")
+        machine.sleep(7)
+        logged = overlay_log().count("control socket") - lines
+        assert logged <= 1, f"{logged} lines about the missing agent in 7 s:\n{overlay_log()}"
 
     machine.log(machine.succeed("cat /tmp/overlay.log"))
   '';
