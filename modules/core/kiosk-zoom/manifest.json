@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Dashboard Assistant zoom",
+  "description": "Applies the device's zoom level as the browser's own page zoom.",
+  "version": "1",
+  "permissions": ["storage", "webNavigation"],
+  "background": { "service_worker": "worker.js" },
+  "content_scripts": [
+    { "matches": ["<all_urls>"], "js": ["content.js"], "run_at": "document_start" }
+  ]
+}
