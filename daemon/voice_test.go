@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"crypto/tls"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -133,17 +134,21 @@ func (a *fakeVoiceAgent) sawCommand(cmd string) bool {
 }
 
 type fakeUnit struct {
-	mu     sync.Mutex
-	active bool
-	failed bool
-	calls  []bool
+	mu         sync.Mutex
+	active     bool
+	failed     bool
+	refuseStop bool // systemd says no to a stop, and the unit keeps running
+	calls      []bool
 }
 
 func (u *fakeUnit) set(on bool) error {
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	u.active = on
 	u.calls = append(u.calls, on)
+	if !on && u.refuseStop {
+		return errors.New("access denied")
+	}
+	u.active = on
 	return nil
 }
 
@@ -199,9 +204,11 @@ func voiceHub(v *Voice) *HAHub {
 	return h
 }
 
+// voicePost sends the settings over TLS, as the integration does.
 func voicePost(h *HAHub, token, body string) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(http.MethodPost, "/api/ha/voice", strings.NewReader(body))
 	req.Header.Set("Authorization", "Bearer "+token)
+	req.TLS = &tls.ConnectionState{}
 	rec := httptest.NewRecorder()
 	h.routes().ServeHTTP(rec, req)
 	return rec
@@ -535,5 +542,43 @@ func TestVoiceTunnelClosesWhenTheAgentGoes(t *testing.T) {
 	conn.SetReadDeadline(time.Now().Add(2 * time.Second))
 	if _, err := r.ReadString('\n'); err != io.EOF {
 		t.Fatalf("after the agent went: %v, want EOF", err)
+	}
+}
+
+func TestVoiceSettingsAreOnlyTakenOverTLS(t *testing.T) {
+	v, u, _ := newTestVoice(t)
+	req := httptest.NewRequest(http.MethodPost, "/api/ha/voice", strings.NewReader(`{"on": true}`))
+	req.Header.Set("Authorization", "Bearer tok")
+	rec := httptest.NewRecorder()
+	voiceHub(v).routes().ServeHTTP(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("switching voice on over cleartext = %d, want 403", rec.Code)
+	}
+	if v.On() || len(u.calls) != 0 {
+		t.Fatalf("voice was switched on over cleartext (on=%v, unit calls %v)", v.On(), u.calls)
+	}
+}
+
+func TestVoiceSwitchedOffClosesTheTunnelEvenIfTheUnitKeepsRunning(t *testing.T) {
+	v, u, dir := newTestVoice(t)
+	startFakeVoiceAgent(t, dir)
+	v.Set(true)
+	conn, r, code, _ := openTunnel(t, tunnelServer(t, voiceHub(v)), "tok", true)
+	if code != http.StatusSwitchingProtocols {
+		t.Fatalf("handshake = %d", code)
+	}
+	fmt.Fprintln(conn, "ping")
+	r.ReadString('\n')
+
+	u.refuseStop = true
+	if err := v.Set(false); err == nil {
+		t.Fatal("Set(false) hid systemd's refusal")
+	}
+	conn.SetReadDeadline(time.Now().Add(2 * time.Second))
+	if _, err := r.ReadString('\n'); err != io.EOF {
+		t.Fatalf("the tunnel stayed open after voice was switched off: %v", err)
+	}
+	if s := v.Snapshot().State; s == "off" {
+		t.Fatal("reported off while the agent is still running")
 	}
 }

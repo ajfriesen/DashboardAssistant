@@ -51,8 +51,9 @@ in
         Ship the voice assistant: wake word detection on the device, requests
         answered by Home Assistant's Assist pipeline. Needs the audio stack
         (`dashboardAssistant.sendspin.enable`) and a microphone. On wherever the
-        audio stack is (the boards-ship-voice check holds this): about 52 MiB,
-        and a device that lacks it can only gain it by reflashing.
+        audio stack is (the boards-ship-voice check holds this): about 4 MiB on
+        top of what the image already has, and a device that lacks it can only
+        gain it by reflashing.
 
         This is the build-time switch: it decides whether the agent exists at
         all. Home Assistant's "Voice assistant" switch starts and stops it at
@@ -100,19 +101,29 @@ in
       }
     ];
 
-    # The agent's sockets are 0660 voice:voice in a 0750 directory, so its
-    # group is who may use the microphone: the daemon (the tunnel and the
-    # settings) and the kiosk user (the Waybar module). Same arrangement as the
-    # `pipewire` group and PipeWire's socket.
+    # Two sockets, two groups. The Wyoming socket is the microphone, so it is
+    # 0660 voice:voice and only the daemon is in `voice`: it reaches Home
+    # Assistant through the tunnel, behind the device API token. The control
+    # socket (state, push-to-talk, settings) is 0660 voice:voice-control, for
+    # the daemon and the kiosk user's Waybar module. The directory is 0751, so
+    # both can reach a socket by name without listing it.
     users.groups.voice = { };
+    users.groups.voice-control = { };
     users.users.voice = {
       isSystemUser = true;
       group = "voice";
-      extraGroups = [ "pipewire" ];
+      # pipewire for the microphone; voice-control to hand its socket over.
+      extraGroups = [
+        "pipewire"
+        "voice-control"
+      ];
       description = "Voice assistant";
     };
-    users.users.dashboard-assistant.extraGroups = [ "voice" ];
-    users.users.kiosk.extraGroups = [ "voice" ];
+    users.users.dashboard-assistant.extraGroups = [
+      "voice"
+      "voice-control"
+    ];
+    users.users.kiosk.extraGroups = [ "voice-control" ];
 
     systemd.services.da-voice-agent = {
       description = "Dashboard Assistant voice assistant";
@@ -138,6 +149,7 @@ in
             "--pw-play=${pipewire}/bin/pw-play"
             "--socket=/run/da-voice/wyoming.sock"
             "--control=/run/da-voice/control.sock"
+            "--control-group=voice-control"
           ]
           ++ cfg.extraArgs
         );
@@ -151,7 +163,7 @@ in
         RestartSec = 5;
 
         RuntimeDirectory = "da-voice";
-        RuntimeDirectoryMode = "0750";
+        RuntimeDirectoryMode = "0751";
         UMask = "0007";
 
         # da-wakeword's tensor arena is ~20 KB and the agent buffers a few

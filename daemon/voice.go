@@ -37,8 +37,9 @@ type Voice struct {
 	sensitivity float64
 	wakeWords   []VoiceWakeWord
 	defaultWake string
-	agentState  string // from the agent's control socket; "" while not connected
-	tunnelOpen  bool
+	agentState  string   // from the agent's control socket; "" while not connected
+	tunnel      net.Conn // the agent's side of the open tunnel, nil when there is none
+	stopFailed  bool     // systemd refused the last stop, so the agent may still be running
 	observer    func()
 
 	// Called when the agent starts listening, to wake the display. Set by the
@@ -165,11 +166,16 @@ func (v *Voice) Snapshot() voiceState {
 		Sensitivity: v.sensitivity,
 		State:       v.agentState,
 	}
+	stopFailed := v.stopFailed
 	v.mu.Unlock()
 	if s.WakeWords == nil {
 		s.WakeWords = []VoiceWakeWord{}
 	}
 	switch {
+	case !s.On && stopFailed:
+		// Switched off, but systemd refused to stop the agent: not "off" while
+		// it may still be recording.
+		s.State = "error"
 	case !s.On:
 		s.State = "off"
 	case s.State == "":
@@ -184,6 +190,9 @@ func (v *Voice) Snapshot() voiceState {
 
 // Set starts or stops the agent and keeps the choice. The choice is kept even
 // if systemd refuses, as for Sendspin, and the error still goes back.
+//
+// Switching off closes an open tunnel whatever systemd says, so the
+// microphone stops reaching Home Assistant even if the agent keeps running.
 func (v *Voice) Set(on bool) error {
 	if !v.available {
 		return errVoiceUnavailable
@@ -191,10 +200,16 @@ func (v *Voice) Set(on bool) error {
 	err := v.setUnit(on)
 	v.mu.Lock()
 	v.on = on
+	v.stopFailed = !on && err != nil
+	var tunnel net.Conn
 	if !on {
 		v.agentState = ""
+		tunnel = v.tunnel
 	}
 	v.mu.Unlock()
+	if tunnel != nil {
+		tunnel.Close()
+	}
 	v.save()
 	v.notify()
 	return err
@@ -328,20 +343,20 @@ func (v *Voice) openTunnel() (net.Conn, int, error) {
 	switch {
 	case !v.on:
 		return nil, http.StatusServiceUnavailable, errors.New("the voice assistant is switched off")
-	case v.tunnelOpen:
+	case v.tunnel != nil:
 		return nil, http.StatusConflict, errors.New("a voice tunnel is already open")
 	}
 	agent, err := net.DialTimeout("unix", v.socket, 2*time.Second)
 	if err != nil {
 		return nil, http.StatusServiceUnavailable, fmt.Errorf("the voice agent is not reachable: %w", err)
 	}
-	v.tunnelOpen = true
+	v.tunnel = agent
 	return agent, 0, nil
 }
 
 func (v *Voice) closeTunnel() {
 	v.mu.Lock()
-	v.tunnelOpen = false
+	v.tunnel = nil
 	v.mu.Unlock()
 }
 
@@ -359,6 +374,12 @@ func (h *HAHub) handleVoice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !requirePost(w, r) {
+		return
+	}
+	// Like the tunnel: whoever could switch the microphone on over the
+	// cleartext listener could have read the token off the wire too.
+	if r.TLS == nil {
+		http.Error(w, "the voice assistant is only set over TLS", http.StatusForbidden)
 		return
 	}
 	var req struct {

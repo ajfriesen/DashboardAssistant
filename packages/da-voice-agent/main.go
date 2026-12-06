@@ -73,6 +73,7 @@ func run(args []string) {
 	socket := fs.String("socket", defaultSocket, "Wyoming socket")
 	control := fs.String("control", defaultControl, "control socket")
 	group := fs.String("socket-group", "", "group to give the sockets (mode 0660)")
+	controlGroup := fs.String("control-group", "", "group to give the control socket instead (default --socket-group)")
 	name := fs.String("name", "Dashboard Assistant", "satellite name shown in Home Assistant")
 	preRoll := fs.Duration("pre-roll", 300*time.Millisecond, "audio from before the wake word sent with the request")
 	fs.Parse(args)
@@ -115,16 +116,13 @@ func run(args []string) {
 	}
 	go agent.Run()
 
-	gid := -1
-	if *group != "" {
-		g, err := user.LookupGroup(*group)
-		if err != nil {
-			log.Fatalf("socket group: %v", err)
-		}
-		gid, _ = strconv.Atoi(g.Gid)
+	gid := lookupGroup(*group)
+	controlGid := gid
+	if *controlGroup != "" {
+		controlGid = lookupGroup(*controlGroup)
 	}
 	wyoming := listen(*socket, gid)
-	ctl := listen(*control, gid)
+	ctl := listen(*control, controlGid)
 	go accept(wyoming, agent.Serve)
 	go accept(ctl, agent.ServeControl)
 
@@ -193,6 +191,19 @@ func loadWakeWords(dir string, ids []string) ([]WakeWord, error) {
 }
 
 // listen opens a Unix socket readable and writable by its owner and gid only.
+// lookupGroup is a group's id, or -1 to leave the process's own.
+func lookupGroup(name string) int {
+	if name == "" {
+		return -1
+	}
+	g, err := user.LookupGroup(name)
+	if err != nil {
+		log.Fatalf("socket group: %v", err)
+	}
+	gid, _ := strconv.Atoi(g.Gid)
+	return gid
+}
+
 func listen(path string, gid int) net.Listener {
 	os.Remove(path)
 	l, err := net.Listen("unix", path)

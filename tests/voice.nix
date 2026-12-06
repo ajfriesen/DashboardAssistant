@@ -108,7 +108,9 @@ pkgs.testers.runNixOSTest {
     token = machine.wait_until_succeeds("cat /var/lib/dashboard-assistant/api-token").strip()
 
     def voice(body=None):
-        cmd = f"curl -fsS -H 'Authorization: Bearer {token}' http://localhost:8081/api/ha/"
+        # Over TLS, as the integration sends it: the voice settings are refused
+        # on the cleartext listener.
+        cmd = f"curl -fsSk -H 'Authorization: Bearer {token}' https://localhost:8443/api/ha/"
         if body is None:
             cmd += "state"
         else:
@@ -135,20 +137,30 @@ pkgs.testers.runNixOSTest {
         out = machine.fail("${client} 1")
         assert "503" in out, out
 
+    with subtest("voice cannot be switched on over the cleartext listener"):
+        code = machine.succeed(
+            f"curl -s -o /dev/null -w '%{{http_code}}' -H 'Authorization: Bearer {token}' "
+            "-H 'Content-Type: application/json' -d '{\"on\": true}' http://localhost:8081/api/ha/voice"
+        ).strip()
+        assert code == "403", f"cleartext POST = {code}"
+        assert voice()["on"] is False
+
     with subtest("Home Assistant's switch starts the agent"):
         assert voice({"on": True})["on"] is True
         machine.wait_for_unit("da-voice-agent.service")
         machine.wait_for_file("/run/da-voice/wyoming.sock")
         retry(lambda _: voice()["state"] == "idle", timeout_seconds=30)
 
-    with subtest("only the voice group can reach the agent"):
+    with subtest("only the daemon reaches the microphone, the kiosk only the controls"):
+        mode = machine.succeed("stat -c '%a %U:%G' /run/da-voice/wyoming.sock").strip()
+        assert mode == "660 voice:voice", f"wyoming.sock is {mode}"
+        mode = machine.succeed("stat -c '%a %U:%G' /run/da-voice/control.sock").strip()
+        assert mode == "660 voice:voice-control", f"control.sock is {mode}"
         for sock in ["wyoming", "control"]:
-            mode = machine.succeed(f"stat -c '%a %U:%G' /run/da-voice/{sock}.sock").strip()
-            assert mode == "660 voice:voice", f"{sock}.sock is {mode}"
-        mode = machine.succeed("stat -c '%a' /run/da-voice").strip()
-        assert mode == "750", f"/run/da-voice is {mode}"
-        machine.succeed("id -nG dashboard-assistant | grep -qw voice")
-        machine.fail("su -s /bin/sh nobody -c 'stat /run/da-voice/wyoming.sock'")
+            machine.succeed(f"runuser -u dashboard-assistant -- test -w /run/da-voice/{sock}.sock")
+            machine.fail(f"runuser -u nobody -- test -w /run/da-voice/{sock}.sock")
+        machine.succeed("runuser -u kiosk -- test -w /run/da-voice/control.sock")
+        machine.fail("runuser -u kiosk -- test -w /run/da-voice/wyoming.sock")
 
     with subtest("the agent has no network"):
         pid = machine.succeed("systemctl show -P MainPID da-voice-agent.service").strip()
