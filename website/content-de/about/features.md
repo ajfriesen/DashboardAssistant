@@ -27,6 +27,8 @@ weight: 1
 
 - Sag „Okay Nabu“, „Hey Jarvis“ oder „Alexa“, oder tippe auf das Mikrofon in der
   Leiste, und Assist aus Home Assistant antwortet über den Lautsprecher des Geräts.
+- Während er zuhört, nachdenkt und antwortet, füllt ein freundliches Gesicht aus dem
+  Dashboard-Assistant-Logo den Bildschirm. Tippe darauf, wenn du fertig gesprochen hast.
 - Das Aktivierungswort erkennt das Gerät selbst. Bis dahin verlässt nichts das
   Gerät, und das Mikrofon erreicht Home Assistant nur über die verschlüsselte
   Verbindung des Geräts.
