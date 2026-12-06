@@ -1,6 +1,6 @@
 // The kiosk's zoom: the browser's own page zoom, the one Ctrl +/- gives, so the
 // viewport shrinks or grows with it and pages that size themselves to the
-// viewport still fit the screen. ADR 0018.
+// viewport still fit the screen. ADR 0020.
 //
 // Zoom is per tab, not Chromium's default per site: the level is the device's,
 // the same on every page, so it is set again on each navigation.

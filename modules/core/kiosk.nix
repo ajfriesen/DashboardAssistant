@@ -649,7 +649,7 @@ let
   # (kiosk-zoom/, loaded by the launcher). The zoom is the browser's own page
   # zoom, the one Ctrl +/- gives, not CSS `zoom` on the page: CSS zoom leaves the
   # viewport the size of the screen, so dialogs capped at the viewport height
-  # overflowed it and fullscreen cards did not fill it (ADR 0018). The level is
+  # overflowed it and fullscreen cards did not fill it (ADR 0020). The level is
   # posted to the page over Chromium's loopback CDP port, the same way as cdpNav;
   # the extension's content script passes it to its worker, which is what wakes
   # the worker after it has gone idle. The extension remembers the level and
