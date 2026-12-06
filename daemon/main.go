@@ -115,6 +115,12 @@ func main() {
 	hub.SetRegion(region)
 	hub.SetBar(NewBar())
 	hub.SetAudio(NewAudio())
+	voice := NewVoice()
+	hub.SetVoice(voice)
+	// Its unit has no install target either: apply the kept on/off, then
+	// follow the agent's state for as long as the daemon runs.
+	go voice.Reconcile()
+	go voice.Watch()
 	charge := NewChargeControl("/sys/class/power_supply")
 	hub.SetCharge(charge)
 	// Some drivers forget the thresholds on every boot (asus-wmi), so the

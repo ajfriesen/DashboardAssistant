@@ -23,6 +23,15 @@ weight: 1
   the tablet's Home Assistant identity across.
 - Audio never leaves your network, and there is no cloud account in the path.
 
+**Voice assistant**
+
+- Say "Okay Nabu", "Hey Jarvis" or "Alexa", or tap the microphone on the bar, and
+  Home Assistant's Assist answers on the device's own speaker.
+- The wake word is heard on the device itself. Nothing leaves the device until it
+  is, and the microphone only ever reaches Home Assistant over the device's encrypted
+  connection.
+- Off until you switch it on in Home Assistant, and it needs a microphone.
+
 **Remote access** — see [Remote access (VNC)](use-cases.md#remote-access).
 
 - Switch on a VNC server from Home Assistant to use the dashboard from your
@@ -81,6 +90,10 @@ press on the tablet. It appears as a single device with these entities:
 | Audio output | `select` | Which output the device plays to (HDMI, headphone jack, a USB speaker): Sendspin and dashboard sound both. Only on builds with the audio stack |
 | Audio input | `select` | Which microphone the device records from (a USB microphone, a speakerphone), for a voice assistant. Unavailable until one is plugged in. Only on builds with the audio stack |
 | Sendspin player | `switch` | Turn the device's multi-room audio player on/off; carries a `status` attribute. Only on builds with the audio stack |
+| Voice assistant | `switch` | Turn the voice assistant on/off. Off until switched on. Only on builds with the audio stack |
+| Assist satellite | `assist_satellite` | The device in Home Assistant's Assist: its state (idle, listening, processing, responding), and the wake word to listen for (Okay Nabu, Hey Jarvis, Alexa) |
+| Assistant / Finished speaking detection | `select` | Which Assist pipeline answers, and how long a pause ends a request: Home Assistant's own settings for a voice satellite |
+| Wake word sensitivity | `select` | Slightly, moderately or very sensitive: more sensitive hears the wake word more easily, and wakes by mistake more often |
 | VNC | `switch` | Start or stop remote access over VNC. While on, its attributes carry the address, username, this session's password and when it closes |
 | VNC timeout | `number` | Minutes before VNC switches itself off, 0–240; 0 keeps it on until switched off |
 | Charge start / Charge stop | `number` | Battery percentage below which charging starts, and at which it stops, for a device that is always plugged in. Shows what the battery actually accepted, and follows a change made in the BIOS. Only when the battery supports it (for example ThinkPad, Dell and ASUS laptops and tablets); some only have a stop |
