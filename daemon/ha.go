@@ -14,6 +14,9 @@ package main
 // on the network can change the device (docs/adr/0014).
 
 import (
+	"dashboard-assistant-licensed/license"
+	"dashboard-assistant-licensed/voice"
+
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -123,7 +126,7 @@ func (h *HAHub) SetVNC(v *VNC) {
 func (h *HAHub) SetVoice(v *Voice) {
 	h.voice = v
 	v.SetObserver(func() { h.broadcast() })
-	v.onListening = func() {
+	v.SetOnListening(func() {
 		if h.disp != nil {
 			if err := h.disp.Set(true); err != nil {
 				log.Printf("voice: wake display: %v", err)
@@ -134,7 +137,7 @@ func (h *HAHub) SetVoice(v *Voice) {
 				log.Printf("voice: stop screen saver: %v", err)
 			}
 		}
-	}
+	})
 }
 
 // SetRegion gives the hub the timezone and locale, set after construction like
@@ -240,7 +243,9 @@ type stateSnapshot struct {
 	// Omitted entirely on builds without VNC, like Sendspin.
 	VNC *vncState `json:"vnc,omitempty"`
 	// Omitted entirely on builds without the voice assistant, like Sendspin.
-	Voice *voiceState `json:"voice,omitempty"`
+	Voice *voice.State `json:"voice,omitempty"`
+	// The license check (licensed/license, docs/adr/0021).
+	License *license.Status `json:"license,omitempty"`
 	// Omitted on builds without the audio stack, and until the audio agent
 	// has listed the devices.
 	Audio *AudioState `json:"audio,omitempty"`
@@ -331,6 +336,7 @@ type HAHub struct {
 	bar    *Bar
 	audio  *Audio
 	voice  *Voice
+	lic    *License
 
 	mu   sync.Mutex
 	subs map[chan []byte]struct{}
@@ -477,6 +483,10 @@ func (h *HAHub) snapshot() stateSnapshot {
 	}
 
 	s.VNC = h.vncSnapshot()
+	if h.lic != nil {
+		ls := h.lic.Status()
+		s.License = &ls
+	}
 	if h.voice != nil && h.voice.Available() {
 		vs := h.voice.Snapshot()
 		s.Voice = &vs
@@ -573,6 +583,7 @@ func (h *HAHub) routes() http.Handler {
 	mux.HandleFunc("/api/ha/audio", h.auth(h.handleAudio))
 	mux.HandleFunc("/api/ha/vnc", h.auth(h.handleVNC))
 	mux.HandleFunc("/api/ha/voice", h.auth(h.handleVoice))
+	mux.HandleFunc("/api/ha/license", h.auth(h.handleLicense))
 	mux.HandleFunc("/api/ha/region", h.auth(h.handleRegion))
 	mux.HandleFunc("/api/ha/power", h.auth(h.handlePower))
 	mux.HandleFunc("/api/ha/reset", h.auth(h.handleReset))

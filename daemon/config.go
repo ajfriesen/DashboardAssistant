@@ -77,9 +77,11 @@ var (
 	audioFifo        = stateDir + "/audio.fifo"
 
 	// The voice assistant's settings (see voice.go): the daemon's copy, and the
-	// agent's EnvironmentFile, which must match modules/core/voice.nix.
+	// agent's EnvironmentFile, which must match licensed/voice.nix.
 	voiceFile    = stateDir + "/voice.json"
 	voiceEnvFile = stateDir + "/voice.env"
+	// The license key and the license server's last grant (license.go).
+	licenseFile = stateDir + "/license.json"
 
 	// The system's IANA zones, the directory systemd-timedated checks a
 	// SetTimezone against (NixOS points it at /etc/zoneinfo). The daemon reads
@@ -290,6 +292,8 @@ func provisioningStatePaths() []string {
 		// The voice assistant goes back to off: a reset device may be on its
 		// way to another home, and its microphone must not come on there.
 		voiceFile, voiceEnvFile,
+		// Not licenseFile: a license is for the device, and goes with it to
+		// its next home (docs/adr/0021).
 	}
 }
 

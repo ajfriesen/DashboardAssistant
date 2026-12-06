@@ -8,4 +8,9 @@ require (
 	gopkg.in/yaml.v3 v3.0.1
 )
 
-require golang.org/x/sys v0.36.0 // indirect
+require (
+	dashboard-assistant-licensed v0.0.0
+	golang.org/x/sys v0.36.0 // indirect
+)
+
+replace dashboard-assistant-licensed => ../licensed

@@ -1,9 +1,12 @@
+# Copyright 2026 Andrej Friesen. All rights reserved.
+# Not covered by the PolyForm Noncommercial license: see licensed/LICENSE.md.
+#
 # Voice assistant: a wake word heard on the device, the request answered by
 # Home Assistant's Assist pipeline, the reply played on the device
 # (docs/adr/0018).
 #
-# da-voice-agent (packages/da-voice-agent/) records from PipeWire's default
-# source, feeds da-wakeword (packages/da-wakeword/), and speaks the Wyoming
+# da-voice-agent (licensed/da-voice-agent/) records from PipeWire's default
+# source, feeds da-wakeword (licensed/da-wakeword/), and speaks the Wyoming
 # satellite protocol on a Unix socket only. The daemon tunnels that socket to
 # Home Assistant over the device API (daemon/voice.go), so the microphone is
 # out of reach without the device API token and the agent itself needs no
@@ -22,8 +25,8 @@
 let
   cfg = config.dashboardAssistant.voice;
 
-  da-wakeword = pkgs.callPackage ../../packages/da-wakeword/da-wakeword.nix { };
-  da-voice-agent = pkgs.callPackage ../../packages/da-voice-agent/da-voice-agent.nix { };
+  da-wakeword = pkgs.callPackage ./da-wakeword/da-wakeword.nix { };
+  da-voice-agent = pkgs.callPackage ./da-voice-agent/da-voice-agent.nix { };
   models = "${da-wakeword}/${da-wakeword.modelsDir}";
   pipewire = config.services.pipewire.package;
 
@@ -83,8 +86,8 @@ in
 
     overlay = lib.mkOption {
       type = lib.types.package;
-      default = pkgs.callPackage ../../packages/da-voice-overlay/da-voice-overlay.nix { };
-      defaultText = lib.literalMD "`packages/da-voice-overlay`";
+      default = pkgs.callPackage ./da-voice-overlay/da-voice-overlay.nix { };
+      defaultText = lib.literalMD "`licensed/da-voice-overlay`";
       internal = true;
       readOnly = true;
       description = "da-voice-overlay, the avatar the kiosk session shows during a request (modules/core/kiosk.nix).";

@@ -1,4 +1,4 @@
-# VM test for the voice assistant (modules/core/voice.nix, daemon/voice.go,
+# VM test for the voice assistant (licensed/voice.nix, daemon/voice.go,
 # docs/adr/0018): switched on from Home Assistant, the wake word said into the
 # device's microphone starts a request in the Wyoming tunnel, and nothing else
 # does.
@@ -75,6 +75,17 @@ pkgs.testers.runNixOSTest {
         config.dashboardAssistant.kiosk.waybarConfigs.compact;
 
       dashboardAssistant.voice.enable = true;
+      # A stand-in license server (voice/license-server.py) and its test key.
+      dashboardAssistant.license = {
+        server = "http://127.0.0.1:8099/v1/check";
+        publicKey = "IVL40Zt5HSRFMkLhXy6rbLfP+ntqXtMAl5YOBpiB2xI=";
+      };
+      systemd.services.fake-license-server = {
+        wantedBy = [ "multi-user.target" ];
+        serviceConfig.ExecStart = "${
+          pkgs.python3.withPackages (ps: [ ps.cryptography ])
+        }/bin/python3 -I ${./voice/license-server.py} 8099";
+      };
       systemd.services.greetd.enable = lib.mkForce false;
       virtualisation.memorySize = 2048;
       environment.systemPackages = [ pkgs.iproute2 ];
@@ -144,6 +155,36 @@ pkgs.testers.runNixOSTest {
         ).strip()
         assert code == "403", f"cleartext POST = {code}"
         assert voice()["on"] is False
+
+    def license(key):
+        return machine.succeed(
+            f"curl -sSk -w '\\n%{{http_code}}' -H 'Authorization: Bearer {token}' "
+            f"-H 'Content-Type: application/json' -d '{json.dumps({'key': key})}' "
+            "https://localhost:8443/api/ha/license"
+        ).rsplit("\n", 1)
+
+    with subtest("voice cannot be switched on without a license, and nothing calls out"):
+        code = machine.succeed(
+            f"curl -sk -o /dev/null -w '%{{http_code}}' -H 'Authorization: Bearer {token}' "
+            "-H 'Content-Type: application/json' -d '{\"on\": true}' https://localhost:8443/api/ha/voice"
+        ).strip()
+        assert code == "403", f"POST on without a license = {code}"
+        machine.fail("systemctl is-active da-voice-agent.service")
+        machine.wait_for_unit("fake-license-server.service")
+        asked = machine.succeed("journalctl -u fake-license-server.service -o cat | grep -c device || true").strip()
+        assert asked == "0", f"the license server was asked {asked} times before a key was set"
+
+    with subtest("Home Assistant sets a license key, and the license server is asked"):
+        body, code = license("DA-NOPE")
+        assert code == "400" and "unknown license key" in body, (code, body)
+        body, code = license("DA-TEST")
+        assert code == "200", (code, body)
+        lic = json.loads(body)["license"]
+        assert lic["key_set"] is True and lic["features"] == ["voice"], lic
+        assert "DA-TEST" not in body, "the snapshot shows the whole key"
+        machine_id = machine.succeed("cat /etc/machine-id").strip()
+        asked = machine.succeed("journalctl -u fake-license-server.service -o cat")
+        assert machine_id not in asked, "the license server was sent the machine-id"
 
     with subtest("Home Assistant's switch starts the agent"):
         assert voice({"on": True})["on"] is True

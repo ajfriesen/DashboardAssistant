@@ -10,7 +10,8 @@
     ./configimport.nix
     ./seed.nix
     ./sendspin.nix
-    ./voice.nix
+    ../../licensed/voice.nix
+    ../../licensed/license.nix
     ./audio.nix
     ./vnc.nix
     ./debug.nix

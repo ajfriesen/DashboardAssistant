@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
+# Copyright 2026 Andrej Friesen. All rights reserved.
+# Not covered by the PolyForm Noncommercial license: see licensed/LICENSE.md.
 """The voice assistant's avatar, over the whole screen while a request is under way.
 
 A wlr-layer-shell surface on the overlay layer (docs/adr/0019), so it sits
 above Chromium, the bar and the keyboard whatever page is open. It watches the
-agent's state over the control socket (packages/da-voice-agent, ServeControl)
+agent's state over the control socket (licensed/da-voice-agent, ServeControl)
 and is unmapped while the agent is idle, so taps reach the dashboard.
 
 The avatar is the brand mark come to life: the dark plate is the head, the two
