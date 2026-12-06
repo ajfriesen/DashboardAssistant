@@ -20,7 +20,7 @@ const (
 // Zoom controls the kiosk browser's page zoom. Like Display it can't reach the
 // in-session browser directly, so it writes "zoom <pct>" to a FIFO in the shared
 // state dir and an agent inside the Sway session applies it over Chromium's CDP
-// port (CSS zoom). See kiosk.nix for that agent. The level is persisted so it
+// port, as the browser's own page zoom. See kiosk.nix for that agent. The level is persisted so it
 // survives a reboot (there's no readback from the browser), and an observer is
 // notified after any change so the HA hub broadcasts it.
 type Zoom struct {

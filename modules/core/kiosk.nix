@@ -41,7 +41,7 @@ let
   displayStateFifo = "/var/lib/dashboard-assistant/display-state.fifo";
   # Browser zoom: the daemon writes "zoom <pct>" to this FIFO (backing the HA
   # "Zoom" number entity) and persists the chosen level to zoomFile so the kiosk
-  # can restore it after a navigation or a session restart. See zoomAgent below.
+  # can restore it after a session restart. See zoomAgent below.
   zoomFifo = "/var/lib/dashboard-assistant/zoom.fifo";
   zoomFile = "/var/lib/dashboard-assistant/zoom";
   # Dark/light mode: the daemon writes "theme <dark|light>" to this FIFO (backing
@@ -296,6 +296,7 @@ let
       --touch-events=enabled \
       --ozone-platform=wayland \
       --enable-features=UseOzonePlatform \
+      --load-extension=${zoomExtension} \
       $DEBUG_FLAGS
   '';
   # NB: no --enable-wayland-ime / --wayland-text-input-version here. Those enable
@@ -597,7 +598,7 @@ let
   '';
 
   # The Home button: back to the first page. Through the daemon like Prev/Next,
-  # so Home Assistant's Page select follows and the nav agent restores zoom and
+  # so Home Assistant's Page select follows and the nav agent restores the
   # theme on the new page.
   navHome = pkgs.writeShellScript "ha-kiosk-nav-home" ''
     ${lib.getExe pkgs.curl} -s --max-time 3 -X POST ${daemonBase}/api/nav \
@@ -616,11 +617,10 @@ let
     exec 3<> /var/lib/dashboard-assistant/nav.fifo
     while IFS= read -r url <&3; do
       [ -n "$url" ] && ${cdpNav} "$url" >/dev/null 2>&1 || true
-      # A full navigation resets CSS zoom and may drop the theme, so re-apply the
-      # saved zoom level and dark-mode choice to the freshly loaded page.
-      # Backgrounded (they wait for the new document to commit) so they don't
-      # stall the next nav command.
-      ${zoomRestore} >/dev/null 2>&1 &
+      # A full navigation may drop the theme, so re-apply the saved dark-mode
+      # choice to the freshly loaded page. Backgrounded (it waits for the new
+      # document to commit) so it doesn't stall the next nav command. Zoom needs
+      # nothing here: the zoom extension sets it on every navigation.
       ${themeRestore} >/dev/null 2>&1 &
     done
   '';
@@ -646,11 +646,16 @@ let
     done
   '';
 
-  # Apply an absolute browser zoom (percent) to the live HA page via Chromium's
-  # loopback CDP port — the same mechanism as cdpNav. CSS `zoom` on the root
-  # element scales the whole page; setting it on documentElement (always present)
-  # avoids racing document.body during a load. Exits non-zero when there is no
-  # page target yet, so callers can retry.
+  # Apply an absolute browser zoom (percent) through the zoom extension
+  # (kiosk-zoom/, loaded by the launcher). The zoom is the browser's own page
+  # zoom, the one Ctrl +/- gives, not CSS `zoom` on the page: CSS zoom leaves the
+  # viewport the size of the screen, so dialogs capped at the viewport height
+  # overflowed it and fullscreen cards did not fill it (ADR 0020). The level is
+  # posted to the page over Chromium's loopback CDP port, the same way as cdpNav;
+  # the extension's content script passes it to its worker, which is what wakes
+  # the worker after it has gone idle. The extension remembers the level and
+  # sets it again on every navigation. Exits non-zero when there is no page
+  # target yet, so callers can retry.
   cdpZoom = pkgs.writeShellScript "ha-kiosk-zoom" ''
     set -u
     pct="''${1:-}"
@@ -658,20 +663,21 @@ let
     ws=$(${lib.getExe pkgs.curl} -s --max-time 2 http://localhost:9222/json 2>/dev/null \
       | ${lib.getExe pkgs.jq} -r '[.[] | select(.type=="page")][0].webSocketDebuggerUrl // empty' 2>/dev/null)
     if [ -z "$ws" ]; then exit 1; fi
-    ${lib.getExe pkgs.jq} -cn --arg e "document.documentElement.style.zoom=String($pct/100)" \
+    ${lib.getExe pkgs.jq} -cn --arg e "window.postMessage({type:'dashboard-assistant-zoom',percent:$pct},'*')" \
       '{id:1,method:"Runtime.evaluate",params:{expression:$e}}' \
       | ${pkgs.coreutils}/bin/timeout 5 ${pkgs.websocat}/bin/websocat "$ws" >/dev/null 2>&1 || true
   '';
 
-  # Restore the persisted zoom level to the browser. Used both after a navigation
-  # (the new document loads at 100%) and once at session start. Waits for a page
-  # target to appear, then re-applies a few times so the level sticks past the
-  # load. A missing file or 100% (the default) is a no-op — nothing to restore.
+  # Restore the persisted zoom level to the browser once at session start. The
+  # extension keeps its own copy in the browser profile, but zoomFile is the
+  # level Home Assistant set, so it wins. Waits for a page target to appear, then
+  # re-applies a few times so the level sticks past the load. A missing file is
+  # a no-op — nothing to restore.
   zoomRestore = pkgs.writeShellScript "ha-zoom-restore" ''
     set -u
     [ -r ${zoomFile} ] || exit 0
     z=$(${pkgs.coreutils}/bin/cat ${zoomFile} 2>/dev/null | ${pkgs.coreutils}/bin/tr -d '[:space:]')
-    case "$z" in ""|100) exit 0 ;; esac
+    [ -n "$z" ] || exit 0
     applied=0
     i=0
     while [ "$i" -lt 60 ]; do
@@ -689,6 +695,8 @@ let
   # "Zoom" number entity) and this in-session loop applies it immediately. Held
   # open read-write (fd 3) for the whole session and de-orphaned on start, exactly
   # like the display and nav agents, so the daemon's writes never race a reopen.
+  zoomExtension = ./kiosk-zoom;
+
   zoomAgent = pkgs.writeShellScript "ha-zoom-agent" ''
     for pid in $(${pkgs.procps}/bin/pgrep -f ha-zoom-agent); do
       [ "$pid" = "$$" ] || kill "$pid" 2>/dev/null || true
@@ -2023,7 +2031,7 @@ in
       # it and navigates the browser.
       "p /var/lib/dashboard-assistant/nav.fifo 0660 dashboard-assistant dashboard-assistant - -"
       # Zoom FIFO: the daemon writes "zoom <pct>"; the in-session zoom agent reads
-      # it and applies CSS zoom over Chromium's CDP port.
+      # it and hands it to the zoom extension over Chromium's CDP port.
       "p /var/lib/dashboard-assistant/zoom.fifo 0660 dashboard-assistant dashboard-assistant - -"
       # Theme FIFO: the daemon writes "theme <dark|light>"; the in-session theme
       # agent reads it and flips HA's frontend theme over Chromium's CDP port.
