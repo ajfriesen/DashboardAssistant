@@ -81,6 +81,15 @@ in
       description = "da-voice-agent, for the bar's voice button (modules/core/kiosk.nix).";
     };
 
+    overlay = lib.mkOption {
+      type = lib.types.package;
+      default = pkgs.callPackage ../../packages/da-voice-overlay/da-voice-overlay.nix { };
+      defaultText = lib.literalMD "`packages/da-voice-overlay`";
+      internal = true;
+      readOnly = true;
+      description = "da-voice-overlay, the avatar the kiosk session shows during a request (modules/core/kiosk.nix).";
+    };
+
     extraArgs = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = [ ];
