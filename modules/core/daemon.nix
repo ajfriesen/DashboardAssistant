@@ -64,7 +64,7 @@ let
     # godbus + yaml.v3 + go-qrcode + golang.org/x/*. Recompute after changing go.mod/go.sum
     # by setting this to a bogus hash (e.g. sha256-AAAA…) and reading the
     # expected hash from the build failure.
-    vendorHash = "sha256-19KTCNhoN6RqDYQwhP+cHwLE6wTvhZsJaYBSB8UAYFs=";
+    vendorHash = "sha256-CCLm8TQhPFQphd1Mo1OMsczLQRqFMF99/LcpKqWZIpk=";
 
     # The tests check zone names against the system zoneinfo (zoneinfoDir in
     # daemon/config.go), which the build sandbox has none of.

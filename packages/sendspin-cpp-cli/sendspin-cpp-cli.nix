@@ -101,13 +101,13 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "sendspin-cli";
-  version = "1.0.0";
+  version = "1.0.1";
 
   src = fetchFromGitHub {
     owner = "Sendspin";
     repo = "sendspin-cpp-cli";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-CRLCL9yfBxtWeXH7hvYoEr9IClS2tLojHyjUCqG1tCI=";
+    hash = "sha256-qk6GLYxyNrq7Y3EIo6XXTmYJFCFTKTMNTmq9N1DDP/o=";
   };
 
   nativeBuildInputs = [

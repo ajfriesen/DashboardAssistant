@@ -36,7 +36,7 @@
     # what a user installs; move the tag when a new release should be pictured.
     # Nothing in an image depends on it.
     dashboard-assistant-integration = {
-      url = "github:ajfriesen/dashboard-assistant-integration/v1.2.2";
+      url = "github:ajfriesen/dashboard-assistant-integration/v1.2.3";
       flake = false;
     };
   };
