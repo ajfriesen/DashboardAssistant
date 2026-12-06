@@ -27,7 +27,7 @@ weight: 1
 
 - Say "Okay Nabu", "Hey Jarvis" or "Alexa", or tap the microphone on the bar, and
   Home Assistant's Assist answers on the device's own speaker.
-- The wake word is heard on the device itself. Nothing is recorded or sent until it
+- The wake word is heard on the device itself. Nothing leaves the device until it
   is, and the microphone only ever reaches Home Assistant over the device's encrypted
   connection.
 - Off until you switch it on in Home Assistant, and it needs a microphone.

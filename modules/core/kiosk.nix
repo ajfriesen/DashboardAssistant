@@ -1653,13 +1653,6 @@ in
     '';
   };
 
-  # Exposed so a flake check can assert on the flags the browser is launched
-  # with. tests/first-boot.nix force-disables greetd (no GPU — it crash-loops and
-  # buries the signals that test is about), so no VM test can ever exercise the
-  # Chromium command line, and kioskLauncher is a let-bound derivation that is
-  # otherwise invisible from `config`. Losing the cache flags would therefore be
-  # undetectable until a customer's SD card wore out. internal + readOnly: this
-  # is an assertion surface, not a knob.
   # The two bottom bars, for tests that read a button's commands from them.
   options.dashboardAssistant.kiosk.waybarConfigs = lib.mkOption {
     type = lib.types.attrsOf lib.types.path;
@@ -1667,6 +1660,13 @@ in
     readOnly = true;
   };
 
+  # Exposed so a flake check can assert on the flags the browser is launched
+  # with. tests/first-boot.nix force-disables greetd (no GPU — it crash-loops and
+  # buries the signals that test is about), so no VM test can ever exercise the
+  # Chromium command line, and kioskLauncher is a let-bound derivation that is
+  # otherwise invisible from `config`. Losing the cache flags would therefore be
+  # undetectable until a customer's SD card wore out. internal + readOnly: this
+  # is an assertion surface, not a knob.
   options.dashboardAssistant.kiosk.launcher = lib.mkOption {
     type = lib.types.package;
     internal = true;

@@ -1071,7 +1071,7 @@
             '';
 
         # Every board with the audio stack ships the voice assistant, as every
-        # board ships the Sendspin player: it costs ~52 MiB and stays off until
+        # board ships the Sendspin player: it costs ~4 MiB and stays off until
         # someone switches it on in Home Assistant, but a device that lacks it
         # can only gain it by reflashing.
         boards-ship-voice =

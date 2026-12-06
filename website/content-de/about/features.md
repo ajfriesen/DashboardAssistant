@@ -27,8 +27,8 @@ weight: 1
 
 - Sag „Okay Nabu“, „Hey Jarvis“ oder „Alexa“, oder tippe auf das Mikrofon in der
   Leiste, und Assist aus Home Assistant antwortet über den Lautsprecher des Geräts.
-- Das Aktivierungswort erkennt das Gerät selbst. Bis dahin wird nichts aufgenommen
-  oder gesendet, und das Mikrofon erreicht Home Assistant nur über die verschlüsselte
+- Das Aktivierungswort erkennt das Gerät selbst. Bis dahin verlässt nichts das
+  Gerät, und das Mikrofon erreicht Home Assistant nur über die verschlüsselte
   Verbindung des Geräts.
 - Aus, bis du ihn in Home Assistant einschaltest, und er braucht ein Mikrofon.
 
