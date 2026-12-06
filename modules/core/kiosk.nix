@@ -1620,6 +1620,10 @@ let
 
     # Re-powers the display on the next input event after the Off button blanks it.
     exec ${wakeAgent}
+    ${lib.optionalString voice.enable ''
+      # The voice assistant's avatar, on the overlay layer while a request is
+      # under way (packages/da-voice-overlay, docs/adr/0019).
+      exec ${lib.getExe voice.overlay}''}
     ${lib.optionalString vnc.enable ''
       # Runs wayvnc while Home Assistant has VNC switched on (modules/core/vnc.nix).
       exec ${vnc.agent}''}
@@ -1662,6 +1666,13 @@ in
   };
 
   # The two bottom bars, for tests that read a button's commands from them.
+  # The session's Sway config, for tests that check what the session starts.
+  options.dashboardAssistant.kiosk.swayConfig = lib.mkOption {
+    type = lib.types.package;
+    internal = true;
+    readOnly = true;
+  };
+
   options.dashboardAssistant.kiosk.waybarConfigs = lib.mkOption {
     type = lib.types.attrsOf lib.types.path;
     internal = true;
@@ -1787,6 +1798,7 @@ in
     dashboardAssistant.kiosk.region = regionEnv;
     dashboardAssistant.kiosk.languagePrefs = languagePrefs;
     dashboardAssistant.kiosk.session = sessionStart;
+    dashboardAssistant.kiosk.swayConfig = swayConfig;
     dashboardAssistant.kiosk.bar = waybarStart;
     dashboardAssistant.kiosk.displayRestore = displayRestore;
     dashboardAssistant.kiosk.osk = oskToggle;

@@ -301,6 +301,7 @@
         # da-wakeword on real audio: models load, features match
         # pymicro-features, wake words are detected and nothing else is.
         wakeword = import ./tests/wakeword.nix { inherit pkgs; };
+        voice-overlay = import ./tests/voice-overlay.nix { inherit pkgs version; };
         voice = import ./tests/voice.nix {
           inherit pkgs version;
           # The shipped x86 configuration with voice switched off: every board

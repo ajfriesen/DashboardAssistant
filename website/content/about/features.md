@@ -27,6 +27,8 @@ weight: 1
 
 - Say "Okay Nabu", "Hey Jarvis" or "Alexa", or tap the microphone on the bar, and
   Home Assistant's Assist answers on the device's own speaker.
+- While it listens, thinks and answers, a friendly face made from the Dashboard
+  Assistant logo fills the screen. Tap it when you're done talking.
 - The wake word is heard on the device itself. Nothing leaves the device until it
   is, and the microphone only ever reaches Home Assistant over the device's encrypted
   connection.
