@@ -16,17 +16,21 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/cloudflare/circl/sign/mldsa/mldsa65"
 )
 
 var t0 = time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
 
 // server stands in for the license server: it grants the features of the keys
-// it knows, for 30 days, signed with its private key.
+// it knows, for 30 days, signed with both its private keys.
 type server struct {
-	t    *testing.T
-	priv ed25519.PrivateKey
-	pub  ed25519.PublicKey
-	srv  *httptest.Server
+	t     *testing.T
+	priv  ed25519.PrivateKey
+	pub   ed25519.PublicKey
+	mpriv *mldsa65.PrivateKey
+	mpub  *mldsa65.PublicKey
+	srv   *httptest.Server
 
 	mu       sync.Mutex
 	keys     map[string][]string // key -> features
@@ -34,6 +38,8 @@ type server struct {
 	requests []request
 	device   string // when set, the grant names this device instead
 	now      time.Time
+	noMLDSA  bool // leave the ML-DSA signature out
+	trial    bool // grant as a trial
 }
 
 func newServer(t *testing.T) *server {
@@ -41,7 +47,11 @@ func newServer(t *testing.T) *server {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := &server{t: t, priv: priv, pub: pub, keys: map[string][]string{}, now: t0}
+	mpub, mpriv, err := mldsa65.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &server{t: t, priv: priv, pub: pub, mpriv: mpriv, mpub: mpub, keys: map[string][]string{}, now: t0}
 	s.srv = httptest.NewServer(http.HandlerFunc(s.serve))
 	t.Cleanup(s.srv.Close)
 	return s
@@ -69,12 +79,20 @@ func (s *server) serve(w http.ResponseWriter, r *http.Request) {
 	if s.device != "" {
 		device = s.device
 	}
-	g := Grant{Key: req.Key, Device: device, Features: features, IssuedAt: s.now, ValidUntil: s.now.Add(30 * 24 * time.Hour)}
+	g := Grant{Key: req.Key, Device: device, Features: features, Trial: s.trial, IssuedAt: s.now, ValidUntil: s.now.Add(30 * 24 * time.Hour)}
 	payload, _ := json.Marshal(g)
-	json.NewEncoder(w).Encode(response{
-		Grant:     base64.StdEncoding.EncodeToString(payload),
-		Signature: base64.StdEncoding.EncodeToString(ed25519.Sign(s.priv, payload)),
-	})
+	resp := response{
+		Grant:            base64.StdEncoding.EncodeToString(payload),
+		SignatureEd25519: base64.StdEncoding.EncodeToString(ed25519.Sign(s.priv, payload)),
+	}
+	if !s.noMLDSA {
+		sig := make([]byte, mldsa65.SignatureSize)
+		if err := mldsa65.SignTo(s.mpriv, payload, nil, false, sig); err != nil {
+			s.t.Error(err)
+		}
+		resp.SignatureMLDSA65 = base64.StdEncoding.EncodeToString(sig)
+	}
+	json.NewEncoder(w).Encode(resp)
 }
 
 func (s *server) set(f func(s *server)) {
@@ -112,12 +130,13 @@ const machineID = "4f1c0a6be2d84a0c9a3b7e2f5d6c8a91"
 func newLicense(t *testing.T, s *server, dir string, c *clock) *License {
 	t.Helper()
 	return New(Config{
-		Server:    s.srv.URL,
-		PublicKey: s.pub,
-		MachineID: machineID,
-		StateFile: filepath.Join(dir, "license.json"),
-		Client:    s.srv.Client(),
-		Now:       c.Now,
+		Server:     s.srv.URL,
+		Ed25519Key: s.pub,
+		MLDSA65Key: s.mpub,
+		MachineID:  machineID,
+		StateFile:  filepath.Join(dir, "license.json"),
+		Client:     s.srv.Client(),
+		Now:        c.Now,
 	})
 }
 
@@ -226,7 +245,7 @@ func TestAGrantCopiedFromAnotherDeviceIsRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	l := New(Config{
-		Server: s.srv.URL, PublicKey: s.pub, MachineID: "another-machine",
+		Server: s.srv.URL, Ed25519Key: s.pub, MLDSA65Key: s.mpub, MachineID: "another-machine",
 		StateFile: filepath.Join(dir, "license.json"), Client: s.srv.Client(), Now: c.Now,
 	})
 	if l.Has("voice") {
@@ -369,5 +388,51 @@ func TestTheStateFileIsNotReadableByOthers(t *testing.T) {
 	}
 	if fi.Mode().Perm()&0o077 != 0 {
 		t.Fatalf("license.json is %v; the key is a secret", fi.Mode().Perm())
+	}
+}
+
+func TestAGrantWithoutTheMLDSASignatureIsRefused(t *testing.T) {
+	s := newServer(t)
+	s.keys["DA-1234"] = []string{"voice"}
+	s.noMLDSA = true
+	l := newLicense(t, s, t.TempDir(), &clock{now: t0})
+	if err := l.SetKey(context.Background(), "DA-1234"); err == nil || l.Has("voice") {
+		t.Fatalf("a grant with only the Ed25519 signature was taken (err %v)", err)
+	}
+}
+
+func TestAGrantWithSomeoneElsesMLDSASignatureIsRefused(t *testing.T) {
+	s := newServer(t)
+	s.keys["DA-1234"] = []string{"voice"}
+	_, other, _ := mldsa65.GenerateKey(nil)
+	s.mpriv = other
+	l := newLicense(t, s, t.TempDir(), &clock{now: t0})
+	if err := l.SetKey(context.Background(), "DA-1234"); err == nil || l.Has("voice") {
+		t.Fatalf("a grant with the wrong ML-DSA signature was taken (err %v)", err)
+	}
+}
+
+func TestADeviceWithoutBothPublicKeysLicensesNothing(t *testing.T) {
+	s := newServer(t)
+	s.keys["DA-1234"] = []string{"voice"}
+	l := New(Config{
+		Server: s.srv.URL, Ed25519Key: s.pub, MachineID: machineID,
+		StateFile: filepath.Join(t.TempDir(), "license.json"), Client: s.srv.Client(), Now: (&clock{now: t0}).Now,
+	})
+	if err := l.SetKey(context.Background(), "DA-1234"); err == nil || l.Has("voice") {
+		t.Fatalf("licensed with only the Ed25519 public key (err %v)", err)
+	}
+}
+
+func TestATrialIsShownAsOne(t *testing.T) {
+	s := newServer(t)
+	s.keys["DA-TRIAL"] = []string{"voice"}
+	s.trial = true
+	l := newLicense(t, s, t.TempDir(), &clock{now: t0})
+	if err := l.SetKey(context.Background(), "DA-TRIAL"); err != nil {
+		t.Fatal(err)
+	}
+	if st := l.Status(); !st.Trial || !l.Has("voice") {
+		t.Fatalf("status %+v, licensed %v: want a licensed trial", st, l.Has("voice"))
 	}
 }

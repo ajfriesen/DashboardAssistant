@@ -23,13 +23,17 @@ evcc does the same with an MIT repository and about 90 files marked "NOT covered
 
 ## The check is online
 
-A device with a license key asks the license server about it: when the key is set, at daemon start, and once a day (once an hour while the last check failed). The server answers with a grant: the key, the device, the features the key unlocks there, and a `valid_until`, signed with the server's Ed25519 key. The daemon checks the signature against the public key the image carries (`dashboardAssistant.license.publicKey`), and that the grant names this key and this device. It keeps the grant in `/var/lib/dashboard-assistant/license.json`, readable by the daemon alone.
+A device with a license key asks the license server about it: when the key is set, at daemon start, and once a day (once an hour while the last check failed). The server answers with a grant: the key, the device, the features the key unlocks there, whether it is a trial, and a `valid_until`. The grant is signed twice, with Ed25519 and with ML-DSA-65 (FIPS 204, which a quantum computer can't break). The daemon takes it only if both signatures check against the public keys the image carries (`licensed/keys/`, as `dashboardAssistant.license.publicKeys`), and the grant names this key and this device. It keeps the grant in `/var/lib/dashboard-assistant/license.json`, readable by the daemon alone.
 
 - **Without a key nothing calls out.** The license server is the first thing a device asks on its own, besides updates. A device whose owner never set a key never asks it.
 - **The device is a hash.** The request carries an HMAC of `/etc/machine-id`, never the machine-id itself, so the id the license server sees is not one anything else sees. The machine-id survives updates and factory resets, so the license does too. A newly flashed card is a new device and needs the key moved.
 - **Offline for a while is fine.** A device that can't reach the license server keeps its grant until `valid_until` (30 days from the last good check, as the server sets it). A server that refuses the key (a 4xx) takes the grant away at once.
 - **Signed, so it can't be faked.** A local stand-in for the license server can't sign a grant, and a grant copied from another device names the other device.
+- **Signed twice.** ML-DSA-65 guards against a quantum computer, Ed25519 against a flaw in ML-DSA, which is young. For signatures, a quantum computer only matters from the day it exists, and the keys can be replaced by an update, so this is cheap insurance rather than urgent. ML-DSA comes from Cloudflare's CIRCL (Go's standard library has none yet). It accepts signatures made by OpenSSL 3.5 or later, which the license server can use; the VM test signs with OpenSSL.
+- **Trials.** A trial is a key like any other. The server decides how long it lasts and marks its grant `trial`, which the snapshot shows. The intended trial is one published key, `DA-TRIAL`, which the server grants each device for 30 days from the first time that device asked, and refuses after. A newly flashed card gets a new 30 days, as in evcc.
 - **The voice switch stays.** Without a license, voice can't be switched on (403). When a license goes, the agent stops and the snapshot shows `unlicensed`, but the switch stays on, so the agent comes back with the license. The wake word and sensitivity can be set without a license.
+
+The license server answers `POST {"key", "device"}` with `{"grant": base64(JSON), "signature_ed25519": base64, "signature_mldsa65": base64}`, both signatures over exactly the grant's bytes, ML-DSA with an empty context. A refused key is a 4xx with the reason as plain text.
 
 Home Assistant sets the key with `POST /api/ha/license {"key": "…"}`, over TLS only, like the voice settings. The daemon asks the license server before it answers, so an unknown key comes back as a 400 with the server's reason. An empty key removes it. The snapshot's `license` section shows whether a key is set, its last 4 characters, the features and until when, never the whole key.
 
@@ -37,7 +41,7 @@ Home Assistant sets the key with `POST /api/ha/license {"key": "…"}`, over TLS
 
 ## Consequences
 
-- The license server does not exist yet. It has to answer `POST {"key","device"}` with `{"grant": base64(JSON), "signature": base64(Ed25519 over those bytes)}`, and its key pair has to be made. The private key belongs with the other secrets (KeePassXC), the public key in `licensed/license.nix`. Until then no build has a public key, so voice can't be switched on.
+- The license server does not exist yet, so no device can get a grant: voice can't be switched on. The key pairs exist: the private keys are in KeePassXC, the public keys in `licensed/keys/`. Losing the private keys means no grants until every device has an update with new public keys.
 - The integration needs a place to enter the key and to show `unlicensed`.
 - The privacy policy has to say that a device with a license key sends the key and a hash of its machine-id to the license server once a day.
 - Voice has been on `main` under PolyForm since #161 and #164. It was never released, but anyone who copied it then keeps PolyForm's rights to that copy.
@@ -45,6 +49,7 @@ Home Assistant sets the key with `POST /api/ha/license {"key": "…"}`, over TLS
 
 ## Considered Options
 
+- **Ed25519 alone, or ML-DSA alone.** Ed25519 alone is not safe against a quantum computer; ML-DSA alone rests on a scheme with little time in the field yet. Signing with both costs a 3.3 KB signature once a day. Declined.
 - **Offline license files.** A license signed for one machine-id, checked with no network. Needs no server, but a key can never be revoked or moved without asking the owner to paste a new file. Declined in favour of the online check.
 - **Per-file license headers, as evcc does.** Works, but it scatters the excluded code across the tree and makes it easy to miss a file. Declined for one folder.
 - **Elastic License 2.0 for the folder.** Widely used and has the clause against getting around license keys, but allows modification otherwise. A short all-rights-reserved license fits "run it unchanged" better. Open for the lawyer to revisit.

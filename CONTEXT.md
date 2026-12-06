@@ -54,6 +54,10 @@ _Avoid_: activation server, licensing backend
 The license server's signed answer: the features a license key unlocks on one device, and until when. Kept on the device, so it outlasts a few weeks without the license server.
 _Avoid_: license (for the answer), token, entitlement
 
+**Trial**:
+A license key that unlocks licensed features on a device for a limited time, 30 days from the device's first check. The published trial key is `DA-TRIAL`.
+_Avoid_: demo, test key, trial token
+
 ### Getting a device onto Home Assistant
 
 **Seed file**:

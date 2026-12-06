@@ -7,9 +7,11 @@
 // A device with a license key asks the license server about it: at daemon
 // start, once a day, and when the key is set. The server answers with a
 // grant: the features the key unlocks on this device, and until when. The
-// grant is signed with the license server's private key and checked against
-// the public key the image carries, so a grant can't be made up or moved to
-// another device. It is kept on disk, so a device that can't reach the server
+// grant is signed twice, with Ed25519 and with ML-DSA-65 (FIPS 204, safe
+// against a quantum computer), and taken only if both signatures check
+// against the public keys the image carries. So a grant can't be made up or
+// moved to another device, even if one of the two schemes is broken. It is
+// kept on disk, so a device that can't reach the server
 // keeps its features until the grant runs out, and gets a fresh one when it
 // can. A device without a key never calls out.
 package license
@@ -33,14 +35,17 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/cloudflare/circl/sign/mldsa/mldsa65"
 )
 
 // Config is what the daemon hands over.
 type Config struct {
-	Server    string            // the license server's check URL
-	PublicKey ed25519.PublicKey // the key grants are signed with
-	MachineID string            // /etc/machine-id; only a hash of it is sent
-	StateFile string            // where the key and the grant are kept
+	Server     string             // the license server's check URL
+	Ed25519Key ed25519.PublicKey  // grants are signed with both keys
+	MLDSA65Key *mldsa65.PublicKey // ...and both signatures must check
+	MachineID  string             // /etc/machine-id; only a hash of it is sent
+	StateFile  string             // where the key and the grant are kept
 
 	Client *http.Client     // nil: a client with a timeout
 	Now    func() time.Time // nil: time.Now
@@ -52,6 +57,7 @@ type Grant struct {
 	Key        string    `json:"key"`
 	Device     string    `json:"device"`
 	Features   []string  `json:"features"`
+	Trial      bool      `json:"trial,omitempty"` // a trial key's grant
 	IssuedAt   time.Time `json:"issued_at"`
 	ValidUntil time.Time `json:"valid_until"`
 }
@@ -62,11 +68,12 @@ type request struct {
 	Device string `json:"device"`
 }
 
-// response is the license server's answer: the grant's JSON, and the
-// signature over exactly those bytes.
+// response is the license server's answer: the grant's JSON, and the two
+// signatures over exactly those bytes (ML-DSA-65 with an empty context).
 type response struct {
-	Grant     string `json:"grant"`
-	Signature string `json:"signature"`
+	Grant            string `json:"grant"`
+	SignatureEd25519 string `json:"signature_ed25519"`
+	SignatureMLDSA65 string `json:"signature_mldsa65"`
 }
 
 // Status is the snapshot's license section. It never carries the whole key.
@@ -74,6 +81,7 @@ type Status struct {
 	KeySet     bool      `json:"key_set"`
 	Key        string    `json:"key,omitempty"` // only its last characters
 	Features   []string  `json:"features"`
+	Trial      bool      `json:"trial,omitempty"`
 	ValidUntil time.Time `json:"valid_until,omitzero"`
 	CheckedAt  time.Time `json:"checked_at,omitzero"`
 	LastError  string    `json:"last_error,omitempty"`
@@ -164,6 +172,7 @@ func (l *License) Status() Status {
 	s := Status{KeySet: l.key != "", Key: redact(l.key), Features: []string{}, CheckedAt: l.checkedAt, LastError: l.lastErr}
 	if g := l.grant; g != nil && l.cfg.Now().Before(g.ValidUntil) {
 		s.Features = slices.Clone(g.Features)
+		s.Trial = g.Trial
 		s.ValidUntil = g.ValidUntil
 	}
 	return s
@@ -291,19 +300,26 @@ func (l *License) ask(ctx context.Context, key string) (*response, *Grant, error
 	return &resp, g, nil
 }
 
-// verify checks that the grant is signed by the license server and is for
-// this key on this device.
+// verify checks that the grant is signed by the license server, with both
+// keys, and is for this key on this device.
 func (l *License) verify(resp *response, key string) (*Grant, error) {
 	payload, err := base64.StdEncoding.DecodeString(resp.Grant)
 	if err != nil {
 		return nil, fmt.Errorf("grant: %w", err)
 	}
-	sig, err := base64.StdEncoding.DecodeString(resp.Signature)
+	edSig, err := base64.StdEncoding.DecodeString(resp.SignatureEd25519)
 	if err != nil {
 		return nil, fmt.Errorf("grant signature: %w", err)
 	}
-	if len(l.cfg.PublicKey) != ed25519.PublicKeySize || !ed25519.Verify(l.cfg.PublicKey, payload, sig) {
-		return nil, errors.New("the grant is not signed by the license server")
+	mlSig, err := base64.StdEncoding.DecodeString(resp.SignatureMLDSA65)
+	if err != nil {
+		return nil, fmt.Errorf("grant signature: %w", err)
+	}
+	if len(l.cfg.Ed25519Key) != ed25519.PublicKeySize || !ed25519.Verify(l.cfg.Ed25519Key, payload, edSig) {
+		return nil, errors.New("the grant is not signed by the license server (Ed25519)")
+	}
+	if l.cfg.MLDSA65Key == nil || !mldsa65.Verify(l.cfg.MLDSA65Key, payload, nil, mlSig) {
+		return nil, errors.New("the grant is not signed by the license server (ML-DSA-65)")
 	}
 	var g Grant
 	if err := json.Unmarshal(payload, &g); err != nil {

@@ -1,16 +1,30 @@
 # A stand-in for the license server (docs/adr/0021): grants "voice" to the
-# key DA-TEST for 30 days, signed with a test-only key, and logs every request
-# it gets to stdout. Usage: license-server.py PORT
+# key DA-TEST for 30 days, signed with the test-only keys next to this file
+# (Ed25519 and ML-DSA-65, by OpenSSL as the real server may), and logs every
+# request it gets to stdout.
+# Usage: license-server.py PORT OPENSSL ED25519_PEM MLDSA65_PEM
 import base64
 import datetime
 import json
+import subprocess
 import sys
+import tempfile
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+PORT, OPENSSL, ED25519, MLDSA65 = sys.argv[1:5]
 
-# Test-only: tests/voice.nix sets the matching public key.
-KEY = Ed25519PrivateKey.from_private_bytes(b"\x42" * 32)
+
+def sign(key, data):
+    # OpenSSL signs Ed25519 and ML-DSA in one shot, which needs a file it can
+    # size, not a pipe.
+    with tempfile.NamedTemporaryFile() as f:
+        f.write(data)
+        f.flush()
+        out = subprocess.run(
+            [OPENSSL, "pkeyutl", "-sign", "-rawin", "-inkey", key, "-in", f.name],
+            capture_output=True, check=True,
+        )
+    return base64.b64encode(out.stdout).decode()
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -32,7 +46,8 @@ class Handler(BaseHTTPRequestHandler):
         }).encode()
         body = json.dumps({
             "grant": base64.b64encode(grant).decode(),
-            "signature": base64.b64encode(KEY.sign(grant)).decode(),
+            "signature_ed25519": sign(ED25519, grant),
+            "signature_mldsa65": sign(MLDSA65, grant),
         }).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
@@ -43,4 +58,4 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
-HTTPServer(("127.0.0.1", int(sys.argv[1])), Handler).serve_forever()
+HTTPServer(("127.0.0.1", int(PORT)), Handler).serve_forever()

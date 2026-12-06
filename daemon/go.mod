@@ -1,6 +1,6 @@
 module dashboard-assistant-api
 
-go 1.24.0
+go 1.25.0
 
 require (
 	github.com/godbus/dbus/v5 v5.2.2
@@ -8,9 +8,11 @@ require (
 	gopkg.in/yaml.v3 v3.0.1
 )
 
+require github.com/cloudflare/circl v1.6.5
+
 require (
 	dashboard-assistant-licensed v0.0.0
-	golang.org/x/sys v0.36.0 // indirect
+	golang.org/x/sys v0.47.0 // indirect
 )
 
 replace dashboard-assistant-licensed => ../licensed

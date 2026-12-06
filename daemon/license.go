@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"dashboard-assistant-licensed/license"
+	"github.com/cloudflare/circl/sign/mldsa/mldsa65"
 )
 
 // License is the license check for the features in licensed/. It lives in
@@ -19,23 +20,32 @@ import (
 // (docs/adr/0021).
 type License = license.License
 
-// NewLicense reads the license server and its public key from the
+// NewLicense reads the license server and its two public keys from the
 // environment the license module sets on the daemon, and the key and grant
 // kept from before.
 func NewLicense() *License {
-	var pub ed25519.PublicKey
-	if s := os.Getenv("DASHBOARD_ASSISTANT_LICENSE_PUBLIC_KEY"); s != "" {
-		if b, err := base64.StdEncoding.DecodeString(s); err == nil && len(b) == ed25519.PublicKeySize {
-			pub = b
-		} else {
-			log.Printf("license: public key: not a base64 Ed25519 key")
+	var edKey ed25519.PublicKey
+	if b, err := base64.StdEncoding.DecodeString(os.Getenv("DASHBOARD_ASSISTANT_LICENSE_ED25519_KEY")); err == nil && len(b) == ed25519.PublicKeySize {
+		edKey = b
+	} else {
+		log.Printf("license: no Ed25519 public key: nothing is licensed")
+	}
+	var mlKey *mldsa65.PublicKey
+	if b, err := base64.StdEncoding.DecodeString(os.Getenv("DASHBOARD_ASSISTANT_LICENSE_MLDSA65_KEY")); err == nil {
+		var k mldsa65.PublicKey
+		if k.UnmarshalBinary(b) == nil {
+			mlKey = &k
 		}
 	}
+	if mlKey == nil {
+		log.Printf("license: no ML-DSA-65 public key: nothing is licensed")
+	}
 	return license.New(license.Config{
-		Server:    os.Getenv("DASHBOARD_ASSISTANT_LICENSE_SERVER"),
-		PublicKey: pub,
-		MachineID: machineID(),
-		StateFile: licenseFile,
+		Server:     os.Getenv("DASHBOARD_ASSISTANT_LICENSE_SERVER"),
+		Ed25519Key: edKey,
+		MLDSA65Key: mlKey,
+		MachineID:  machineID(),
+		StateFile:  licenseFile,
 	})
 }
 

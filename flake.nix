@@ -312,11 +312,13 @@
             root = ./licensed;
             fileset = lib.fileset.unions [
               ./licensed/go.mod
+              ./licensed/go.sum
               ./licensed/voice
               ./licensed/license
             ];
           };
-          vendorHash = null;
+          # circl (ML-DSA). Recompute after changing licensed/go.mod.
+          vendorHash = "sha256-SVRkYirpKYG6BbcRIDD8Xz9bwhJkLTkPROGUaMVH9cM=";
           installPhase = "touch $out";
         };
         voice = import ./tests/voice.nix {

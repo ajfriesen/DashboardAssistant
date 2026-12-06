@@ -1,7 +1,6 @@
 package main
 
 import (
-	"sync/atomic"
 	"bufio"
 	"crypto/tls"
 	"encoding/json"
@@ -15,6 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )

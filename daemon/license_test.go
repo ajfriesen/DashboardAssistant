@@ -10,13 +10,16 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/cloudflare/circl/sign/mldsa/mldsa65"
 )
 
 // fakeLicenseServer grants "voice" to DA-GOOD for 30 days, signed with its
-// own key, and knows no other key.
-func fakeLicenseServer(t *testing.T) (*httptest.Server, ed25519.PublicKey) {
+// own two keys, and knows no other key.
+func fakeLicenseServer(t *testing.T) (*httptest.Server, ed25519.PublicKey, *mldsa65.PublicKey) {
 	t.Helper()
 	pub, priv, _ := ed25519.GenerateKey(nil)
+	mpub, mpriv, _ := mldsa65.GenerateKey(nil)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var req struct{ Key, Device string }
 		json.NewDecoder(r.Body).Decode(&req)
@@ -29,22 +32,27 @@ func fakeLicenseServer(t *testing.T) (*httptest.Server, ed25519.PublicKey) {
 			"key": req.Key, "device": req.Device, "features": []string{"voice"},
 			"issued_at": now, "valid_until": now.Add(30 * 24 * time.Hour),
 		})
+		msig := make([]byte, mldsa65.SignatureSize)
+		mldsa65.SignTo(mpriv, payload, nil, false, msig)
 		json.NewEncoder(w).Encode(map[string]string{
-			"grant":     base64.StdEncoding.EncodeToString(payload),
-			"signature": base64.StdEncoding.EncodeToString(ed25519.Sign(priv, payload)),
+			"grant":             base64.StdEncoding.EncodeToString(payload),
+			"signature_ed25519": base64.StdEncoding.EncodeToString(ed25519.Sign(priv, payload)),
+			"signature_mldsa65": base64.StdEncoding.EncodeToString(msig),
 		})
 	}))
 	t.Cleanup(srv.Close)
-	return srv, pub
+	return srv, pub, mpub
 }
 
 // licensedHub is a hub with the voice assistant and the license check, wired
 // as main does, against a fake license server.
 func licensedHub(t *testing.T) (*HAHub, *fakeUnit) {
 	t.Helper()
-	srv, pub := fakeLicenseServer(t)
+	srv, pub, mpub := fakeLicenseServer(t)
+	mb, _ := mpub.MarshalBinary()
 	t.Setenv("DASHBOARD_ASSISTANT_LICENSE_SERVER", srv.URL)
-	t.Setenv("DASHBOARD_ASSISTANT_LICENSE_PUBLIC_KEY", base64.StdEncoding.EncodeToString(pub))
+	t.Setenv("DASHBOARD_ASSISTANT_LICENSE_ED25519_KEY", base64.StdEncoding.EncodeToString(pub))
+	t.Setenv("DASHBOARD_ASSISTANT_LICENSE_MLDSA65_KEY", base64.StdEncoding.EncodeToString(mb))
 	var lic *License
 	v, u, _ := newTestVoiceLicensed(t, func() bool { return lic != nil && lic.Has("voice") })
 	lic = NewLicense() // after newTestVoiceLicensed: its state is in the test's temp dir

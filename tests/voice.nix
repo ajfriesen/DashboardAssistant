@@ -75,16 +75,25 @@ pkgs.testers.runNixOSTest {
         config.dashboardAssistant.kiosk.waybarConfigs.compact;
 
       dashboardAssistant.voice.enable = true;
-      # A stand-in license server (voice/license-server.py) and its test key.
+      # A stand-in license server (voice/license-server.py) and its test-only keys.
       dashboardAssistant.license = {
         server = "http://127.0.0.1:8099/v1/check";
-        publicKey = "IVL40Zt5HSRFMkLhXy6rbLfP+ntqXtMAl5YOBpiB2xI=";
+        publicKeys = {
+          ed25519 = lib.fileContents ./voice/license-test-ed25519.pub;
+          mldsa65 = lib.fileContents ./voice/license-test-mldsa65.pub;
+        };
       };
       systemd.services.fake-license-server = {
         wantedBy = [ "multi-user.target" ];
-        serviceConfig.ExecStart = "${
-          pkgs.python3.withPackages (ps: [ ps.cryptography ])
-        }/bin/python3 -I ${./voice/license-server.py} 8099";
+        serviceConfig.ExecStart = lib.escapeShellArgs [
+          "${pkgs.python3}/bin/python3"
+          "-I"
+          "${./voice/license-server.py}"
+          "8099"
+          "${pkgs.openssl}/bin/openssl"
+          "${./voice/license-test-ed25519.pem}"
+          "${./voice/license-test-mldsa65.pem}"
+        ];
       };
       systemd.services.greetd.enable = lib.mkForce false;
       virtualisation.memorySize = 2048;
