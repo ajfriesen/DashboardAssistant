@@ -41,7 +41,7 @@ Home Assistant sets the key with `POST /api/ha/license {"key": "…"}`, over TLS
 
 ## Consequences
 
-- The license server does not exist yet, so no device can get a grant: voice can't be switched on. The key pairs exist: the private keys are in KeePassXC, the public keys in `licensed/keys/`. Losing the private keys means no grants until every device has an update with new public keys.
+- The license server is its own repo (`license-server`, next to this one): a Cloudflare Worker in front of Creem, which sells the keys and keeps track of which device each is activated on (one activation per key). Until it is deployed, no device can get a grant, so voice can't be switched on. The key pairs exist: the private keys are in KeePassXC, the public keys in `licensed/keys/`. Losing the private keys means no grants until every device has an update with new public keys.
 - The integration needs a place to enter the key and to show `unlicensed`.
 - The privacy policy has to say that a device with a license key sends the key and a hash of its machine-id to the license server once a day.
 - Voice has been on `main` under PolyForm since #161 and #164. It was never released, but anyone who copied it then keeps PolyForm's rights to that copy.
