@@ -46,7 +46,7 @@ var (
 	seedHashFile   = envOr("DASHBOARD_ASSISTANT_SEED_HASH_FILE", stateDir+"/seed-hash")
 	urlsFile       = stateDir + "/urls.json"       // page list (name+url), set from Home Assistant
 	navFifo        = stateDir + "/nav.fifo"        // daemon writes a URL; in-session agent navigates Chromium there
-	zoomFifo       = stateDir + "/zoom.fifo"       // daemon writes "zoom <pct>"; in-session agent applies CSS zoom over CDP
+	zoomFifo       = stateDir + "/zoom.fifo"       // daemon writes "zoom <pct>"; in-session agent hands it to the zoom extension over CDP
 	zoomFile       = stateDir + "/zoom"            // persisted browser zoom percent, restored by the kiosk on launch
 	themeFifo      = stateDir + "/theme.fifo"      // daemon writes "theme <dark|light>"; in-session agent flips HA's theme over CDP
 	themeFile      = stateDir + "/theme"           // persisted dark/light choice, restored by the kiosk on launch
