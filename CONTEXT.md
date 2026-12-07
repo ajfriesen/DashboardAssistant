@@ -55,7 +55,7 @@ The license server's signed answer: the features a license key unlocks on one de
 _Avoid_: license (for the answer), token, entitlement
 
 **Trial**:
-A license key that unlocks licensed features on a device for a limited time, 30 days from the device's first check. The published trial key is `DA-TRIAL`.
+A license key that unlocks licensed features for a limited time, bought as a free trial in the store: a card is needed, so a new trial costs more than flashing a new card. Its grant is marked `trial`. There is no published trial key.
 _Avoid_: demo, test key, trial token
 
 ### Getting a device onto Home Assistant

@@ -426,10 +426,10 @@ func TestADeviceWithoutBothPublicKeysLicensesNothing(t *testing.T) {
 
 func TestATrialIsShownAsOne(t *testing.T) {
 	s := newServer(t)
-	s.keys["DA-TRIAL"] = []string{"voice"}
+	s.keys["DA-T1"] = []string{"voice"}
 	s.trial = true
 	l := newLicense(t, s, t.TempDir(), &clock{now: t0})
-	if err := l.SetKey(context.Background(), "DA-TRIAL"); err != nil {
+	if err := l.SetKey(context.Background(), "DA-T1"); err != nil {
 		t.Fatal(err)
 	}
 	if st := l.Status(); !st.Trial || !l.Has("voice") {
