@@ -53,7 +53,7 @@ Für die kommerzielle Nutzung, etwa auf Geräten, die du verkaufst, schreib mir.
   weiteres Jahr, wenn du sie nicht vorher kündigst. Du kannst jederzeit im
   [Kundenportal]({{< license "portal" >}}) von Creem kündigen; die Lizenz bleibt dann
   bis zum Ende des bezahlten Jahres aktiv.
-- **Dauerhafte Lizenz:** Sie hat kein Ablaufdatum.
+- **Einmalige Lizenz:** Sie hat kein Ablaufdatum.
 
 Verstößt du gegen Abschnitt 4, kann ich die Lizenz sperren.
 

@@ -59,16 +59,16 @@ Als Dankeschön schaltet deine Lizenz Funktionen frei, die es nur für Unterstü
 </div>
 <div class="da-price">
 
-### Dauerhaft {#lifetime}
+### Einmalig {#lifetime}
 
-<p class="da-price__amount">{{< license "lifetime" >}}<span> einmalig</span></p>
+<p class="da-price__amount">{{< license "lifetime" >}}</p>
 
 - Hält Updates, Bugfixes und die Weiterentwicklung am Laufen
 - Alle Funktionen für Unterstützer, auch künftige
 - Bis zu {{< license "devices" >}} Geräte in einem Haushalt
 - Einmal zahlen, läuft nie ab
 
-[Dauerhaft kaufen&nbsp;→]({{< license "checkoutLifetime" >}})
+[Einmalig kaufen&nbsp;→]({{< license "checkoutLifetime" >}})
 {.da-buttons}
 
 </div>
