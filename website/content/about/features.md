@@ -9,7 +9,9 @@ weight: 1
 - Configure multiple dashboard URLs or any web site and cycle between them (from HA or on-screen).
 - Wake the display by touch.
 - Screen saver after a period without a touch (10 minutes by default): a
-  drifting clock or the bouncing logo over the dashboard, dismissed with a tap.
+  drifting clock, the bouncing logo, or, with a license, photos from
+  [Immich](use-cases.md#immich), dismissed with a tap or a swipe up from the
+  bottom edge.
   It can dim the panel while it shows.
 - On-screen keyboard for text fields on touch-only devices. (Experimental)
 - Automatic login using a long-lived HA token — no tapping through the login screen.
@@ -81,7 +83,7 @@ press on the tablet. It appears as a single device with these entities:
 | Dark mode | `switch` | Flip the Home Assistant frontend dark/light |
 | Rotation | `select` | Rotate the display 0 / 90 / 180 / 270° |
 | Button bar | `switch` | Show or hide the bottom button bar. Hidden, the dashboard gets the whole screen, and the on-screen keyboard can't be opened |
-| Screen saver | `switch` | Show the screen saver now, or dismiss it. Also turns on by itself after the idle timeout and off on a touch |
+| Screen saver | `switch` | Show the screen saver now, or dismiss it. Also turns on by itself after the idle timeout and off on a tap |
 | Screen saver style | `select` | Which screen saver to show (clock, logo) |
 | Screen saver timeout | `number` | Minutes without a touch before the screen saver starts, 0–240; 0 turns the idle trigger off |
 | Screen saver brightness | `number` | Panel brightness while the screen saver shows, 0–100 %; 0 (the default) leaves the brightness as it is |

@@ -122,6 +122,8 @@ func main() {
 	voice := NewVoice(func() bool { return lic.Has("voice") })
 	hub.SetVoice(voice)
 	hub.SetLicense(lic)
+	im := NewImmich(func() bool { return lic.Has(immichFeature) })
+	hub.SetImmich(im)
 	go lic.Run(context.Background())
 	// Its unit has no install target either: apply the kept on/off, then
 	// follow the agent's state for as long as the daemon runs.
@@ -201,9 +203,15 @@ func main() {
 	mux.Handle("/sponsor", loopbackOnly(http.HandlerFunc(srv.handleSponsorPage)))
 	// The words both pages show, in every language they offer (web/i18n.json).
 	mux.Handle("/i18n.js", loopbackOnly(http.HandlerFunc(handleI18nScript)))
-	// Screen saver pages (web/screensavers/<name>.html), fetched by the in-session
-	// screen saver agent to overlay on the dashboard. Loopback only.
+	// Screen saver pages (web/screensavers/<name>.html), which the in-session
+	// screen saver agent opens in a window of their own. Loopback only.
 	mux.Handle("/screensaver/", loopbackOnly(http.HandlerFunc(srv.handleScreensaverPage)))
+	// The touch handling every saver page loads.
+	mux.Handle("/screensaver.js", loopbackOnly(http.HandlerFunc(handleScreensaverScript)))
+	// The saver page asks to go away (a tap, or a swipe up from the bottom).
+	mux.Handle("/api/screensaver/stop", loopbackOnly(handleScreensaverStop(scr)))
+	// Photos for the Immich saver's page; the API key stays here.
+	mux.Handle("/api/screensaver/immich/photo", loopbackOnly(handleImmichPhoto(im)))
 	// Import a seed file (Wi-Fi), fed by the USB and ESP importers. Loopback only.
 	mux.Handle("/api/import", loopbackOnly(http.HandlerFunc(srv.handleImport)))
 	// Page navigation (waybar Prev/Next buttons). The page list itself is managed
@@ -420,28 +428,7 @@ func watchDisplayState(disp *Display, act *Activity, scr *Screensaver, vnc *VNC)
 		}
 		sc := bufio.NewScanner(f)
 		for sc.Scan() {
-			line := strings.TrimSpace(sc.Text())
-			switch {
-			case line == "on":
-				disp.Report(true)
-			case line == "off":
-				disp.Report(false)
-			case line == "touch":
-				act.Touch()
-				// The overlay already fades itself out on the tap; this brings
-				// the bar back and tells HA.
-				if err := scr.Stop(); err != nil {
-					log.Printf("screensaver: stop on touch: %v", err)
-				}
-			case line == "saver off":
-				scr.ReportOff()
-			case line == "vnc off":
-				vnc.ReportOff()
-			case strings.HasPrefix(line, "bright "):
-				if n, err := strconv.Atoi(strings.TrimSpace(line[len("bright "):])); err == nil {
-					disp.ReportBrightness(n)
-				}
-			}
+			handleStateLine(strings.TrimSpace(sc.Text()), disp, act, scr, vnc)
 		}
 		if err := sc.Err(); err != nil {
 			log.Printf("display-state: read %s: %v", displayStateFifo, err)
@@ -487,6 +474,29 @@ func watchReadyTransition(srv *server) {
 }
 
 // loopbackOnly rejects requests that did not originate from the local host.
+// handleStateLine applies one line an in-session agent reported.
+func handleStateLine(line string, disp *Display, act *Activity, scr *Screensaver, vnc *VNC) {
+	switch {
+	case line == "on":
+		disp.Report(true)
+	case line == "off":
+		disp.Report(false)
+	case line == "touch":
+		// Only activity. A touch on a showing saver lands in its window, and
+		// its page decides: swipes page through photos, a tap or a swipe up
+		// stops it through /api/screensaver/stop (ADR 0022).
+		act.Touch()
+	case line == "saver off":
+		scr.ReportOff()
+	case line == "vnc off":
+		vnc.ReportOff()
+	case strings.HasPrefix(line, "bright "):
+		if n, err := strconv.Atoi(strings.TrimSpace(line[len("bright "):])); err == nil {
+			disp.ReportBrightness(n)
+		}
+	}
+}
+
 func loopbackOnly(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		host, _, err := net.SplitHostPort(r.RemoteAddr)

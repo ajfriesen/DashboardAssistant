@@ -14,6 +14,7 @@ package main
 // on the network can change the device (docs/adr/0014).
 
 import (
+	"dashboard-assistant-licensed/immich"
 	"dashboard-assistant-licensed/license"
 	"dashboard-assistant-licensed/voice"
 
@@ -246,6 +247,8 @@ type stateSnapshot struct {
 	Voice *voice.State `json:"voice,omitempty"`
 	// The license check (licensed/license, docs/adr/0021).
 	License *license.Status `json:"license,omitempty"`
+	// The Immich screen saver (licensed/immich): never the API key.
+	Immich *immich.Status `json:"immich,omitempty"`
 	// Omitted on builds without the audio stack, and until the audio agent
 	// has listed the devices.
 	Audio *AudioState `json:"audio,omitempty"`
@@ -337,6 +340,7 @@ type HAHub struct {
 	audio  *Audio
 	voice  *Voice
 	lic    *License
+	immich *Immich
 
 	mu   sync.Mutex
 	subs map[chan []byte]struct{}
@@ -487,6 +491,10 @@ func (h *HAHub) snapshot() stateSnapshot {
 		ls := h.lic.Status()
 		s.License = &ls
 	}
+	if h.immich != nil {
+		is := h.immich.Status()
+		s.Immich = &is
+	}
 	if h.voice != nil && h.voice.Available() {
 		vs := h.voice.Snapshot()
 		s.Voice = &vs
@@ -584,6 +592,8 @@ func (h *HAHub) routes() http.Handler {
 	mux.HandleFunc("/api/ha/vnc", h.auth(h.handleVNC))
 	mux.HandleFunc("/api/ha/voice", h.auth(h.handleVoice))
 	mux.HandleFunc("/api/ha/license", h.auth(h.handleLicense))
+	mux.HandleFunc("/api/ha/immich", h.auth(h.handleImmich))
+	mux.HandleFunc("/api/ha/immich/albums", h.auth(h.handleImmichAlbums))
 	mux.HandleFunc("/api/ha/region", h.auth(h.handleRegion))
 	mux.HandleFunc("/api/ha/power", h.auth(h.handlePower))
 	mux.HandleFunc("/api/ha/reset", h.auth(h.handleReset))
@@ -930,8 +940,8 @@ func (h *HAHub) handlePage(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &req) {
 		return
 	}
-	// Navigating replaces the page the overlay lives on, so take the saver down
-	// properly (bar back, HA told) rather than leave its state stale.
+	// A page pushed while a saver shows is meant to be seen, so the saver goes
+	// (bar back, HA told).
 	if err := h.scr.Stop(); err != nil {
 		log.Printf("ha: stop screensaver for page change: %v", err)
 	}

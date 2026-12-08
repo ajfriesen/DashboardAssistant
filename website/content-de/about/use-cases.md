@@ -36,7 +36,8 @@ kannst du:
 - Den **Bildschirmschoner** jetzt zeigen, seinen Stil wählen oder einstellen, wie lange
   das Panel ohne Berührung wartet, bevor er startet (standardmäßig 10 Minuten; 0
   schaltet ihn ab). Ein Tippen beendet ihn. Gib ihm eine eigene **Helligkeit**, um
-  das Panel zu dimmen, solange er läuft – siehe [Bildschirmschoner dimmen](#dimming-the-screen-saver).
+  das Panel zu dimmen, solange er läuft – siehe [Bildschirmschoner dimmen](#dimming-the-screen-saver),
+  oder lass ihn deine Fotos zeigen – siehe [Fotos aus Immich](#immich).
 - Auf Abruf einen **Screenshot** der aktuellen Ansicht aufnehmen.
 - Die aktive **Seite** wechseln und unter **Konfigurieren** auf der Karte der Integration
   das Dashboard und die Seiten (beliebige Websites) auswählen.
@@ -89,6 +90,27 @@ automation:
         data:
           brightness_pct: "{{ 100 if trigger.id == 'day' else 50 }}"
 ```
+
+### Fotos aus Immich {#immich}
+
+Mit einer Lizenz zeigt der Bildschirmschoner Fotos von deinem
+[Immich](https://immich.app/)-Server: alle 30 Sekunden ein neues, aus einem
+Album oder aus der ganzen Bibliothek. Wisch nach links oder rechts für das
+nächste oder vorige Foto; tipp, oder wisch vom unteren Rand nach oben, um
+zurück zum Dashboard zu kommen.
+
+1. Öffne in Immich **Kontoeinstellungen → API-Schlüssel** und erstelle einen
+   Schlüssel mit den Berechtigungen `album.read`, `asset.read` und `asset.view`.
+2. Öffne in Home Assistant auf der Karte des Geräts **Konfigurieren** und wähle
+   **Immich-Bildschirmschoner**. Gib die Adresse ein, unter der das Gerät Immich
+   erreicht, zum Beispiel `http://192.168.1.20:2283`, und den Schlüssel.
+3. Wähle ein Album oder **Alle Fotos**. Mit einem geteilten Album bestimmst du
+   leicht, was an der Wand erscheint.
+4. Stell **Bildschirmschoner-Stil** auf **Immich-Fotos**.
+
+Das Gerät holt die Fotos selbst, in der Größe, die Immich für Bildschirme
+erzeugt. Immich muss also vom Gerät aus erreichbar sein. Der Schlüssel bleibt auf
+dem Gerät: Home Assistant zeigt ihn nie wieder an, und ein Werksreset entfernt ihn.
 
 ## Updates {#updates}
 

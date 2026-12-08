@@ -3,9 +3,12 @@ package main
 import (
 	"bufio"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -226,4 +229,69 @@ func TestScreensaverResetAndReportOffUndim(t *testing.T) {
 	expectDims(t, d, "undim")
 	s.ReportOff()
 	expectDims(t, d, "undim")
+}
+
+// The saver is its own window (ADR 0022), so a touch on it reaches its page,
+// which pages through photos on a swipe and asks to stop on a tap or a swipe
+// up. A touch must count as activity but no longer stop the saver itself.
+func TestATouchLeavesTheSaverToItsPage(t *testing.T) {
+	s, sc := newTestScreensaver(t)
+	if err := s.Start(); err != nil {
+		t.Fatal(err)
+	}
+	expectCmd(t, sc, "start clock")
+	act := &Activity{last: time.Now().Add(-time.Hour)}
+
+	handleStateLine("touch", nil, act, s, nil)
+
+	if !s.Active() {
+		t.Fatal("a touch stopped the saver")
+	}
+	if act.SecondsSince() > 1 {
+		t.Fatal("a touch did not count as activity")
+	}
+}
+
+func TestTheSaverPageStopsTheSaver(t *testing.T) {
+	s, sc := newTestScreensaver(t)
+	if err := s.Start(); err != nil {
+		t.Fatal(err)
+	}
+	expectCmd(t, sc, "start clock")
+	h := handleScreensaverStop(s)
+
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest("GET", "/api/screensaver/stop", nil))
+	if rec.Code != http.StatusMethodNotAllowed || !s.Active() {
+		t.Fatalf("GET: status %d, active %v; want 405 and still showing", rec.Code, s.Active())
+	}
+
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest("POST", "/api/screensaver/stop", nil))
+	if rec.Code != http.StatusNoContent || s.Active() {
+		t.Fatalf("POST: status %d, active %v; want 204 and stopped", rec.Code, s.Active())
+	}
+	expectCmd(t, sc, "stop")
+}
+
+// Every saver is a page of its own window, and without the touch script a tap
+// on it would do nothing: the daemon no longer stops a saver on a touch.
+func TestEverySaverLoadsTheTouchScript(t *testing.T) {
+	for _, name := range screensaverNames() {
+		b, err := webFS.ReadFile(screensaverDir + "/" + name + ".html")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(b), `<script src="/screensaver.js"></script>`) {
+			t.Errorf("%s does not load /screensaver.js", name)
+		}
+	}
+	rec := httptest.NewRecorder()
+	handleScreensaverScript(rec, httptest.NewRequest("GET", "/screensaver.js", nil))
+	if rec.Code != http.StatusOK || !strings.HasPrefix(rec.Header().Get("Content-Type"), "text/javascript") {
+		t.Fatalf("status %d, content type %q", rec.Code, rec.Header().Get("Content-Type"))
+	}
+	if !strings.Contains(rec.Body.String(), "/api/screensaver/stop") {
+		t.Error("the script does not stop the saver")
+	}
 }

@@ -1,7 +1,6 @@
 <!doctype html>
-<!-- Clock screen saver. Rendered inside a srcdoc iframe over the dashboard by the
-     kiosk's screen saver agent, so it must be self-contained: no external
-     fetches. The clock drifts a little every minute (less sideways, where portrait panels have no room) to spare OLED/LCD panels from
+<!-- Clock screen saver. Shown in a window of its own by the kiosk's screen
+     saver agent (ADR 0022); /screensaver.js handles touch on it. The clock drifts a little every minute (less sideways, where portrait panels have no room) to spare OLED/LCD panels from
      burn-in. -->
 <html>
 <head>
@@ -17,6 +16,7 @@
   #time { font-size: min(22vmin, 15vw); font-weight: 200; letter-spacing: -0.02em; line-height: 1; font-variant-numeric: tabular-nums; }
   #date { font-size: min(5vmin, 4vw); font-weight: 300; opacity: 0.6; margin-top: 2vmin; }
 </style>
+<script src="/screensaver.js"></script>
 </head>
 <body>
 <div id="clock"><div id="time"></div><div id="date"></div></div>
