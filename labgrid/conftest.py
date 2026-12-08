@@ -26,6 +26,7 @@ the place has to be acquired before any of this works. `just hw-test` does that
 for you.
 """
 
+import json
 import os
 import shlex
 import shutil
@@ -616,7 +617,12 @@ def paired(bench_home_assistant, shell, device_ip):
     fixture is most likely to hit.
     """
     client = bench_home_assistant
-    flow = bench_ha.wait_for_unprompted_flow(client)
+    # The flow for this board, not for whatever else on the network runs
+    # Dashboard Assistant (see bench_ha.unprompted_flow).
+    node_id = json.loads(
+        "".join(shell.run_check("curl -fsS http://localhost:8081/api/ha/identify"))
+    )["node_id"]
+    flow = bench_ha.wait_for_unprompted_flow(client, node_id)
     entry_id = client.finish_flow(flow["flow_id"])
     registry_device = bench_ha.wait_for_device(client, entry_id)
     entities = bench_ha.wait_for_entities(client, registry_device["id"])
