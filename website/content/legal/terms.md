@@ -3,8 +3,7 @@ title: License Terms
 weight: 3
 ---
 
-<!-- DRAFT: have this reviewed by a lawyer before the store goes live. Prices,
-     the number of devices and the checkout links are in hugo.yaml
+<!-- Prices, the number of devices and the checkout links are in hugo.yaml
      (params.license). -->
 
 This is a translation for convenience. The [German version](/de/legal/terms/) is legally binding.
