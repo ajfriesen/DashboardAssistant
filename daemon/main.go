@@ -122,6 +122,8 @@ func main() {
 	voice := NewVoice(func() bool { return lic.Has("voice") })
 	hub.SetVoice(voice)
 	hub.SetLicense(lic)
+	im := NewImmich(func() bool { return lic.Has(immichFeature) })
+	hub.SetImmich(im)
 	go lic.Run(context.Background())
 	// Its unit has no install target either: apply the kept on/off, then
 	// follow the agent's state for as long as the daemon runs.
@@ -208,6 +210,8 @@ func main() {
 	mux.Handle("/screensaver.js", loopbackOnly(http.HandlerFunc(handleScreensaverScript)))
 	// The saver page asks to go away (a tap, or a swipe up from the bottom).
 	mux.Handle("/api/screensaver/stop", loopbackOnly(handleScreensaverStop(scr)))
+	// Photos for the Immich saver's page; the API key stays here.
+	mux.Handle("/api/screensaver/immich/photo", loopbackOnly(handleImmichPhoto(im)))
 	// Import a seed file (Wi-Fi), fed by the USB and ESP importers. Loopback only.
 	mux.Handle("/api/import", loopbackOnly(http.HandlerFunc(srv.handleImport)))
 	// Page navigation (waybar Prev/Next buttons). The page list itself is managed

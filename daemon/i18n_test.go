@@ -2,6 +2,8 @@ package main
 
 import (
 	"encoding/json"
+
+	"dashboard-assistant-licensed/immich"
 	"net/http/httptest"
 	"regexp"
 	"sort"
@@ -64,11 +66,15 @@ var usedKey = regexp.MustCompile(`data-i18n(?:-html|-aria|-alt)?="([^"]+)"|\bt\(
 
 func TestPagesUseOnlyKnownStrings(t *testing.T) {
 	en := loadStrings(t)["en"]
+	pages := map[string][]byte{"licensed/immich/immich.html": immich.Page()}
 	for _, page := range []string{"web/waiting.html", "web/sponsor.html"} {
 		b, err := webFS.ReadFile(page)
 		if err != nil {
 			t.Fatal(err)
 		}
+		pages[page] = b
+	}
+	for page, b := range pages {
 		html := string(b)
 		if !strings.Contains(html, `<script src="/i18n.js"></script>`) {
 			t.Errorf("%s does not load /i18n.js", page)

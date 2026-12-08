@@ -68,6 +68,7 @@ let
         ../../licensed/go.mod
         ../../licensed/voice
         ../../licensed/license
+        ../../licensed/immich
       ];
     };
     modRoot = "daemon";
@@ -75,7 +76,7 @@ let
     # godbus + yaml.v3 + go-qrcode + golang.org/x/*. Recompute after changing go.mod/go.sum
     # by setting this to a bogus hash (e.g. sha256-AAAA…) and reading the
     # expected hash from the build failure.
-    vendorHash = "sha256-4EClsedIUzFr9RWThHxJczkTbqMZbMHxf6merVGwEi0=";
+    vendorHash = "sha256-GX1HpZMQ5xWGC5R6gNL/7JAlZ14o9sRmygnIGzV0aoQ=";
 
     # go mod vendor copies the licensed module in as well. Keep it out of the
     # vendored dependencies, so vendorHash changes with go.mod and not with

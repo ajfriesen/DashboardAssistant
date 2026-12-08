@@ -29,7 +29,7 @@ func fakeLicenseServer(t *testing.T) (*httptest.Server, ed25519.PublicKey, *mlds
 		}
 		now := time.Now()
 		payload, _ := json.Marshal(map[string]any{
-			"key": req.Key, "device": req.Device, "features": []string{"voice"},
+			"key": req.Key, "device": req.Device, "features": []string{"voice", "immich"},
 			"issued_at": now, "valid_until": now.Add(30 * 24 * time.Hour),
 		})
 		msig := make([]byte, mldsa65.SignatureSize)

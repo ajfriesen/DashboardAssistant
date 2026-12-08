@@ -47,6 +47,47 @@ type Screensaver struct {
 	fifo       string
 	dimmer     Dimmer
 	observer   func()
+	extras     map[string]extraSaver // savers from licensed/, set up before use
+}
+
+// extraSaver is a saver that does not ship in web/screensavers: one from
+// licensed/, offered only while the license grants it.
+type extraSaver struct {
+	page      []byte
+	available func() bool
+}
+
+// AddSaver offers one more saver, while available says so. Called while the
+// daemon is set up, before anything reads the list.
+func (s *Screensaver) AddSaver(name string, page []byte, available func() bool) {
+	if s.extras == nil {
+		s.extras = map[string]extraSaver{}
+	}
+	s.extras[name] = extraSaver{page: page, available: available}
+}
+
+// names lists the savers on offer now, sorted.
+func (s *Screensaver) names() []string {
+	out := screensaverNames()
+	for name, e := range s.extras {
+		if e.available() {
+			out = append(out, name)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// Page is a saver's HTML, if it is on offer.
+func (s *Screensaver) Page(name string) ([]byte, bool) {
+	if e, ok := s.extras[name]; ok {
+		return e.page, e.available()
+	}
+	if !slices.Contains(screensaverNames(), name) {
+		return nil, false
+	}
+	b, err := webFS.ReadFile(screensaverDir + "/" + name + ".html")
+	return b, err == nil
 }
 
 // Dimmer turns the panel down while a saver shows and back to its normal
@@ -107,8 +148,8 @@ func (s *Screensaver) SetObserver(f func()) {
 	s.mu.Unlock()
 }
 
-// Options lists the embedded screen savers, sorted.
-func (s *Screensaver) Options() []string { return screensaverNames() }
+// Options lists the screen savers on offer, sorted.
+func (s *Screensaver) Options() []string { return s.names() }
 
 func (s *Screensaver) Active() bool {
 	s.mu.Lock()
@@ -138,7 +179,13 @@ func (s *Screensaver) Brightness() int {
 // is allowed — it is how a changed selection takes effect immediately.
 func (s *Screensaver) Start() error {
 	s.mu.Lock()
-	if err := s.writeCmd("start " + s.name); err != nil {
+	// A licensed saver whose license went shows the default instead, and comes
+	// back with the license: the choice stays.
+	name := s.name
+	if !slices.Contains(s.names(), name) {
+		name = screensaverDefault
+	}
+	if err := s.writeCmd("start " + name); err != nil {
 		s.mu.Unlock()
 		return err
 	}
@@ -206,8 +253,8 @@ func (s *Screensaver) ReportOff() {
 
 // SetName picks which screen saver to show, and swaps it in if one is up.
 func (s *Screensaver) SetName(name string) error {
-	if !slices.Contains(screensaverNames(), name) {
-		return fmt.Errorf("unknown screen saver %q; want one of %v", name, screensaverNames())
+	if names := s.names(); !slices.Contains(names, name) {
+		return fmt.Errorf("unknown screen saver %q; want one of %v", name, names)
 	}
 	s.mu.Lock()
 	s.name = name
@@ -332,12 +379,13 @@ func screensaverNames() []string {
 // handleScreensaverPage serves /screensaver/<name>: the saver's HTML, fetched by
 // the in-session agent (and handy for previewing one in a browser).
 func (s *server) handleScreensaverPage(w http.ResponseWriter, r *http.Request) {
-	name := path.Base(r.URL.Path)
-	if !slices.Contains(screensaverNames(), name) {
+	page, ok := s.ha.scr.Page(path.Base(r.URL.Path))
+	if !ok {
 		http.NotFound(w, r)
 		return
 	}
-	serveEmbedded(w, screensaverDir+"/"+name+".html")
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	_, _ = w.Write(page)
 }
 
 // handleScreensaverStop serves POST /api/screensaver/stop: the saver page asks

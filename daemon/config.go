@@ -80,6 +80,8 @@ var (
 	// agent's EnvironmentFile, which must match licensed/voice.nix.
 	voiceFile    = stateDir + "/voice.json"
 	voiceEnvFile = stateDir + "/voice.env"
+	// The Immich screen saver's server, API key and album (immich.go), 0600.
+	immichFile = stateDir + "/immich.json"
 	// The license key and the license server's last grant (license.go).
 	licenseFile = stateDir + "/license.json"
 
@@ -292,6 +294,8 @@ func provisioningStatePaths() []string {
 		// The voice assistant goes back to off: a reset device may be on its
 		// way to another home, and its microphone must not come on there.
 		voiceFile, voiceEnvFile,
+		// The Immich server and its API key belong to this home, not the next.
+		immichFile,
 		// Not licenseFile: a license is for the device, and goes with it to
 		// its next home (docs/adr/0021).
 	}
