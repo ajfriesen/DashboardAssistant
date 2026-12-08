@@ -29,7 +29,14 @@
     disko.inputs.nixpkgs.follows = "nixpkgs-unstable";
 
     # Board profiles (firmware, GPU, kernel bits) for the Raspberry Pi target.
-    nixos-hardware.url = "github:NixOS/nixos-hardware";
+    #
+    # Held at the last revision with linux-rpi stable_20260911 (6.18.50). Its
+    # successor, stable_20261127 (6.18.65), leaves the Pi 5's Wi-Fi unable to
+    # associate: ASSOC-REJECT status_code=16 on every attempt, then NetworkManager
+    # gives up with "no secrets" (raspberrypi/linux#7823). Bench-tested: 6.18.50
+    # joins the Bench Wi-Fi, 6.18.65 never does. Unpin once #7823 is fixed and a
+    # newer revision passes `just hw-test`.
+    nixos-hardware.url = "github:NixOS/nixos-hardware/30d48a0ec6035f8140d0125af274f0de95f1e9b5";
 
     # The Home Assistant integration the website's screenshots are taken with
     # (tests/screenshots.nix). Pinned to a release tag, so the screenshots show
