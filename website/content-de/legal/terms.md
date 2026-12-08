@@ -94,7 +94,6 @@ du kannst bis dahin kündigen.
 ## 10. Kontakt und anwendbares Recht {#contact-and-governing-law}
 
 Fragen und Support: [{{< license "support" >}}](mailto:{{< license "support" >}}).
-Ich antworte innerhalb von drei Werktagen.
 
 Es gilt deutsches Recht. Bist du Verbraucher, bleiben die zwingenden
 Verbraucherschutzvorschriften des Staates, in dem du deinen gewöhnlichen Aufenthalt

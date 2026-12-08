@@ -37,8 +37,7 @@ invoice. Nothing there after a while? Check your spam folder, then email
   with the email address you paid with. A yearly license you cancel stays active until
   the end of the year you paid for.
 - **A new device?** Email me and I'll move the license over.
-- **Questions:** [{{< license "support" >}}](mailto:{{< license "support" >}}). I answer
-  within three working days.
+- **Questions:** [{{< license "support" >}}](mailto:{{< license "support" >}}).
 
 ## What's next {#whats-next}
 

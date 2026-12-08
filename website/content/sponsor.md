@@ -96,8 +96,7 @@ The check sends the key and an anonymous code for the device, nothing else. See 
 - **New device?** A license covers {{< license "devices" >}} devices at a time. To
   move it to another one, email me and I'll free up a slot.
 - **Questions, a refund, or a lost key:** email
-  [{{< license "support" >}}](mailto:{{< license "support" >}}). I answer within
-  three working days.
+  [{{< license "support" >}}](mailto:{{< license "support" >}}).
 
 ## Not in a position to buy a license?
 

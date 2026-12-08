@@ -39,8 +39,7 @@ schreib an [{{< license "support" >}}](mailto:{{< license "support" >}}).
   von Creem, mit der E-Mail-Adresse, mit der du bezahlt hast. Eine jährliche Lizenz,
   die du kündigst, bleibt bis zum Ende des bezahlten Jahres aktiv.
 - **Ein neues Gerät?** Schreib mir eine E-Mail, dann ziehe ich die Lizenz um.
-- **Fragen:** [{{< license "support" >}}](mailto:{{< license "support" >}}). Ich
-  antworte innerhalb von drei Werktagen.
+- **Fragen:** [{{< license "support" >}}](mailto:{{< license "support" >}}).
 
 ## Wie es weitergeht {#whats-next}
 
