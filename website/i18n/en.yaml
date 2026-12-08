@@ -1,6 +1,6 @@
 # Strings for the English site. Menu entries are looked up by their identifier
 # in hugo.yaml; anything not here falls back to Hextra's own translations.
-copyright: "© 2026 Andrej Friesen · [Impressum](/legal/impressum/) · [Datenschutz](/legal/datenschutz/) · [Terms](/legal/terms/) · [Newsletter](/newsletter/)"
+copyright: "© 2026 Andrej Friesen · [Legal notice](/legal/impressum/) · [Privacy](/legal/datenschutz/) · [Terms](/legal/terms/) · [Newsletter](/newsletter/)"
 # Alt texts for the tablet slideshow (layouts/_shortcodes/tablet.html).
 slide_home_assistant_light: A Home Assistant dashboard in light mode
 slide_home_assistant_dark: A Home Assistant dashboard in dark mode
@@ -19,4 +19,4 @@ newsletter_sent_to: "Sent to"
 newsletter_open: "Open {{ .Provider }}"
 newsletter_more_title: More from Andrej
 newsletter_more_lead: Dashboard Assistant isn't all I make. Tick what you'd like too; one confirmation mail covers them all.
-newsletter_fine: "You'll get an e-mail to confirm, and every newsletter has an unsubscribe link. [Privacy policy](/legal/datenschutz/#newsletter-en)"
+newsletter_fine: "You'll get an e-mail to confirm, and every newsletter has an unsubscribe link. [Privacy policy](/legal/datenschutz/#newsletter)"

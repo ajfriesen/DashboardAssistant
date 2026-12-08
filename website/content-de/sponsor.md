@@ -73,7 +73,7 @@ mit Karte, Apple Pay oder Google Pay zahlen, ohne Konto. Es gelten die
    es den Server nicht, läuft es 30 Tage lang weiter.
 
 Bei der Prüfung gehen nur der Schlüssel und ein anonymer Code für das Gerät an den
-Server. Mehr dazu in der [Datenschutzerklärung](legal/datenschutz.md#lizenzprufung).
+Server. Mehr dazu in der [Datenschutzerklärung](legal/datenschutz.md#license-check).
 
 ## Deine Lizenz verwalten {#managing-your-license}
 

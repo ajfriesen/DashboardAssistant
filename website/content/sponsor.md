@@ -72,7 +72,7 @@ or Google Pay, without an account. The [terms](legal/terms.md) apply.
    it can't reach the server, it keeps working for 30 days.
 
 The check sends the key and an anonymous code for the device, nothing else. See the
-[privacy policy](legal/datenschutz.md#license-check-en).
+[privacy policy](legal/datenschutz.md#license-check).
 
 ## Managing your license
 
