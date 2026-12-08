@@ -1,0 +1,10 @@
+{{- /*
+One value from params.license in hugo.yaml: a price, a checkout link, the
+number of devices a license covers. {{< license "yearly" >}}
+*/ -}}
+{{- $key := .Get 0 -}}
+{{- with index site.Params.license $key -}}
+  {{- . -}}
+{{- else -}}
+  {{- errorf "license shortcode: no params.license.%s in hugo.yaml (%s)" $key .Position -}}
+{{- end -}}

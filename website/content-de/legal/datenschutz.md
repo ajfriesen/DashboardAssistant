@@ -16,9 +16,11 @@ E-Mail: andrej@dashboardassistant.org
 
 ## Überblick {#uberblick}
 
-Diese Website ist eine reine Dokumentationsseite. Es gibt **kein Kontaktformular, keine
-Benutzerkonten und keine Cookies**. Abgefragt wird nur Ihre E-Mail-Adresse, und nur wenn
-Sie den [Newsletter](#newsletter) abonnieren. Es wird kein Profil über Sie gebildet.
+Es gibt auf dieser Website **kein Kontaktformular, keine Benutzerkonten und keine
+Cookies**. Abgefragt wird nur Ihre E-Mail-Adresse, wenn Sie den [Newsletter](#newsletter)
+abonnieren. Kaufen Sie eine Lizenz, geschieht das bei [Creem](#kauf-einer-lizenz-uber-creem);
+ein Gerät mit Lizenzschlüssel prüft ihn bei meinem [Lizenzserver](#lizenzprufung). Es
+wird kein Profil über Sie gebildet.
 
 Verarbeitet werden lediglich die Daten, die beim Abruf der Seite technisch anfallen, sowie
 eine cookiefreie, pseudonymisierte Reichweitenmessung auf eigener Infrastruktur.
@@ -150,6 +152,43 @@ mit Wirkung für die Zukunft widerrufen (Art. 7 Abs. 3 DSGVO), über den Abmelde
 Newsletter-E-Mail oder per Nachricht an die oben genannte E-Mail-Adresse. Nach der Abmeldung
 erhalten Sie keine Newsletter mehr; auf Wunsch lösche ich Ihre Adresse vollständig.
 
+## Kauf einer Lizenz über Creem {#kauf-einer-lizenz-uber-creem}
+
+Lizenzen für Dashboard Assistant verkauft Creem (Armitage Technologies Ltd.) als
+Verkäufer (Merchant of Record). Beim Kauf geben Sie Ihre Daten direkt bei Creem ein:
+Name, E-Mail-Adresse, Land und Zahlungsdaten. Creem verarbeitet sie in eigener
+Verantwortung für Zahlung, Rechnung und Steuer; es gilt die
+[Datenschutzerklärung von Creem](https://www.creem.io/privacy).
+
+Von Creem erhalte ich zu jedem Kauf Ihren Namen, Ihre E-Mail-Adresse, das gekaufte
+Produkt und den Lizenzschlüssel, nicht aber Ihre Zahlungsdaten. Ich nutze sie, um die
+Lizenz bereitzustellen und Ihre Anfragen zu beantworten. Rechtsgrundlage ist die
+Erfüllung des Vertrags (Art. 6 Abs. 1 lit. b DSGVO). Ich lösche die Daten, wenn die
+Lizenz endet und keine gesetzlichen Aufbewahrungspflichten mehr bestehen.
+
+## Lizenzprüfung {#lizenzprufung}
+
+Haben Sie auf einem Gerät mit Dashboard Assistant einen Lizenzschlüssel eingetragen,
+fragt das Gerät einmal am Tag bei meinem Lizenzserver (`license.dashboardassistant.org`,
+auf meinem eigenen Server in Deutschland) nach, ob der Schlüssel gültig ist. Ohne
+Lizenzschlüssel nimmt das Gerät keinen Kontakt auf.
+
+Übertragen werden der Lizenzschlüssel und ein Code für das Gerät. Der Code wird auf dem
+Gerät aus dessen Kennung abgeleitet und lässt keinen Rückschluss auf sie zu; er
+unterscheidet nur ein Gerät vom anderen. Technisch bedingt erreicht den Server außerdem
+die IP-Adresse des Geräts.
+
+Der Lizenzserver speichert eine Prüfsumme des Schlüssels (nicht den Schlüssel selbst),
+den Code des Geräts und den Zeitpunkt der ersten Prüfung. Um die Lizenz zu prüfen und
+auf die vereinbarte Zahl an Geräten zu begrenzen, gibt er den Schlüssel und den Code des
+Geräts an Creem weiter. Die IP-Adresse wird in den Zugriffsprotokollen des Servers
+höchstens 14 Tage gespeichert und dient nur der Abwehr von Missbrauch.
+
+Rechtsgrundlage ist die Erfüllung des Lizenzvertrags (Art. 6 Abs. 1 lit. b DSGVO), für
+die Zugriffsprotokolle mein berechtigtes Interesse an einem sicheren Betrieb (Art. 6
+Abs. 1 lit. f DSGVO). Die Daten zu einem Gerät lösche ich, wenn die Lizenz endet oder
+auf ein anderes Gerät übertragen wird.
+
 ## Ihre Rechte
 
 Sie haben gegenüber dem Verantwortlichen die folgenden Rechte hinsichtlich der Sie
@@ -190,9 +229,11 @@ Email: andrej@dashboardassistant.org
 
 ## Overview
 
-This website is a documentation site only. There is **no contact form, no user accounts
-and no cookies**. The only data requested from you is your e-mail address, and only if you
-subscribe to the [newsletter](#newsletter-en). No profile is built about you.
+There is **no contact form, no user accounts and no cookies** on this website. The only
+data requested from you is your e-mail address, if you subscribe to the
+[newsletter](#newsletter-en). If you buy a license, you do so at
+[Creem](#buying-a-license-through-creem); a device with a license key checks it with my
+[license server](#license-check-en). No profile is built about you.
 
 The only processing that takes place is the data technically required to serve the page,
 plus cookieless, pseudonymised audience measurement on my own infrastructure.
@@ -314,6 +355,38 @@ The legal basis is your consent (Art. 6(1)(a) GDPR). You can withdraw it at any 
 effect for the future (Art. 7(3) GDPR), using the unsubscribe link in every newsletter
 e-mail or by writing to the e-mail address above. After you unsubscribe you receive no
 more newsletters; on request I delete your address completely.
+
+## Buying a license through Creem {#buying-a-license-through-creem}
+
+Licenses for Dashboard Assistant are sold by Creem (Armitage Technologies Ltd.) as the
+seller (merchant of record). When you buy, you enter your data directly at Creem: name,
+e-mail address, country and payment details. Creem processes them as an independent
+controller for payment, invoicing and tax; [Creem's privacy policy](https://www.creem.io/privacy)
+applies.
+
+For each purchase, Creem passes me your name, e-mail address, the product bought and the
+license key, but not your payment details. I use them to provide the license and to
+answer your requests. The legal basis is performance of the contract (Art. 6(1)(b) GDPR).
+I delete the data when the license ends and no statutory retention obligations remain.
+
+## License check {#license-check-en}
+
+If you have entered a license key on a device running Dashboard Assistant, the device
+asks my license server (`license.dashboardassistant.org`, on my own server in Germany)
+once a day whether the key is valid. Without a license key, the device makes no contact.
+
+What is sent is the license key and a code for the device. The code is derived on the
+device from its identifier and cannot be traced back to it; it only tells one device from
+another. For technical reasons, the device's IP address also reaches the server.
+
+The license server stores a checksum of the key (not the key itself), the device's code
+and the time of the first check. To check the license and limit it to the agreed number
+of devices, it passes the key and the device's code to Creem. The IP address is kept in
+the server's access logs for at most 14 days, only to fend off abuse.
+
+The legal basis is performance of the license agreement (Art. 6(1)(b) GDPR), and for the
+access logs my legitimate interest in secure operation (Art. 6(1)(f) GDPR). I delete the
+data about a device when the license ends or is moved to another device.
 
 ## Your rights
 

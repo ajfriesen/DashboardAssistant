@@ -151,3 +151,16 @@ params:
   # A post's tags in the right-hand column, above its table of contents.
   toc:
     displayTags: true
+  # What the sponsor page sells (content/sponsor.md, the terms in
+  # content/legal/terms.md), printed with {{< license "<key>" >}}. The checkout
+  # links are Creem payment links, one per product; portal is Creem's customer
+  # portal, where a yearly license is cancelled. `devices` must match the
+  # products' activation limit in Creem.
+  license:
+    yearly: "€TODO"
+    lifetime: "€TODO"
+    devices: 2
+    checkoutYearly: https://www.creem.io/payment/TODO
+    checkoutLifetime: https://www.creem.io/payment/TODO
+    portal: https://www.creem.io/my-orders/login
+    support: andrej@dashboardassistant.org

@@ -14,6 +14,17 @@ The goal with this license is to be as permissive as possible, while protecting 
 
 If you're using DashboardAssistant for any noncommercial purpose, you enjoy nearly all freedoms that come with an open source license, including the ability to view, modify, and redistribute DashboardAssistant's source code.
 
+## What needs a license? {#what-needs-a-license}
+
+Almost nothing. Everything Dashboard Assistant does is free for noncommercial use under
+the PolyForm Noncommercial license, except a few licensed features, which need a
+license key. Today that is the voice assistant on the device. The code for them lives in
+the `licensed/` folder of the repository and is not covered by PolyForm: you can read it,
+but not use, change or redistribute it without a license.
+
+A license is how you [sponsor the project](/sponsor/): see there for what it unlocks and
+what it costs, and the [license terms](/legal/terms/) for the details.
+
 ## Can I fork DashboardAssistant?
 
 Yes, as long as your intended use is noncommercial, you're free to fork, modify and redistribute DashboardAssistant under the same license terms.
