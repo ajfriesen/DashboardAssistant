@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>Dashboard Assistant — Sponsor</title>
+  <script src="/i18n.js"></script>
   <style>
     :root { color-scheme: dark; }
     * { box-sizing: border-box; }
@@ -76,53 +77,37 @@
 <body>
   <div class="heart" aria-hidden="true">❤️</div>
 
-  <h1>Keep Dashboard Assistant alive</h1>
-  <p>
-    Dashboard Assistant is built and maintained by <b>one person, in the open</b>.
-    Sponsoring pays for test hardware, image hosting and the CI that ships every
-    release — and the hours to fix bugs and build the next feature. If this put
-    your dashboard on the wall, <b>a small monthly amount keeps it moving.</b>
-  </p>
+  <h1 data-i18n="sponsor.title"></h1>
+  <p data-i18n-html="sponsor.body"></p>
 
   <div class="qr">
     <!-- QR encodes https://github.com/sponsors/ajfriesen (generated with
          `qrencode -l M`). Regenerate if the sponsor URL changes. -->
-    <img alt="QR code linking to GitHub Sponsors for Dashboard Assistant"
+    <img data-i18n-alt="sponsor.qr_alt"
          src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMYAAADGAQMAAACzVW0eAAAABlBMVEUAAAD///+l2Z/dAAAAAnRSTlP//8i138cAAAAJcEhZcwAACxIAAAsSAdLdfvwAAAFOSURBVFiF7ZfNrQMhDIQtUQAl0bpL2gKQeJ4ZWOXl72ofgpII9uMwwR7jtfVp2I98JZfFaMtbTLpbX1jbqEFGSGzxBVntGpxXIaExVvF4Lcf8slaMhOrZIb8gmYbJKka0CjINv095kErokkjA83nyTyY5I4THrvam7uSRa8zO0vKQj3XIHWoEGdXFTx6kE8iM0jIR85i7SmAJguGUTItQeBniLMnOx1piXoJII8+y4cY4vilBjBbZ8v/XnWwSnogjVDIyDRuXJYhUd5wlSRSbVYWgdZJq542BXaou+WRb1nVpyCLHJdmEvQlscamns0IEqm07Y+1WvW1vZxON055AL3u9EuR+y+HVoS3HP+lkKAenXnF4wPdZpxOG1xV2/ok7E2sQRZj2xQn3VYjsUNMrL+9miUSFWb2Jsfd8zMRUQpcw+0wtp1kV8mn8yDfyB4+OmSz1AK+RAAAAAElFTkSuQmCC">
-    <span class="cap">Scan to sponsor on GitHub</span>
+    <span class="cap" data-i18n="sponsor.qr_caption"></span>
     <span class="url">github.com/sponsors/ajfriesen</span>
   </div>
 
-  <p class="hint">Tap 🏠 Home on the bar below to return to your dashboard.</p>
+  <p class="hint" data-i18n="sponsor.home_hint"></p>
 
-  <button id="infoOpen" class="infobtn" type="button" aria-label="Device information"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 11v6"/><circle cx="12" cy="7.5" r="0.6" fill="currentColor"/></svg></button>
+  <button id="infoOpen" class="infobtn" type="button" data-i18n-aria="info.open"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 11v6"/><circle cx="12" cy="7.5" r="0.6" fill="currentColor"/></svg></button>
 
   <div id="infoPanel" class="panel hidden">
-    <button id="infoClose" class="infobtn" type="button" aria-label="Close">✕</button>
-    <h2>Device</h2>
+    <button id="infoClose" class="infobtn" type="button" data-i18n-aria="info.close">✕</button>
+    <h2 data-i18n="info.title"></h2>
     <dl id="infoRows" class="info"></dl>
     <p id="infoMsg" class="hint"></p>
-    <p class="hint">
-      Read-only. This device is configured from Home Assistant or a seed file,
-      never from this screen.
-    </p>
+    <p class="hint" data-i18n="info.read_only"></p>
   </div>
 
   <script>
     const $ = (id) => document.getElementById(id);
 
+    // Each label is the string info.<field>.
     const INFO_FIELDS = [
-      ["name", "Name"],
-      ["hostname", "Hostname"],
-      ["mac", "MAC address"],
-      ["ip", "IP address"],
-      ["machine_id", "Machine ID"],
-      ["node_id", "Device ID"],
-      ["model", "Model"],
-      ["serial", "Serial"],
-      ["version", "Version"],
-      ["ha_url", "Home Assistant URL"],
-      ["api_url", "Integration URL"],
+      "name", "hostname", "mac", "ip", "machine_id", "node_id",
+      "model", "serial", "version", "ha_url", "api_url",
     ];
 
     async function loadInfo() {
@@ -131,17 +116,17 @@
       $("infoMsg").textContent = "";
       try {
         const d = await (await fetch("/api/info")).json();
-        for (const [k, label] of INFO_FIELDS) {
+        for (const k of INFO_FIELDS) {
           const row = document.createElement("div");
           const dt = document.createElement("dt");
-          dt.textContent = label;
+          dt.textContent = t("info." + k);
           const dd = document.createElement("dd");
           dd.textContent = d[k] || "—";
           row.append(dt, dd);
           box.appendChild(row);
         }
       } catch (e) {
-        $("infoMsg").textContent = "Could not load info: " + e.message;
+        $("infoMsg").textContent = t("info.load_failed", { error: e.message });
       }
     }
 
