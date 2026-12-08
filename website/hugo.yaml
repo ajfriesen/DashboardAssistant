@@ -160,7 +160,7 @@ params:
     yearly: "60 €"
     lifetime: "360 €"
     devices: 2
-    checkoutYearly: ""   # until the store is approved: an email to support
+    checkoutYearly: ""   # until the store is approved: the shop-opening page
     checkoutLifetime: ""
     portal: https://www.creem.io/my-orders/login
     support: andrej@dashboardassistant.org
