@@ -30,13 +30,15 @@
 
     # Board profiles (firmware, GPU, kernel bits) for the Raspberry Pi target.
     #
-    # Held at the last revision with linux-rpi stable_20260911 (6.18.50). Its
-    # successor, stable_20261127 (6.18.65), leaves the Pi 5's Wi-Fi unable to
-    # associate: ASSOC-REJECT status_code=16 on every attempt, then NetworkManager
-    # gives up with "no secrets" (raspberrypi/linux#7823). Bench-tested: 6.18.50
-    # joins the Bench Wi-Fi, 6.18.65 never does. Unpin once #7823 is fixed and a
-    # newer revision passes `just hw-test`.
-    nixos-hardware.url = "github:NixOS/nixos-hardware/30d48a0ec6035f8140d0125af274f0de95f1e9b5";
+    # Held at the last revision before linux-rpi stable_20261127 (6.18.65), which
+    # leaves the Pi 5's Wi-Fi unable to associate: ASSOC-REJECT status_code=16 on
+    # every attempt, then NetworkManager gives up with "no secrets"
+    # (raspberrypi/linux#7823). On the bench 6.18.50 joins the Bench Wi-Fi and
+    # 6.18.65 never does. This revision carries 6.18.60 (stable_20261103), which
+    # predates every brcmfmac change of November, and the fix that lets the Pi
+    # kernel build against nixpkgs' newer kernel headers, which 6.18.50's revision
+    # lacks. Unpin once #7823 is fixed and a newer revision passes `just hw-test`.
+    nixos-hardware.url = "github:NixOS/nixos-hardware/ec39df522f291a1da3bee80d3ff67d99c57a17b0";
 
     # The Home Assistant integration the website's screenshots are taken with
     # (tests/screenshots.nix). Pinned to a release tag, so the screenshots show
