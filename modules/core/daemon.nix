@@ -75,7 +75,7 @@ let
     # godbus + yaml.v3 + go-qrcode + golang.org/x/*. Recompute after changing go.mod/go.sum
     # by setting this to a bogus hash (e.g. sha256-AAAA…) and reading the
     # expected hash from the build failure.
-    vendorHash = "sha256-EQwxG4yfpnnZ4w2eXVz6DQVthw95aIF+9OmwDX43V+s=";
+    vendorHash = "sha256-4EClsedIUzFr9RWThHxJczkTbqMZbMHxf6merVGwEi0=";
 
     # go mod vendor copies the licensed module in as well. Keep it out of the
     # vendored dependencies, so vendorHash changes with go.mod and not with

@@ -17,12 +17,17 @@ import bench_ha as ha
 # --------------------------------------------------------------------------- #
 
 
-def zeroconf_flow(handler=ha.DOMAIN, source="zeroconf", flow_id="abc"):
+def zeroconf_flow(
+    handler=ha.DOMAIN, source="zeroconf", flow_id="abc", unique_id=None
+):
+    context = {"source": source}
+    if unique_id is not None:
+        context["unique_id"] = unique_id
     return {
         "flow_id": flow_id,
         "handler": handler,
         "step_id": "confirm",
-        "context": {"source": source},
+        "context": context,
     }
 
 
@@ -55,6 +60,26 @@ def test_our_flow_is_found_among_other_integrations():
     flows = [zeroconf_flow(handler="hue"), zeroconf_flow(flow_id="ours")]
     found = ha.unprompted_flow(flows)
     assert found is not None and found["flow_id"] == "ours"
+
+
+def test_another_devices_discovery_is_not_the_device_under_test():
+    """The bench network is somebody's home network, and a second device on it
+    (a VM, a kiosk on the wall) raises a discovery flow too. Stepping that one
+    pairs the wrong device, or fails on its closed pairing window and blames
+    the image. The integration keys its flow on the device's node id, so that
+    is what picks ours."""
+    flows = [
+        zeroconf_flow(flow_id="theirs", unique_id="da_other"),
+        zeroconf_flow(flow_id="ours", unique_id="da_bench"),
+    ]
+    found = ha.unprompted_flow(flows, node_id="da_bench")
+    assert found is not None and found["flow_id"] == "ours"
+
+
+def test_a_flow_not_yet_keyed_to_a_device_is_not_taken_for_ours():
+    """Before identify answers, the flow has no unique id. That is not a match:
+    it could be any device."""
+    assert ha.unprompted_flow([zeroconf_flow()], node_id="da_bench") is None
 
 
 def test_every_unprompted_source_is_a_source_home_assistant_knows():

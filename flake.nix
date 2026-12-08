@@ -29,14 +29,23 @@
     disko.inputs.nixpkgs.follows = "nixpkgs-unstable";
 
     # Board profiles (firmware, GPU, kernel bits) for the Raspberry Pi target.
-    nixos-hardware.url = "github:NixOS/nixos-hardware";
+    #
+    # Held at the last revision before linux-rpi stable_20261127 (6.18.65), which
+    # leaves the Pi 5's Wi-Fi unable to associate: ASSOC-REJECT status_code=16 on
+    # every attempt, then NetworkManager gives up with "no secrets"
+    # (raspberrypi/linux#7823). On the bench 6.18.50 joins the Bench Wi-Fi and
+    # 6.18.65 never does. This revision carries 6.18.60 (stable_20261103), which
+    # predates every brcmfmac change of November, and the fix that lets the Pi
+    # kernel build against nixpkgs' newer kernel headers, which 6.18.50's revision
+    # lacks. Unpin once #7823 is fixed and a newer revision passes `just hw-test`.
+    nixos-hardware.url = "github:NixOS/nixos-hardware/ec39df522f291a1da3bee80d3ff67d99c57a17b0";
 
     # The Home Assistant integration the website's screenshots are taken with
     # (tests/screenshots.nix). Pinned to a release tag, so the screenshots show
     # what a user installs; move the tag when a new release should be pictured.
     # Nothing in an image depends on it.
     dashboard-assistant-integration = {
-      url = "github:ajfriesen/dashboard-assistant-integration/v1.2.2";
+      url = "github:ajfriesen/dashboard-assistant-integration/v1.2.3";
       flake = false;
     };
   };

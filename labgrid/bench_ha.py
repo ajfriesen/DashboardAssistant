@@ -100,18 +100,28 @@ UNPROMPTED_SOURCES = frozenset(
 )
 
 
-def unprompted_flow(flows, domain=DOMAIN):
+def unprompted_flow(flows, domain=DOMAIN, node_id=None):
     """The discovery flow for `domain` that appeared on its own, or None.
 
     `flows` is what `config_entries/flow/progress` returns. A bench Home
     Assistant on a real network segment discovers printers and speakers too, so
     the handler is matched as well as the source.
+
+    And other Dashboard Assistants: a VM or a kiosk on the same network raises
+    its own flow, and stepping that one fails on its closed pairing window. So
+    with `node_id` given, only the flow keyed to that device counts. The
+    integration sets the flow's unique id to the node id once identify answers;
+    a flow without one yet could be any device and is waited out.
     """
     for flow in flows:
         if flow.get("handler") != domain:
             continue
-        if (flow.get("context") or {}).get("source") in UNPROMPTED_SOURCES:
-            return flow
+        context = flow.get("context") or {}
+        if context.get("source") not in UNPROMPTED_SOURCES:
+            continue
+        if node_id is not None and context.get("unique_id") != node_id:
+            continue
+        return flow
     return None
 
 
@@ -766,16 +776,17 @@ def install_integration(client, version=None):
 Pairing = collections.namedtuple("Pairing", "flow entry_id device entities address")
 
 
-def wait_for_unprompted_flow(client, timeout=DISCOVERY_TIMEOUT):
-    """Wait for Home Assistant to raise a discovery flow on its own.
+def wait_for_unprompted_flow(client, node_id, timeout=DISCOVERY_TIMEOUT):
+    """Wait for Home Assistant to raise a discovery flow for `node_id` on its own.
 
     Nothing here starts a flow, and that is the assertion: the product's claim
     is that a freshly flashed device ends up in Home Assistant with nobody
     typing anything, so the flow has to already be there when we look.
     """
     return wait_until(
-        lambda: unprompted_flow(client.flows_in_progress()),
-        f"an unprompted discovery flow for {DOMAIN}. The device advertises over "
+        lambda: unprompted_flow(client.flows_in_progress(), node_id=node_id),
+        f"an unprompted discovery flow for {DOMAIN} keyed to {node_id}. The "
+        "device advertises over "
         "mDNS (test_first_boot.py::test_mdns_advertisement says whether it "
         "still does) and Home Assistant browses for it, so if that assertion "
         "passed and this one did not, the Home Assistant side is where to look",
