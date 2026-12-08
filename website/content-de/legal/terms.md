@@ -3,8 +3,7 @@ title: Lizenzbedingungen
 weight: 3
 ---
 
-<!-- DRAFT: have this reviewed by a lawyer before the store goes live. Prices,
-     the number of devices and the checkout links are in hugo.yaml
+<!-- Prices, the number of devices and the checkout links are in hugo.yaml
      (params.license). -->
 
 Stand: Dezember 2026
