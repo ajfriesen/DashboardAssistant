@@ -6,4 +6,4 @@ sidebar:
   exclude: true
 ---
 
-This page is now [Remote access (VNC)](../about/use-cases.md#remote-access), part of Use cases under About.
+This page is now [Remote desktop](../about/use-cases.md#remote-access), part of Use cases under About.

@@ -34,9 +34,9 @@ weight: 1
   Verbindung des Geräts.
 - Aus, bis du ihn in Home Assistant einschaltest, und er braucht ein Mikrofon.
 
-**Fernzugriff** – siehe [Fernzugriff (VNC)](use-cases.md#remote-access).
+**Remotedesktop** – siehe [Remotedesktop](use-cases.md#remote-access).
 
-- Schalte von Home Assistant aus einen VNC-Server ein, um das Dashboard von deinem
+- Schalte von Home Assistant aus den Remotedesktop ein, um das Dashboard von deinem
   Computer aus zu bedienen, zum Beispiel um dich bei Google Kalender anzumelden.
 - Nur verschlüsselt, mit einem neuen Passwort für jede Sitzung. Er schließt sich nach
   einer Zeitspanne von selbst, und solange er läuft, zeigt der Bildschirm eine Markierung.
@@ -87,19 +87,19 @@ Gerät zu drücken. Es erscheint als ein einzelnes Gerät mit diesen Entitäten:
 | Bildschirmschoner-Helligkeit | `number` | Helligkeit des Panels, solange der Bildschirmschoner läuft, 0–100 %; 0 (der Standard) lässt die Helligkeit, wie sie ist |
 | Screenshot | `button` + `image` | Die aktuelle Webansicht auf Abruf aufnehmen; die neueste Aufnahme erscheint als Bild, das du zum Vergrößern anklicken kannst |
 | Seite | `select` | Zu einer deiner Seiten springen (die Liste bearbeitest du unter **Konfigurieren**, siehe [Home-Assistant-Integration](../getting-started.md#pages)) |
-| Next / Previous page | `button` | Durch die Dashboard-URLs blättern |
+| Nächste Seite / Vorherige Seite | `button` | Durch die Dashboard-URLs blättern |
 | Seite neu laden | `button` | Die aktuelle Seite neu laden, zum Beispiel nachdem du ein Dashboard bearbeitet hast. Passiert von selbst, wenn der Home-Assistant-Benutzer des Geräts Administrator wird oder es nicht mehr ist, damit die Admin-Bereiche erscheinen oder verschwinden |
 | Audioausgabe | `select` | Auf welcher Ausgabe das Gerät spielt (HDMI, Kopfhörerbuchse, ein USB-Lautsprecher): Sendspin und Ton vom Dashboard gleichermaßen. Nur bei Builds mit Audio-Stack |
 | Audioeingang | `select` | Von welchem Mikrofon das Gerät aufnimmt (ein USB-Mikrofon, eine Freisprecheinrichtung), für einen Sprachassistenten. Nicht verfügbar, bis eines eingesteckt ist. Nur bei Builds mit Audio-Stack |
 | Sendspin-Player | `switch` | Den Multiroom-Audio-Player des Geräts ein-/ausschalten; trägt ein `status`-Attribut. Nur bei Builds mit Audio-Stack |
 | Sprachassistent | `switch` | Den Sprachassistenten ein-/ausschalten. Aus, bis er eingeschaltet wird. Nur bei Builds mit Audio-Stack |
 | Assist satellite | `assist_satellite` | Das Gerät in Assist von Home Assistant: sein Zustand (wartet, hört zu, verarbeitet, antwortet) und das Aktivierungswort, auf das es hört (Okay Nabu, Hey Jarvis, Alexa) |
-| Assistant / Finished speaking detection | `select` | Welche Assist-Pipeline antwortet und wie lange eine Pause eine Anfrage beendet: die eigenen Einstellungen von Home Assistant für einen Sprachsatelliten |
+| Assistent / Erkennung, wann du fertig gesprochen hast | `select` | Welche Assist-Pipeline antwortet und wie lange eine Pause eine Anfrage beendet: die eigenen Einstellungen von Home Assistant für einen Sprachsatelliten |
 | Empfindlichkeit des Aktivierungsworts | `select` | Etwas, mäßig oder sehr empfindlich: empfindlicher erkennt das Aktivierungswort leichter und wacht öfter versehentlich auf |
-| VNC | `switch` | Den Fernzugriff über VNC starten oder stoppen. Solange er läuft, tragen die Attribute die Adresse, den Benutzernamen, das Passwort dieser Sitzung und den Zeitpunkt, zu dem er sich schließt |
-| VNC-Zeitlimit | `number` | Minuten, bis VNC sich selbst ausschaltet, 0–240; bei 0 bleibt es an, bis du es ausschaltest |
-| Charge start / Charge stop | `number` | Akkustand in Prozent, unter dem das Laden beginnt und bei dem es aufhört, für ein Gerät, das immer am Strom hängt. Zeigt, was der Akku tatsächlich übernommen hat, und folgt einer Änderung im BIOS. Nur, wenn der Akku das unterstützt (zum Beispiel Laptops und Tablets von ThinkPad, Dell und ASUS); manche haben nur einen Stopp-Wert |
-| Reboot / Shut down | `button` | Das Gerät neu starten oder herunterfahren |
+| Remotedesktop | `switch` | Den Remotedesktop (VNC) starten oder stoppen. Solange er läuft, tragen die Attribute die Adresse, den Benutzernamen, das Passwort dieser Sitzung und den Zeitpunkt, zu dem er sich schließt |
+| Remotedesktop-Zeitlimit | `number` | Minuten, bis der Remotedesktop sich selbst ausschaltet, 0–240; bei 0 bleibt er an, bis du ihn ausschaltest |
+| Ladestart / Ladestopp | `number` | Akkustand in Prozent, unter dem das Laden beginnt und bei dem es aufhört, für ein Gerät, das immer am Strom hängt. Zeigt, was der Akku tatsächlich übernommen hat, und folgt einer Änderung im BIOS. Nur, wenn der Akku das unterstützt (zum Beispiel Laptops und Tablets von ThinkPad, Dell und ASUS); manche haben nur einen Stopp-Wert |
+| Neu starten / Herunterfahren | `button` | Das Gerät neu starten oder herunterfahren |
 | Rollback | `button` | Die vorherige System-Generation starten. Wird abgelehnt, wenn es nur eine gibt |
 | Werksreset | `button` | Die Kopplung, die Einstellungen und das WLAN vergessen, neu starten und den Eintrag entfernen. Siehe [Wiederherstellung](use-cases.md#recovery) |
 | Systemupdate | `update` | Installierte Version gegenüber dem neuesten Release, mit Installation per Fingertipp |
@@ -108,15 +108,15 @@ Gerät zu drücken. Es erscheint als ein einzelnes Gerät mit diesen Entitäten:
 
 | Entität | Typ | Hinweise |
 |---|---|---|
-| Battery / Battery charging | `sensor` / `binary_sensor` | Nur wenn das Gerät einen Akku hat |
+| Akku / Akku lädt | `sensor` / `binary_sensor` | Nur wenn das Gerät einen Akku hat |
 | Temperatur | `sensor` | CPU-/Board-Temperatur, wenn es einen Temperatursensor gibt |
 | CPU-Auslastung | `sensor` | |
-| Memory total / used | `sensor` | |
-| Storage total / used | `sensor` | |
+| Arbeitsspeicher gesamt / belegt | `sensor` | |
+| Speicherplatz gesamt / belegt | `sensor` | |
 | Generationen | `sensor` | Anzahl der startbaren NixOS-Generationen |
-| Seconds since last touch | `sensor` | Für Anwesenheits- und Leerlauf-Automationen |
+| Letzte Berührung | `sensor` | Für Anwesenheits- und Leerlauf-Automationen |
 | Hostname | `sensor` | Geräteinfo / Diagnose |
 | IP-Adresse | `sensor` | Geräteinfo / Diagnose |
 | Betriebszeit | `sensor` | Geräteinfo / Diagnose |
 | Modell | `sensor` | Geräteinfo / Diagnose |
-| Serial | `sensor` | Geräteinfo / Diagnose |
+| Seriennummer | `sensor` | Geräteinfo / Diagnose |

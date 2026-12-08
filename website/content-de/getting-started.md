@@ -275,7 +275,7 @@ Deine Firewall muss diese Verbindungen zwischen den beiden Segmenten durchlassen
 | Home Assistant | Gerät | TCP 8081, 8443 | Kopplung und Steuerung |
 | Gerät | Home Assistant | TCP 8123 (oder dein Home-Assistant-Port) | Das Dashboard |
 | Music Assistant | Gerät | TCP 8928 | Multiroom-Audio, falls du es nutzt |
-| dein Computer | Gerät | TCP 5900 | [VNC](about/use-cases.md#remote-access), solange es an ist |
+| dein Computer | Gerät | TCP 5900 | [Remotedesktop](about/use-cases.md#remote-access) (VNC), solange er an ist |
 
 Das Gerät öffnet Home Assistant unter der URL, die Home Assistant ihm bei der
 Kopplung übergibt: seiner lokalen URL aus **Einstellungen → System → Netzwerk**.

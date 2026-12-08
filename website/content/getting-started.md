@@ -259,7 +259,7 @@ Your firewall has to let these connections through between the two segments:
 | Home Assistant | device | TCP 8081, 8443 | Pairing and control |
 | device | Home Assistant | TCP 8123 (or your Home Assistant port) | The dashboard |
 | Music Assistant | device | TCP 8928 | Multi-room audio, if you use it |
-| your computer | device | TCP 5900 | [VNC](about/use-cases.md#remote-access), while it is on |
+| your computer | device | TCP 5900 | [Remote desktop](about/use-cases.md#remote-access) (VNC), while it is on |
 
 The device opens Home Assistant at the URL Home Assistant hands it when they
 pair: its local URL from **Settings → System → Network**. If that is a
