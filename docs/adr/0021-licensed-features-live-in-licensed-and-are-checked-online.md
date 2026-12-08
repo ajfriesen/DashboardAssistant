@@ -46,7 +46,6 @@ Home Assistant sets the key with `POST /api/ha/license {"key": "…"}`, over TLS
 - The integration has a place to enter the key (Configure → License) and a License sensor.
 - The privacy policy has to say that a device with a license key sends the key and a hash of its machine-id to the license server once a day.
 - Voice has been on `main` under PolyForm since #161 and #164. It was never released, but anyone who copied it then keeps PolyForm's rights to that copy.
-- `licensed/LICENSE.md` is a draft and has to be read by a lawyer before a release ships it.
 
 ## Considered Options
 

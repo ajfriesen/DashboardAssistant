@@ -1,7 +1,5 @@
 # Dashboard Assistant Licensed Features License
 
-> **Draft.** Have this text reviewed by a lawyer before it ships in a release.
-
 Copyright 2026 Andrej Friesen. All rights reserved.
 
 This license covers everything in the `licensed/` folder of the Dashboard
