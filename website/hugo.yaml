@@ -157,8 +157,8 @@ params:
   # portal, where a yearly license is cancelled. `devices` must match the
   # products' activation limit in Creem.
   license:
-    yearly: "€TODO"
-    lifetime: "€TODO"
+    yearly: "60 €"
+    lifetime: "360 €"
     devices: 2
     checkoutYearly: https://www.creem.io/payment/TODO
     checkoutLifetime: https://www.creem.io/payment/TODO
