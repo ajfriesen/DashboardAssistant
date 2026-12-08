@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -169,9 +170,21 @@ const testVoiceWakeWords = `[
   {"id": "alexa", "phrase": "Alexa", "languages": ["en"]}
 ]`
 
-// newTestVoice is a Voice on a build that ships it, with temp state, the
-// agent's sockets in dir and a fake systemd unit.
+// licensedTo is a license check that says what lic says.
+func licensedTo(lic *atomic.Bool) func() bool { return lic.Load }
+
+// licensed is a license check that always says yes.
+func licensed() bool { return true }
+
+// newTestVoice is a Voice on a build that ships it, licensed, with temp state,
+// the agent's sockets in dir and a fake systemd unit.
 func newTestVoice(t *testing.T) (*Voice, *fakeUnit, string) {
+	t.Helper()
+	return newTestVoiceLicensed(t, licensed)
+}
+
+// newTestVoiceLicensed is newTestVoice with the license check up to licensed.
+func newTestVoiceLicensed(t *testing.T, licensed func() bool) (*Voice, *fakeUnit, string) {
 	t.Helper()
 	tempState(t)
 	dir := shortTempDir(t)
@@ -185,9 +198,7 @@ func newTestVoice(t *testing.T) (*Voice, *fakeUnit, string) {
 	t.Setenv("DASHBOARD_ASSISTANT_VOICE_SOCKET", filepath.Join(dir, "wyoming.sock"))
 	t.Setenv("DASHBOARD_ASSISTANT_VOICE_CONTROL", filepath.Join(dir, "control.sock"))
 	u := &fakeUnit{}
-	v := NewVoice()
-	v.setUnit = u.set
-	v.unitState = u.state
+	v := newVoice(u.set, u.state, licensed)
 	return v, u, dir
 }
 
@@ -245,7 +256,7 @@ func TestVoiceIsOffByDefault(t *testing.T) {
 func TestVoiceOnlyOnBuildsThatShipIt(t *testing.T) {
 	tempState(t)
 	t.Setenv("DASHBOARD_ASSISTANT_VOICE", "")
-	v := NewVoice()
+	v := NewVoice(licensed)
 	h := voiceHub(v)
 	if h.snapshot().Voice != nil {
 		t.Fatal("a build without voice has a voice section")
@@ -279,7 +290,7 @@ func TestVoiceSwitchStartsTheAgentAndIsKept(t *testing.T) {
 	if len(u.calls) != 1 || !u.calls[0] {
 		t.Fatalf("unit calls %v, want one start", u.calls)
 	}
-	if !NewVoice().On() {
+	if !NewVoice(licensed).On() {
 		t.Fatal("the choice did not survive a restart")
 	}
 }
@@ -304,7 +315,7 @@ func TestVoiceSettingsChangeWhileOff(t *testing.T) {
 	if string(env) != "DA_VOICE_WAKE_WORD=alexa\nDA_VOICE_SENSITIVITY=-0.1\n" {
 		t.Fatalf("agent settings %q", env)
 	}
-	again := NewVoice()
+	again := NewVoice(licensed)
 	if again.Snapshot().WakeWord != "alexa" || again.Snapshot().Sensitivity != -0.1 {
 		t.Fatal("the settings did not survive a restart")
 	}
@@ -338,7 +349,7 @@ func TestVoiceStateFollowsTheAgent(t *testing.T) {
 	v, _, dir := newTestVoice(t)
 	agent := startFakeVoiceAgent(t, dir)
 	woke := make(chan struct{}, 1)
-	v.onListening = func() { woke <- struct{}{} }
+	v.SetOnListening(func() { woke <- struct{}{} })
 	go v.Watch()
 	if err := v.Set(true); err != nil {
 		t.Fatal(err)
@@ -374,7 +385,7 @@ func TestVoiceSwitchedOffByAFactoryReset(t *testing.T) {
 	if err := clearProvisioningState(); err != nil {
 		t.Fatal(err)
 	}
-	if s := NewVoice().Snapshot(); s.On || s.WakeWord != "okay_nabu" {
+	if s := NewVoice(licensed).Snapshot(); s.On || s.WakeWord != "okay_nabu" {
 		t.Fatalf("after a factory reset: %+v", s)
 	}
 	if _, err := os.Stat(voiceEnvFile); !os.IsNotExist(err) {
@@ -580,5 +591,67 @@ func TestVoiceSwitchedOffClosesTheTunnelEvenIfTheUnitKeepsRunning(t *testing.T) 
 	}
 	if s := v.Snapshot().State; s == "off" {
 		t.Fatal("reported off while the agent is still running")
+	}
+}
+
+// --- the license (licensed/license, docs/adr/0021)
+
+func TestVoiceNeedsALicense(t *testing.T) {
+	lic := &atomic.Bool{}
+	v, u, _ := newTestVoiceLicensed(t, licensedTo(lic))
+	h := voiceHub(v)
+	rec := voicePost(h, "tok", `{"on": true}`)
+	if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "license") {
+		t.Fatalf("POST on without a license = %d %s, want 403 about the license", rec.Code, rec.Body)
+	}
+	if len(u.calls) != 0 || v.On() {
+		t.Fatalf("switched on without a license: on=%v unit calls %v", v.On(), u.calls)
+	}
+	if got := v.Snapshot(); got.Licensed {
+		t.Fatalf("snapshot says licensed: %+v", got)
+	}
+	// The settings that do not record anything can still be made, so a
+	// device is ready when the license comes.
+	if rec := voicePost(h, "tok", `{"wake_word": "alexa"}`); rec.Code != http.StatusOK {
+		t.Fatalf("POST wake_word without a license = %d %s", rec.Code, rec.Body)
+	}
+}
+
+func TestVoiceStopsWhenTheLicenseGoesAndComesBackWithIt(t *testing.T) {
+	lic := &atomic.Bool{}
+	lic.Store(true)
+	v, u, _ := newTestVoiceLicensed(t, licensedTo(lic))
+	if err := v.Set(true); err != nil {
+		t.Fatal(err)
+	}
+	lic.Store(false)
+	v.LicenseChanged()
+	if u.active {
+		t.Fatal("the agent kept running after the license went")
+	}
+	if s := v.Snapshot(); s.State != "unlicensed" || !s.On || s.Licensed {
+		t.Fatalf("snapshot after the license went: %+v", s)
+	}
+	if _, code, err := v.OpenTunnel(); err == nil || code != http.StatusForbidden {
+		t.Fatalf("tunnel without a license: code %d err %v, want 403", code, err)
+	}
+	lic.Store(true)
+	v.LicenseChanged()
+	if !u.active {
+		t.Fatal("the agent did not come back with the license")
+	}
+}
+
+func TestVoiceIsNotStartedAtBootWithoutALicense(t *testing.T) {
+	lic := &atomic.Bool{}
+	lic.Store(true)
+	v, u, _ := newTestVoiceLicensed(t, licensedTo(lic))
+	if err := v.Set(true); err != nil {
+		t.Fatal(err)
+	}
+	lic.Store(false)
+	v.Reconcile()
+	if last := u.calls[len(u.calls)-1]; last || u.active {
+		t.Fatalf("Reconcile without a license: unit calls %v, want a stop last", u.calls)
 	}
 }

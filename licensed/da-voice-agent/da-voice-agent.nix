@@ -1,3 +1,6 @@
+# Copyright 2026 Andrej Friesen. All rights reserved.
+# Not covered by the PolyForm Noncommercial license: see licensed/LICENSE.md.
+#
 # da-voice-agent: the device's voice assistant (see main.go and
 # docs/adr/0018). Go without cgo and without dependencies outside the
 # standard library.

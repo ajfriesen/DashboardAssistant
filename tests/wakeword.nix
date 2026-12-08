@@ -1,4 +1,4 @@
-# da-wakeword (packages/da-wakeword/) against real audio. Not a VM test: it
+# da-wakeword (licensed/da-wakeword/) against real audio. Not a VM test: it
 # runs the binary on files.
 #
 # - Every shipped model loads, and manifests of an unknown version (and the
@@ -10,7 +10,7 @@
 #   once, and only by its own model. The clips are generated here with Piper
 #   from one pinned multi-speaker voice, with Piper's noise turned off so the
 #   same text always gives the same audio. Recorded clips committed as
-#   packages/da-wakeword/testdata/<wake_word_id>-*.wav count as positives too.
+#   licensed/da-wakeword/testdata/<wake_word_id>-*.wav count as positives too.
 # - Negatives: speech without a wake word (including near misses like "Alex"
 #   and "Jarvis Cocker"), music, silence and noise give no detection at all,
 #   as do recorded clips committed as testdata/negative-*.wav.
@@ -19,10 +19,10 @@
 # fires after it has seen a second of audio.
 { pkgs, ... }:
 let
-  da-wakeword = pkgs.callPackage ../packages/da-wakeword/da-wakeword.nix { };
+  da-wakeword = pkgs.callPackage ../licensed/da-wakeword/da-wakeword.nix { };
   models = "${da-wakeword}/${da-wakeword.modelsDir}";
 
-  pymicro-features = pkgs.python3Packages.callPackage ../packages/da-wakeword/pymicro-features.nix {
+  pymicro-features = pkgs.python3Packages.callPackage ../licensed/da-wakeword/pymicro-features.nix {
     src = da-wakeword.pymicro-features-src;
   };
   python = pkgs.python3.withPackages (_: [ pymicro-features ]);
@@ -142,7 +142,7 @@ pkgs.runCommand "wakeword"
 
     echo "== recorded clips"
     shopt -s nullglob
-    for f in ${../packages/da-wakeword/testdata}/*.wav; do
+    for f in ${../licensed/da-wakeword/testdata}/*.wav; do
       name=$(basename "$f" .wav)
       pcm "$f" > clip.pcm
       case "$name" in

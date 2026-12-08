@@ -51,6 +51,8 @@ The screen itself becomes something you can see and control from your automation
 
 DashboardAssistant is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE.md) (SPDX: `PolyForm-Noncommercial-1.0.0`) - free to use, modify, and redistribute for any noncommercial purpose.
 
+The exception is the [`licensed/`](licensed/) folder, which holds the features that need a license key (the voice assistant). It is under its own license, [`licensed/LICENSE.md`](licensed/LICENSE.md), not PolyForm: you may read it and run it unchanged with a license key, but not change it or remove the license check.
+
 See the [License FAQ](https://dashboardassistant.org/license-faq) for what that means in practice, or reach out at andrej@dashboardassistant.org.
 
 ## Author

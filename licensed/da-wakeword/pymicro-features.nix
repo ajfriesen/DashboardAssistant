@@ -1,3 +1,6 @@
+# Copyright 2026 Andrej Friesen. All rights reserved.
+# Not covered by the PolyForm Noncommercial license: see licensed/LICENSE.md.
+#
 # pymicro-features: the Open Home Foundation's Python binding of TensorFlow's
 # microfrontend, which Home Assistant's own wake word stack (pymicro-wakeword,
 # wyoming-microwakeword) computes its features with. Not in nixpkgs; packaged

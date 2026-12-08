@@ -1,4 +1,4 @@
-# VM test for the voice overlay (packages/da-voice-overlay, ADR 0019): a
+# VM test for the voice overlay (licensed/da-voice-overlay, ADR 0019): a
 # layer-shell surface over the whole screen that shows the voice assistant's
 # avatar while a request is under way.
 #
@@ -24,10 +24,10 @@
   ...
 }:
 let
-  overlay = pkgs.callPackage ../packages/da-voice-overlay/da-voice-overlay.nix { };
+  overlay = pkgs.callPackage ../licensed/da-voice-overlay/da-voice-overlay.nix { };
   touchscreen = import ./touchscreen.nix { inherit pkgs; };
 
-  # The agent's control protocol (packages/da-voice-agent/agent.go, ServeControl)
+  # The agent's control protocol (licensed/da-voice-agent/agent.go, ServeControl)
   # with a state the test sets: "watch" streams `state <s>` from
   # /run/fake-agent/state, and every other command is logged and answered ok.
   fakeAgent = pkgs.writers.writePython3 "fake-voice-agent" { } ''

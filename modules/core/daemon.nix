@@ -4,7 +4,7 @@
 # stable identity in the `networkmanager` group, write access to the shared state
 # dir, and a scoped grant to restart the kiosk. See kiosk.nix for the launcher
 # that polls /api/state, and default.nix for the shared `dashboard` group.
-{ config, pkgs, ... }:
+{ config, lib, pkgs, ... }:
 let
   # Root helper that rolls the system profile back to a given generation and
   # reboots into it. Driven by the daemon over systemd (StartUnit) via the scoped
@@ -59,12 +59,35 @@ let
   dashboard-assistant-api = pkgs.buildGoModule {
     pname = "dashboard-assistant-api";
     version = "0.1.0";
-    src = ../../daemon;
+    # The daemon and the licensed code it imports (licensed/go.mod, through a
+    # replace in daemon/go.mod), but not licensed/'s other packages.
+    src = lib.fileset.toSource {
+      root = ../..;
+      fileset = lib.fileset.unions [
+        ../../daemon
+        ../../licensed/go.mod
+        ../../licensed/voice
+        ../../licensed/license
+      ];
+    };
+    modRoot = "daemon";
 
     # godbus + yaml.v3 + go-qrcode + golang.org/x/*. Recompute after changing go.mod/go.sum
     # by setting this to a bogus hash (e.g. sha256-AAAA…) and reading the
     # expected hash from the build failure.
-    vendorHash = "sha256-CCLm8TQhPFQphd1Mo1OMsczLQRqFMF99/LcpKqWZIpk=";
+    vendorHash = "sha256-4EClsedIUzFr9RWThHxJczkTbqMZbMHxf6merVGwEi0=";
+
+    # go mod vendor copies the licensed module in as well. Keep it out of the
+    # vendored dependencies, so vendorHash changes with go.mod and not with
+    # every change to licensed/, and put the current copy back for the build.
+    overrideModAttrs = _: {
+      preBuild = "";
+      postBuild = "rm -rf vendor/dashboard-assistant-licensed";
+    };
+    preBuild = ''
+      chmod u+w vendor
+      cp -r ../licensed vendor/dashboard-assistant-licensed
+    '';
 
     # The tests check zone names against the system zoneinfo (zoneinfoDir in
     # daemon/config.go), which the build sandbox has none of.

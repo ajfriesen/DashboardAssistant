@@ -258,8 +258,8 @@
 
         # da-wakeword (the voice assistant's wake word detector) and its
         # models, likewise (`nix build .#da-wakeword`).
-        da-wakeword = pkgs.callPackage ./packages/da-wakeword/da-wakeword.nix { };
-        da-voice-agent = pkgs.callPackage ./packages/da-voice-agent/da-voice-agent.nix { };
+        da-wakeword = pkgs.callPackage ./licensed/da-wakeword/da-wakeword.nix { };
+        da-voice-agent = pkgs.callPackage ./licensed/da-voice-agent/da-voice-agent.nix { };
 
         # Raspberry Pi SD-card images, cross-built *from this x86 host*: the
         # aarch64 system compiles under binfmt while disko's image-builder VM
@@ -311,6 +311,25 @@
         # pymicro-features, wake words are detected and nothing else is.
         wakeword = import ./tests/wakeword.nix { inherit pkgs; };
         voice-overlay = import ./tests/voice-overlay.nix { inherit pkgs version; };
+
+        # The Go tests of licensed/ (the license check and the voice
+        # assistant's state), which the daemon's build does not run.
+        licensed = pkgs.buildGoModule {
+          pname = "licensed-tests";
+          inherit version;
+          src = lib.fileset.toSource {
+            root = ./licensed;
+            fileset = lib.fileset.unions [
+              ./licensed/go.mod
+              ./licensed/go.sum
+              ./licensed/voice
+              ./licensed/license
+            ];
+          };
+          # circl (ML-DSA). Recompute after changing licensed/go.mod.
+          vendorHash = "sha256-SVRkYirpKYG6BbcRIDD8Xz9bwhJkLTkPROGUaMVH9cM=";
+          installPhase = "touch $out";
+        };
         voice = import ./tests/voice.nix {
           inherit pkgs version;
           # The shipped x86 configuration with voice switched off: every board

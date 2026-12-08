@@ -1,363 +1,50 @@
 package main
 
 import (
-	"bufio"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"log"
-	"net"
 	"net/http"
 	"os"
-	"slices"
-	"strconv"
 	"strings"
-	"sync"
 	"time"
+
+	"dashboard-assistant-licensed/voice"
 )
 
-// Voice is the voice assistant app (modules/core/voice.nix, docs/adr/0018) as
-// Home Assistant sees it: a switch, the wake word and its sensitivity, the
-// agent's live state, and the Wyoming tunnel to the agent.
-//
-// Like Sendspin, on/off is StartUnit/StopUnit of a unit no target wants, and
-// the choice is kept here and applied by Reconcile at daemon start. The wake
-// word and sensitivity are kept here too, so they can be changed while the
-// agent is off: the agent reads them from voiceEnvFile when it starts, and is
-// told over its control socket when it is running.
-//
-// The daemon never opens the microphone. The tunnel copies bytes between Home
-// Assistant's connection and the agent's Wyoming socket, and nothing else.
-type Voice struct {
-	mu          sync.Mutex
-	available   bool
-	on          bool
-	wakeWord    string
-	sensitivity float64
-	wakeWords   []VoiceWakeWord
-	defaultWake string
-	agentState  string   // from the agent's control socket; "" while not connected
-	tunnel      net.Conn // the agent's side of the open tunnel, nil when there is none
-	stopFailed  bool     // systemd refused the last stop, so the agent may still be running
-	observer    func()
-
-	// Called when the agent starts listening, to wake the display. Set by the
-	// hub.
-	onListening func()
-
-	// systemd, replaceable in tests.
-	setUnit   func(on bool) error
-	unitState func() (string, error)
-
-	socket, control string
-}
-
-// VoiceWakeWord is one wake word the build ships, as voice.nix lists it.
-type VoiceWakeWord struct {
-	ID        string   `json:"id"`
-	Phrase    string   `json:"phrase"`
-	Languages []string `json:"languages"`
-}
-
-// voiceState is the snapshot's voice section.
-type voiceState struct {
-	On          bool            `json:"on"`
-	State       string          `json:"state"`
-	WakeWord    string          `json:"wake_word"`
-	WakeWords   []VoiceWakeWord `json:"wake_words"`
-	Sensitivity float64         `json:"sensitivity"`
-}
-
-// voiceUnit must match modules/core/voice.nix and its polkit rule.
-const voiceUnit = "da-voice-agent.service"
-
-// maxVoiceSensitivity bounds the offset to the wake word model's cutoff, as
-// da-wakeword's --cutoff-offset does.
-const maxVoiceSensitivity = 0.5
-
-var (
-	errVoiceUnavailable = errors.New("the voice assistant is not part of this build")
-	errBadRequest       = errors.New("bad request")
-)
-
-type voiceSettings struct {
-	On          bool    `json:"on"`
-	WakeWord    string  `json:"wake_word"`
-	Sensitivity float64 `json:"sensitivity"`
-}
+// Voice is the voice assistant app. It lives in licensed/voice, under its own
+// license (licensed/LICENSE.md); this file only wires it to the daemon and
+// serves it on the device API (docs/adr/0018).
+type Voice = voice.Voice
 
 // NewVoice reads what the build ships from the environment voice.nix sets on
-// the daemon, and the settings kept from before. Everything is off on a fresh
-// device: a microphone is never on because of a default.
-func NewVoice() *Voice {
-	v := &Voice{
-		available:   os.Getenv("DASHBOARD_ASSISTANT_VOICE") == "1",
-		defaultWake: os.Getenv("DASHBOARD_ASSISTANT_VOICE_DEFAULT_WAKE_WORD"),
-		socket:      envOr("DASHBOARD_ASSISTANT_VOICE_SOCKET", "/run/da-voice/wyoming.sock"),
-		control:     envOr("DASHBOARD_ASSISTANT_VOICE_CONTROL", "/run/da-voice/control.sock"),
-		setUnit:     func(on bool) error { return setUnitActive(voiceUnit, on) },
-		unitState:   func() (string, error) { return unitActiveState(voiceUnit) },
-	}
-	if !v.available {
-		return v
-	}
-	if b, err := os.ReadFile(os.Getenv("DASHBOARD_ASSISTANT_VOICE_WAKE_WORDS")); err != nil {
-		log.Printf("voice: wake words: %v", err)
-	} else if err := json.Unmarshal(b, &v.wakeWords); err != nil {
-		log.Printf("voice: wake words: %v", err)
-	}
-	v.wakeWord = v.defaultWake
-
-	var s voiceSettings
-	if b, err := os.ReadFile(voiceFile); err == nil {
-		if err := json.Unmarshal(b, &s); err != nil {
-			log.Printf("voice: %s: %v", voiceFile, err)
-		}
-	}
-	v.on = s.On
-	// A wake word a newer build no longer ships falls back to the default.
-	if v.hasWakeWord(s.WakeWord) {
-		v.wakeWord = s.WakeWord
-	}
-	if s.Sensitivity >= -maxVoiceSensitivity && s.Sensitivity <= maxVoiceSensitivity {
-		v.sensitivity = s.Sensitivity
-	}
-	return v
+// the daemon.
+// licensed is the license check (licensed/license): whether the device's
+// license covers the voice assistant.
+func NewVoice(licensed func() bool) *Voice {
+	return newVoice(
+		func(on bool) error { return setUnitActive(voice.Unit, on) },
+		func() (string, error) { return unitActiveState(voice.Unit) },
+		licensed,
+	)
 }
 
-func (v *Voice) hasWakeWord(id string) bool {
-	return slices.ContainsFunc(v.wakeWords, func(w VoiceWakeWord) bool { return w.ID == id })
-}
-
-// SetObserver registers a callback fired (outside the lock) after any change.
-func (v *Voice) SetObserver(f func()) {
-	v.mu.Lock()
-	v.observer = f
-	v.mu.Unlock()
-}
-
-func (v *Voice) notify() {
-	v.mu.Lock()
-	obs := v.observer
-	v.mu.Unlock()
-	if obs != nil {
-		obs()
-	}
-}
-
-// Available reports whether this build ships the voice assistant.
-func (v *Voice) Available() bool { return v.available }
-
-// On reports the switch.
-func (v *Voice) On() bool {
-	v.mu.Lock()
-	defer v.mu.Unlock()
-	return v.on
-}
-
-// Snapshot is the snapshot's voice section.
-func (v *Voice) Snapshot() voiceState {
-	v.mu.Lock()
-	s := voiceState{
-		On:          v.on,
-		WakeWord:    v.wakeWord,
-		WakeWords:   slices.Clone(v.wakeWords),
-		Sensitivity: v.sensitivity,
-		State:       v.agentState,
-	}
-	stopFailed := v.stopFailed
-	v.mu.Unlock()
-	if s.WakeWords == nil {
-		s.WakeWords = []VoiceWakeWord{}
-	}
-	switch {
-	case !s.On && stopFailed:
-		// Switched off, but systemd refused to stop the agent: not "off" while
-		// it may still be recording.
-		s.State = "error"
-	case !s.On:
-		s.State = "off"
-	case s.State == "":
-		// Starting, or not running: the agent has not said yet.
-		s.State = "idle"
-		if unit, err := v.unitState(); err == nil && unit == "failed" {
-			s.State = "error"
-		}
-	}
-	return s
-}
-
-// Set starts or stops the agent and keeps the choice. The choice is kept even
-// if systemd refuses, as for Sendspin, and the error still goes back.
-//
-// Switching off closes an open tunnel whatever systemd says, so the
-// microphone stops reaching Home Assistant even if the agent keeps running.
-func (v *Voice) Set(on bool) error {
-	if !v.available {
-		return errVoiceUnavailable
-	}
-	err := v.setUnit(on)
-	v.mu.Lock()
-	v.on = on
-	v.stopFailed = !on && err != nil
-	var tunnel net.Conn
-	if !on {
-		v.agentState = ""
-		tunnel = v.tunnel
-	}
-	v.mu.Unlock()
-	if tunnel != nil {
-		tunnel.Close()
-	}
-	v.save()
-	v.notify()
-	return err
-}
-
-// SetWakeWord picks one of the wake words the build ships.
-func (v *Voice) SetWakeWord(id string) error {
-	if !v.hasWakeWord(id) {
-		return fmt.Errorf("%w: no wake word %q", errBadRequest, id)
-	}
-	v.mu.Lock()
-	v.wakeWord = id
-	v.mu.Unlock()
-	v.save()
-	v.tell("wake-word " + id)
-	v.notify()
-	return nil
-}
-
-// SetSensitivity sets the offset to the wake word model's probability cutoff.
-func (v *Voice) SetSensitivity(s float64) error {
-	if s < -maxVoiceSensitivity || s > maxVoiceSensitivity {
-		return fmt.Errorf("%w: sensitivity must be between -%v and %v", errBadRequest, maxVoiceSensitivity, maxVoiceSensitivity)
-	}
-	v.mu.Lock()
-	v.sensitivity = s
-	v.mu.Unlock()
-	v.save()
-	v.tell("sensitivity " + strconv.FormatFloat(s, 'f', -1, 64))
-	v.notify()
-	return nil
-}
-
-// Reconcile applies the kept on/off at daemon start; nothing else starts the
-// agent.
-func (v *Voice) Reconcile() {
-	if !v.available {
-		return
-	}
-	if err := v.setUnit(v.On()); err != nil {
-		log.Printf("voice: reconcile: %v", err)
-	}
-}
-
-// save keeps the settings for the daemon (voiceFile) and for the agent's next
-// start (voiceEnvFile, its EnvironmentFile). Best-effort, like saveSendspin.
-func (v *Voice) save() {
-	v.mu.Lock()
-	s := voiceSettings{On: v.on, WakeWord: v.wakeWord, Sensitivity: v.sensitivity}
-	v.mu.Unlock()
-	b, _ := json.Marshal(s)
-	if err := writeAtomic(voiceFile, append(b, '\n'), 0o644); err != nil {
-		log.Printf("voice: save: %v", err)
-	}
-	env := fmt.Sprintf("DA_VOICE_WAKE_WORD=%s\nDA_VOICE_SENSITIVITY=%s\n", s.WakeWord, strconv.FormatFloat(s.Sensitivity, 'f', -1, 64))
-	if err := writeAtomic(voiceEnvFile, []byte(env), 0o644); err != nil {
-		log.Printf("voice: save: %v", err)
-	}
-}
-
-// tell sends a command to the running agent. Not running is fine: it reads the
-// settings when it starts.
-func (v *Voice) tell(cmd string) {
-	if !v.On() {
-		return
-	}
-	c, err := net.DialTimeout("unix", v.control, time.Second)
-	if err != nil {
-		return
-	}
-	defer c.Close()
-	c.SetDeadline(time.Now().Add(5 * time.Second))
-	fmt.Fprintln(c, cmd)
-	reply, err := bufio.NewReader(c).ReadString('\n')
-	if err != nil {
-		log.Printf("voice: %s: %v", cmd, err)
-	} else if msg, ok := strings.CutPrefix(strings.TrimSpace(reply), "error "); ok {
-		log.Printf("voice: %s: %s", cmd, msg)
-	}
-}
-
-// Watch follows the agent's state for as long as the daemon runs: Home
-// Assistant shows it, and listening wakes the display.
-func (v *Voice) Watch() {
-	if !v.available {
-		return
-	}
-	for {
-		if v.On() {
-			v.watchOnce()
-		}
-		time.Sleep(time.Second)
-	}
-}
-
-func (v *Voice) watchOnce() {
-	c, err := net.DialTimeout("unix", v.control, time.Second)
-	if err != nil {
-		return
-	}
-	defer c.Close()
-	fmt.Fprintln(c, "watch")
-	sc := bufio.NewScanner(c)
-	for sc.Scan() {
-		state, ok := strings.CutPrefix(sc.Text(), "state ")
-		if !ok {
-			continue
-		}
-		v.mu.Lock()
-		changed := v.agentState != state
-		v.agentState = state
-		wake := v.onListening
-		v.mu.Unlock()
-		if state == "listening" && wake != nil {
-			wake()
-		}
-		if changed {
-			v.notify()
-		}
-	}
-	v.mu.Lock()
-	v.agentState = ""
-	v.mu.Unlock()
-	v.notify()
-}
-
-// openTunnel claims the one tunnel there may be and dials the agent.
-func (v *Voice) openTunnel() (net.Conn, int, error) {
-	v.mu.Lock()
-	defer v.mu.Unlock()
-	switch {
-	case !v.on:
-		return nil, http.StatusServiceUnavailable, errors.New("the voice assistant is switched off")
-	case v.tunnel != nil:
-		return nil, http.StatusConflict, errors.New("a voice tunnel is already open")
-	}
-	agent, err := net.DialTimeout("unix", v.socket, 2*time.Second)
-	if err != nil {
-		return nil, http.StatusServiceUnavailable, fmt.Errorf("the voice agent is not reachable: %w", err)
-	}
-	v.tunnel = agent
-	return agent, 0, nil
-}
-
-func (v *Voice) closeTunnel() {
-	v.mu.Lock()
-	v.tunnel = nil
-	v.mu.Unlock()
+// newVoice is NewVoice with systemd replaceable, for tests.
+func newVoice(setUnit func(bool) error, unitState func() (string, error), licensed func() bool) *Voice {
+	return voice.New(voice.Config{
+		Available:     os.Getenv("DASHBOARD_ASSISTANT_VOICE") == "1",
+		DefaultWake:   os.Getenv("DASHBOARD_ASSISTANT_VOICE_DEFAULT_WAKE_WORD"),
+		WakeWordsFile: os.Getenv("DASHBOARD_ASSISTANT_VOICE_WAKE_WORDS"),
+		Socket:        envOr("DASHBOARD_ASSISTANT_VOICE_SOCKET", "/run/da-voice/wyoming.sock"),
+		Control:       envOr("DASHBOARD_ASSISTANT_VOICE_CONTROL", "/run/da-voice/control.sock"),
+		SettingsFile:  voiceFile,
+		EnvFile:       voiceEnvFile,
+		SetUnit:       setUnit,
+		UnitState:     unitState,
+		WriteFile:     writeAtomic,
+		Licensed:      licensed,
+	})
 }
 
 // handleVoice: POST changes the settings ({"on"}, {"wake_word"},
@@ -366,7 +53,7 @@ func (v *Voice) closeTunnel() {
 // agent (docs/adr/0018).
 func (h *HAHub) handleVoice(w http.ResponseWriter, r *http.Request) {
 	if h.voice == nil || !h.voice.Available() {
-		http.Error(w, errVoiceUnavailable.Error(), http.StatusNotFound)
+		http.Error(w, voice.ErrUnavailable.Error(), http.StatusNotFound)
 		return
 	}
 	if r.Method == http.MethodGet {
@@ -395,12 +82,12 @@ func (h *HAHub) handleVoice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Check everything before changing anything.
-	if req.WakeWord != nil && !h.voice.hasWakeWord(*req.WakeWord) {
+	if req.WakeWord != nil && !h.voice.HasWakeWord(*req.WakeWord) {
 		http.Error(w, fmt.Sprintf("no wake word %q", *req.WakeWord), http.StatusBadRequest)
 		return
 	}
-	if s := req.Sensitivity; s != nil && (*s < -maxVoiceSensitivity || *s > maxVoiceSensitivity) {
-		http.Error(w, fmt.Sprintf("sensitivity must be between -%v and %v", maxVoiceSensitivity, maxVoiceSensitivity), http.StatusBadRequest)
+	if s := req.Sensitivity; s != nil && (*s < -voice.MaxSensitivity || *s > voice.MaxSensitivity) {
+		http.Error(w, fmt.Sprintf("sensitivity must be between -%v and %v", voice.MaxSensitivity, voice.MaxSensitivity), http.StatusBadRequest)
 		return
 	}
 	if req.WakeWord != nil {
@@ -410,7 +97,10 @@ func (h *HAHub) handleVoice(w http.ResponseWriter, r *http.Request) {
 		h.voice.SetSensitivity(*req.Sensitivity)
 	}
 	if req.On != nil {
-		if err := h.voice.Set(*req.On); err != nil {
+		if err := h.voice.Set(*req.On); errors.Is(err, voice.ErrNotLicensed) {
+			http.Error(w, err.Error(), http.StatusForbidden)
+			return
+		} else if err != nil {
 			writeErr(w, err)
 			return
 		}
@@ -449,12 +139,12 @@ func (h *HAHub) handleVoiceTunnel(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "this connection cannot be upgraded", http.StatusInternalServerError)
 		return
 	}
-	agent, code, err := h.voice.openTunnel()
+	agent, code, err := h.voice.OpenTunnel()
 	if err != nil {
 		http.Error(w, err.Error(), code)
 		return
 	}
-	defer h.voice.closeTunnel()
+	defer h.voice.CloseTunnel()
 	defer agent.Close()
 
 	conn, rw, err := hj.Hijack()

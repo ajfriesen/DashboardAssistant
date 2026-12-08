@@ -36,6 +36,28 @@ _Avoid_: ESP, seed drop zone (in prose)
 A hardware target the OS is built for: `x86_64`, `rpi4` or `rpi5`.
 _Avoid_: arch, board token, platform
 
+### Licensing
+
+**Licensed feature**:
+A feature that needs a license key on the device, such as the voice assistant. Its code lives in `licensed/`, under `licensed/LICENSE.md` rather than PolyForm (ADR 0021).
+_Avoid_: premium, pro, paid feature, enterprise
+
+**License key**:
+What the owner buys and Home Assistant sets on a device to unlock licensed features.
+_Avoid_: bare "key", license file, sponsor token
+
+**License server**:
+The service a device with a license key asks, once a day, which features the key unlocks on it.
+_Avoid_: activation server, licensing backend
+
+**Grant**:
+The license server's signed answer: the features a license key unlocks on one device, and until when. Kept on the device, so it outlasts a few weeks without the license server.
+_Avoid_: license (for the answer), token, entitlement
+
+**Trial**:
+There is none: no free trial in the store and no published trial key, which would give every newly flashed card a new trial. A grant's `trial` field is never set.
+_Avoid_: demo, test key, trial token
+
 ### Getting a device onto Home Assistant
 
 **Seed file**:

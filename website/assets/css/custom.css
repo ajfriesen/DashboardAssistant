@@ -614,3 +614,37 @@ button.da-btn {
 .hextra-nav-container .hextra-language-switcher:lang(de) > div::after {
   content: "DE";
 }
+
+/* --------------------------------------------------------------------------
+   Pricing (sponsor.md): `<div class="da-pricing">` around one `<div
+   class="da-price">` per tier, side by side where there is room.
+   -------------------------------------------------------------------------- */
+.da-pricing {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 1.25rem;
+  margin-top: 1.5rem;
+}
+
+.da-price {
+  padding: 1.25rem 1.5rem 1.5rem;
+  border: 1px solid var(--da-border);
+  border-radius: 1rem;
+}
+
+.da-price h3 {
+  margin-top: 0 !important;
+}
+
+.da-price .da-price__amount {
+  margin-top: 0.25rem;
+  font-size: 2rem;
+  font-weight: 700;
+  color: var(--da-text);
+}
+
+.da-price .da-price__amount span {
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--da-text-muted);
+}

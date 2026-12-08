@@ -1,3 +1,6 @@
+// Copyright 2026 Andrej Friesen. All rights reserved.
+// Not covered by the PolyForm Noncommercial license: see licensed/LICENSE.md.
+
 // da-wakeword: microWakeWord detection for Linux, on a pipe.
 //
 //   da-wakeword --model okay_nabu.json [--model …] [--cutoff-offset <float>]

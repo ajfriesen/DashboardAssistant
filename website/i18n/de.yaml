@@ -1,6 +1,6 @@
 # Strings for the German site. Menu entries are looked up by their identifier
 # in hugo.yaml; anything not here falls back to Hextra's own translations.
-copyright: "© 2026 Andrej Friesen · [Impressum](/de/legal/impressum/) · [Datenschutz](/de/legal/datenschutz/) · [Newsletter](/de/newsletter/)"
+copyright: "© 2026 Andrej Friesen · [Impressum](/de/legal/impressum/) · [Datenschutz](/de/legal/datenschutz/) · [Lizenzbedingungen](/de/legal/terms/) · [Newsletter](/de/newsletter/)"
 news: Neuigkeiten
 gettingStarted: Erste Schritte
 about: Über

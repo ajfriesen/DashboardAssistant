@@ -17,6 +17,20 @@ Die Lizenz soll so freizügig wie möglich sein und Dashboard Assistant zugleich
 
 Wenn du Dashboard Assistant für einen nicht-kommerziellen Zweck nutzt, hast du fast alle Freiheiten einer Open-Source-Lizenz: Du darfst den Quellcode von Dashboard Assistant einsehen, verändern und weitergeben.
 
+## Brauche ich eine Lizenz? {#what-needs-a-license}
+
+Nein. Alles, was Dashboard Assistant heute kann, ist für nicht kommerzielle Nutzung
+unter der PolyForm-Noncommercial-Lizenz kostenlos und bleibt es auch.
+
+Mit einer Lizenz [unterstützt du das Projekt](/de/sponsor/): Sie sorgt dafür, dass
+Dashboard Assistant weiterentwickelt und gepflegt werden kann, mit Updates, der
+Update-Infrastruktur und Bugfixes. Als Dankeschön schaltet sie Funktionen für
+Unterstützer frei, heute den Sprachassistenten auf dem Gerät.
+
+Der Code dieser Funktionen liegt im Ordner `licensed/` des Repositorys und steht nicht
+unter PolyForm: Du kannst ihn lesen, aber ohne Lizenz nicht nutzen, ändern oder
+weitergeben. Die Einzelheiten stehen in den [Lizenzbedingungen](/de/legal/terms/).
+
 ## Darf ich Dashboard Assistant forken? {#can-i-fork-dashboardassistant}
 
 Ja. Solange deine Nutzung nicht-kommerziell ist, darfst du Dashboard Assistant unter denselben Lizenzbedingungen forken, verändern und weitergeben.
