@@ -186,6 +186,27 @@ in
   # (and config.txt disables the Pi 5's outright with `[pi5] enable_uart=0`).
   boot.kernelParams = [ "console=tty0" ];
 
+  # Goes with the nixos-hardware pin in flake.nix (raspberrypi/linux#7823) and
+  # leaves with it. The pinned linux-rpi 6.18.60 cannot build its tools against
+  # nixpkgs' kernel headers (`unknown type name '__u128'`) without upstream
+  # 10a47fb6. nixos-hardware applies that as `kernelPatches.tools_128bit_types`
+  # when nixpkgs has it, but nixpkgs removed the patch once its own kernels
+  # carried the fix (NixOS/nixpkgs#592284). Provide it again under that name.
+  nixpkgs.overlays = [
+    (final: prev: {
+      kernelPatches = prev.kernelPatches // {
+        tools_128bit_types = rec {
+          name = "tools-add-128-bit-integer-types-for-aarch64";
+          patch = final.fetchpatch {
+            name = name + ".patch";
+            url = "https://github.com/torvalds/linux/commit/10a47fb67340bca274276faf855d7d460afd9a7a.patch";
+            hash = "sha256-w6ZnvodW2kS3bqtZVvVN5qDt1Zc7fJvnywki3MBsER0=";
+          };
+        };
+      };
+    })
+  ];
+
   # Broad Wi-Fi / device firmware, plus the Pi's own firmware blobs.
   hardware.enableRedistributableFirmware = true;
 }
