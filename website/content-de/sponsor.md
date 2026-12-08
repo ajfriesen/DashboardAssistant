@@ -98,8 +98,7 @@ Server. Mehr dazu in der [Datenschutzerklärung](legal/datenschutz.md#license-ch
   Um sie auf ein anderes zu übertragen, schreib mir eine E-Mail, dann gebe ich einen
   Platz frei.
 - **Fragen, eine Erstattung oder ein verlorener Schlüssel:** schreib an
-  [{{< license "support" >}}](mailto:{{< license "support" >}}). Ich antworte
-  innerhalb von drei Werktagen.
+  [{{< license "support" >}}](mailto:{{< license "support" >}}).
 
 ## Eine Lizenz ist gerade nicht drin? {#not-in-a-position-to-buy-a-license}
 

@@ -89,7 +89,6 @@ renewal. I will tell you by email beforehand, and you can cancel until then.
 ## 10. Contact and governing law {#contact-and-governing-law}
 
 Questions and support: [{{< license "support" >}}](mailto:{{< license "support" >}}).
-I answer within three working days.
 
 German law applies. If you are a consumer, the mandatory consumer protection rules of
 the country where you habitually reside remain unaffected.
