@@ -930,8 +930,8 @@ func (h *HAHub) handlePage(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &req) {
 		return
 	}
-	// Navigating replaces the page the overlay lives on, so take the saver down
-	// properly (bar back, HA told) rather than leave its state stale.
+	// A page pushed while a saver shows is meant to be seen, so the saver goes
+	// (bar back, HA told).
 	if err := h.scr.Stop(); err != nil {
 		log.Printf("ha: stop screensaver for page change: %v", err)
 	}

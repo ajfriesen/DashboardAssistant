@@ -28,12 +28,14 @@ const (
 
 // Screensaver shows a full-screen saver over the kiosk after an idle timeout, or
 // on demand from HA. Like Zoom it can't reach the browser itself, so it writes
-// "start <name>" / "stop" to a FIFO and an agent in the Sway session overlays the
-// saver on the live page over CDP (see kiosk.nix). An overlay rather than a
-// navigation, so waking the screen doesn't reload the dashboard.
+// "start <name>" / "stop" to a FIFO and an agent in the Sway session opens the
+// saver in a browser window of its own (see kiosk.nix, ADR 0022). A window of
+// its own, so the dashboard underneath isn't touched and waking doesn't reload
+// it. A touch on the saver reaches its page, which stops it on a tap through
+// /api/screensaver/stop.
 //
 // The chosen saver, timeout and brightness are persisted; whether one is
-// showing is not — a session restart drops the overlay, and the agent reports
+// showing is not — a session restart closes the window, and the agent reports
 // "saver off" on start.
 type Screensaver struct {
 	mu         sync.Mutex
@@ -185,7 +187,7 @@ func (s *Screensaver) Reset() {
 	s.undim()
 }
 
-// ReportOff records that the overlay is gone without driving the FIFO — the
+// ReportOff records that the saver is gone without driving the FIFO — the
 // session restarted and took it with it.
 func (s *Screensaver) ReportOff() {
 	s.mu.Lock()
@@ -336,4 +338,33 @@ func (s *server) handleScreensaverPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	serveEmbedded(w, screensaverDir+"/"+name+".html")
+}
+
+// handleScreensaverStop serves POST /api/screensaver/stop: the saver page asks
+// to go away, on a tap or a swipe up from the bottom edge (ADR 0022).
+func handleScreensaverStop(s *Screensaver) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			w.Header().Set("Allow", http.MethodPost)
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		if err := s.Stop(); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+}
+
+// handleScreensaverScript serves /screensaver.js, the touch handling every
+// saver page loads (web/screensaver.js).
+func handleScreensaverScript(w http.ResponseWriter, r *http.Request) {
+	b, err := webFS.ReadFile("web/screensaver.js")
+	if err != nil {
+		http.Error(w, "not found", http.StatusNotFound)
+		return
+	}
+	w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+	_, _ = w.Write(b)
 }
