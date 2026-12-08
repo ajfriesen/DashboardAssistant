@@ -1,3 +1,6 @@
+# Copyright 2026 Andrej Friesen. All rights reserved.
+# Not covered by the PolyForm Noncommercial license: see licensed/LICENSE.md.
+#
 # da-voice-overlay: the voice assistant's avatar, on the Sway overlay layer
 # while a request is under way (ADR 0019). Python and GTK3 with
 # gtk-layer-shell, the stack the image already ships for vboard and Waybar.

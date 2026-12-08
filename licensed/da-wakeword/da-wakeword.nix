@@ -1,5 +1,8 @@
+# Copyright 2026 Andrej Friesen. All rights reserved.
+# Not covered by the PolyForm Noncommercial license: see licensed/LICENSE.md.
+#
 # da-wakeword: microWakeWord wake word detection on a pipe (see main.cpp), and
-# the wake word models the voice assistant ships (modules/core/voice.nix).
+# the wake word models the voice assistant ships (licensed/voice.nix).
 #
 # Inference runs on TensorFlow Lite Micro, the runtime ESPHome uses for the same
 # models on an ESP32. Full TensorFlow Lite is in nixpkgs but marked broken

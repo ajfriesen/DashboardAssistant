@@ -1,6 +1,9 @@
+// Copyright 2026 Andrej Friesen. All rights reserved.
+// Not covered by the PolyForm Noncommercial license: see licensed/LICENSE.md.
+
 // da-voice-agent: the device's voice assistant (docs/adr/0018).
 //
-//	da-voice-agent run [flags]   the agent itself (modules/core/voice.nix)
+//	da-voice-agent run [flags]   the agent itself (licensed/voice.nix)
 //	da-voice-agent ptt           start a request without the wake word, or end one
 //	da-voice-agent state         print the current state
 //	da-voice-agent bar           the Waybar module: one JSON line per state change

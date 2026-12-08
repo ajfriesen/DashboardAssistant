@@ -1319,7 +1319,7 @@ let
     '';
   vncModuleRef = lib.optionalString vnc.enable ''"custom/vnc", '';
 
-  # Voice assistant button (modules/core/voice.nix): a microphone whose colour
+  # Voice assistant button (licensed/voice.nix): a microphone whose colour
   # is the assistant's state, and a tap starts a request without the wake
   # word (or ends one that is listening). `da-voice-agent bar` prints one JSON
   # line per state, with an empty text while the assistant is off, which hides
@@ -1622,7 +1622,7 @@ let
     exec ${wakeAgent}
     ${lib.optionalString voice.enable ''
       # The voice assistant's avatar, on the overlay layer while a request is
-      # under way (packages/da-voice-overlay, docs/adr/0019).
+      # under way (licensed/da-voice-overlay, docs/adr/0019).
       exec ${lib.getExe voice.overlay}''}
     ${lib.optionalString vnc.enable ''
       # Runs wayvnc while Home Assistant has VNC switched on (modules/core/vnc.nix).

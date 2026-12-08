@@ -3,6 +3,8 @@
 > Copyright 2026 Andrej Friesen
 >
 > Required Notice: Copyright Andrej Friesen (https://dashboardassistant.org)
+>
+> **Exception:** everything in the `licensed/` folder is NOT covered by this license. It is under its own license, [`licensed/LICENSE.md`](licensed/LICENSE.md), which requires a license key and forbids removing or getting around the license check.
 
 # PolyForm Noncommercial License 1.0.0
 

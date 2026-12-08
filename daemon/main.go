@@ -13,6 +13,7 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"embed"
 	"encoding/json"
 	"fmt"
@@ -115,8 +116,13 @@ func main() {
 	hub.SetRegion(region)
 	hub.SetBar(NewBar())
 	hub.SetAudio(NewAudio())
-	voice := NewVoice()
+	// The license check: what licensed/ features this device may use. It asks
+	// the license server only once a key is set.
+	lic := NewLicense()
+	voice := NewVoice(func() bool { return lic.Has("voice") })
 	hub.SetVoice(voice)
+	hub.SetLicense(lic)
+	go lic.Run(context.Background())
 	// Its unit has no install target either: apply the kept on/off, then
 	// follow the agent's state for as long as the daemon runs.
 	go voice.Reconcile()
