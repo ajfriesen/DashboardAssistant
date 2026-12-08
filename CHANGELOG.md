@@ -1,5 +1,31 @@
 # Changelog
 
+## [1.5.0](https://github.com/ajfriesen/DashboardAssistant/compare/v1.4.0...v1.5.0) (2026-12-08)
+
+
+### Features
+
+* **core:** a voice assistant on the device ([#161](https://github.com/ajfriesen/DashboardAssistant/issues/161)) ([7bc652b](https://github.com/ajfriesen/DashboardAssistant/commit/7bc652ba5a278f4f6c75afb3b9bb20ad1249e4f9))
+* **core:** the device's own screens in German ([#172](https://github.com/ajfriesen/DashboardAssistant/issues/172)) ([72816cd](https://github.com/ajfriesen/DashboardAssistant/commit/72816cdc0e21ce0462035d9614d8d6229da29486))
+* **core:** the voice assistant's avatar on screen during a request ([#164](https://github.com/ajfriesen/DashboardAssistant/issues/164)) ([dca46e5](https://github.com/ajfriesen/DashboardAssistant/commit/dca46e5d6155a656433abc7a7acce62d1d31642d))
+* **core:** voice needs a license key, checked online with signed grants ([#170](https://github.com/ajfriesen/DashboardAssistant/issues/170)) ([4319355](https://github.com/ajfriesen/DashboardAssistant/commit/4319355c15b61215cf9f328923c3f12ef5e48263))
+* **website:** the buy buttons lead to Creem's checkout ([#169](https://github.com/ajfriesen/DashboardAssistant/issues/169)) ([836c9cc](https://github.com/ajfriesen/DashboardAssistant/commit/836c9cc41df4dc88fb0ac5fdf5488c9a274c7f4b))
+
+
+### Bug Fixes
+
+* **core:** one update at a time, and say why one failed ([#159](https://github.com/ajfriesen/DashboardAssistant/issues/159)) ([17d4dea](https://github.com/ajfriesen/DashboardAssistant/commit/17d4dea12ed5fa989783e7a977ca903df7e0f4d1))
+* **core:** zoom with the browser's own page zoom, so dialogs and fullscreen cards fit ([#165](https://github.com/ajfriesen/DashboardAssistant/issues/165)) ([6b75a4c](https://github.com/ajfriesen/DashboardAssistant/commit/6b75a4c7cd029f6075e18cbaea1e58a4a616ce9f))
+* **deps:** update nixpkgs, the integration and pinned software ([#166](https://github.com/ajfriesen/DashboardAssistant/issues/166)) ([ea20adf](https://github.com/ajfriesen/DashboardAssistant/commit/ea20adf52a975056981c8862017bb8a994f64a09))
+
+
+### Documentation
+
+* **website:** a thank-you page for buyers of a license ([#168](https://github.com/ajfriesen/DashboardAssistant/issues/168)) ([5640c26](https://github.com/ajfriesen/DashboardAssistant/commit/5640c26252e1c86ead7d88617768f501b0d30c16))
+* **website:** retake screenshots in a VM with just screenshots ([#154](https://github.com/ajfriesen/DashboardAssistant/issues/154)) ([83179f6](https://github.com/ajfriesen/DashboardAssistant/commit/83179f6d62078733b1e6d355680e51519b382d60))
+* **website:** sell licenses through Creem, with pricing and license terms ([#167](https://github.com/ajfriesen/DashboardAssistant/issues/167)) ([1d2b678](https://github.com/ajfriesen/DashboardAssistant/commit/1d2b678b8c5d4272073be0ea977a1efb2b9437c5))
+* **website:** the license terms are no longer marked as a draft ([#171](https://github.com/ajfriesen/DashboardAssistant/issues/171)) ([0110d30](https://github.com/ajfriesen/DashboardAssistant/commit/0110d301fe58b92a48b105727034cf7ca4741cbe))
+
 ## [1.4.0](https://github.com/ajfriesen/DashboardAssistant/compare/v1.3.1...v1.4.0) (2026-12-05)
 
 
