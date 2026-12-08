@@ -1,10 +1,20 @@
 {{- /*
 One value from params.license in hugo.yaml: a price, a checkout link, the
 number of devices a license covers. {{< license "yearly" >}}
+
+A checkout link that is still empty (the Creem store not yet approved) becomes
+an email to the support address asking for that license, so the button works
+in the meantime.
 */ -}}
 {{- $key := .Get 0 -}}
-{{- with index site.Params.license $key -}}
-  {{- . -}}
+{{- $p := site.Params.license -}}
+{{- $v := index $p $key -}}
+{{- if $v -}}
+  {{- $v -}}
+{{- else if hasPrefix $key "checkout" -}}
+  {{- $plan := lower (strings.TrimPrefix "checkout" $key) -}}
+  {{- $subject := replace (urlquery (printf "Dashboard Assistant license (%s)" $plan)) "+" "%20" -}}
+  {{- printf "mailto:%s?subject=%s" $p.support $subject | safeURL -}}
 {{- else -}}
   {{- errorf "license shortcode: no params.license.%s in hugo.yaml (%s)" $key .Position -}}
 {{- end -}}
