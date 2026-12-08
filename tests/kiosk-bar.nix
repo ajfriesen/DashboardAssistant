@@ -212,23 +212,35 @@ pkgs.testers.runNixOSTest {
     expected = 6
 
     # (name, mode, the scale Sway picks for it unrotated, persisted rotation,
-    #  scale after session start, bar layout, whether the keyboard fits)
+    #  scale after session start, bar layout, whether the keyboard fits,
+    #  the device locale)
+    #
+    # German is the longest of the bar's languages ("Zurück", "Weiter",
+    # "Fernzugriff"), so it goes on the narrowest screen that gets labels.
     #
     # The keyboard does not fit the Touch Display 2 in portrait: its 30 key
     # columns need about 516px even with the small keys, on a 480px output.
     # Logged rather than asserted until that is solved, so the case still
     # guards the bar.
     cases = [
-        ("Touch Display 2, portrait (its native orientation)", "720x1280", 2, None, 1.5, "compact", False),
-        ("Touch Display 2, rotated to landscape", "720x1280", 2, "90", 1.5, "labelled", True),
-        ("Touch Display, landscape", "800x480", 1, None, 1, "labelled", True),
-        ("1024x600 panel, rotated to portrait", "1024x600", 1, "90", 1, "compact", True),
-        ("1080p screen, landscape", "1920x1080", 1, None, 1, "labelled", True),
+        ("Touch Display 2, portrait (its native orientation)", "720x1280", 2, None, 1.5, "compact", False, None),
+        ("Touch Display 2, rotated to landscape", "720x1280", 2, "90", 1.5, "labelled", True, None),
+        ("Touch Display, landscape", "800x480", 1, None, 1, "labelled", True, None),
+        ("Touch Display, landscape, in German", "800x480", 1, None, 1, "labelled", True, "de-DE"),
+        ("1024x600 panel, rotated to portrait", "1024x600", 1, "90", 1, "compact", True, None),
+        ("1080p screen, landscape", "1920x1080", 1, None, 1, "labelled", True, None),
     ]
     pill_heights = {}
 
-    for name, mode, native, rot, scale, layout, osk_fits in cases:
+    region = "/var/lib/dashboard-assistant/region.json"
+    for name, mode, native, rot, scale, layout, osk_fits, locale in cases:
         with subtest(name):
+            if locale is None:
+                machine.succeed(f"rm -f {region}")
+            else:
+                machine.succeed(
+                    f"echo '{{\"timezone\":\"UTC\",\"locale\":\"{locale}\"}}' > {region}"
+                )
             if rot is None:
                 machine.succeed(f"rm -f {rotation}")
             else:
@@ -265,6 +277,8 @@ pkgs.testers.runNixOSTest {
                 assert "compact" in cfg, cfg
             else:
                 assert "compact" not in cfg, cfg
+            # The bar in the device's language: the German one by its name.
+            assert ("waybar-de.json" in cfg) == (locale == "de-DE"), cfg
             pill_heights[name] = got["pill_height"]
 
             # The keyboard: open it from the button's own script, let the

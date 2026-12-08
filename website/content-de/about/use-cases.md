@@ -17,7 +17,7 @@ Eine kleine Leiste gibt dir Touch-Bedienelemente, ohne den Kiosk zu verlassen:
 - **Aufwecken per Berührung** – ein Tippen auf den Bildschirm weckt das Display, wenn
   es geschlafen hat.
 
-Schalte in Home Assistant den Schalter **Button bar** aus, um die Leiste
+Schalte in Home Assistant den Schalter **Tastenleiste** aus, um die Leiste
 auszublenden und dem Dashboard den ganzen Bildschirm zu geben. Ihre Knöpfe
 verschwinden mit ihr, die Bildschirmtastatur lässt sich dann also nicht öffnen.
 
@@ -30,7 +30,7 @@ wurde, übergibt sein API-Token automatisch – es gibt also nichts einzutippen.
 kannst du:
 
 - Das **Display** ein-/ausschalten und die **Helligkeit** einstellen.
-- Den **Zoom** anpassen und den **Dark Mode** umschalten.
+- Den **Zoom** anpassen und den **Dunkler Modus** umschalten.
 - Die **Leiste** ein- oder ausblenden.
 - Das Display um 0, 90, 180 oder 270° **drehen**.
 - Den **Bildschirmschoner** jetzt zeigen, seinen Stil wählen oder einstellen, wie lange
@@ -38,7 +38,7 @@ kannst du:
   schaltet ihn ab). Ein Tippen beendet ihn. Gib ihm eine eigene **Helligkeit**, um
   das Panel zu dimmen, solange er läuft – siehe [Bildschirmschoner dimmen](#dimming-the-screen-saver).
 - Auf Abruf einen **Screenshot** der aktuellen Ansicht aufnehmen.
-- Die aktive **Seite** wechseln und unter **Configure** auf der Karte der Integration
+- Die aktive **Seite** wechseln und unter **Konfigurieren** auf der Karte der Integration
   das Dashboard und die Seiten (beliebige Websites) auswählen.
 - Den **Sendspin-Player** ein- oder ausschalten – siehe [Multiroom-Audio](#audio).
 - Das Gerät **neu starten** oder **herunterfahren**.
@@ -53,7 +53,7 @@ Die vollständige Liste der Entitäten findest du in der Referenz zur
 
 ### Bildschirmschoner dimmen {#dimming-the-screen-saver}
 
-**Screen saver brightness** legt fest, wie hell das Panel ist, solange der
+**Bildschirmschoner-Helligkeit** legt fest, wie hell das Panel ist, solange der
 Bildschirmschoner läuft. Das Gerät regelt das Panel herunter, wenn der
 Bildschirmschoner startet, und zurück auf die Helligkeit des **Display**, wenn er
 endet – durch ein Tippen oder aus Home Assistant. Bei 0, dem Standard, lässt der
@@ -98,8 +98,8 @@ Installation per Fingertipp an. Jede Version bleibt als NixOS-Generation erhalte
 Macht ein Update Ärger, kannst du also zurückrollen (siehe [Wiederherstellung](#recovery)).
 
 Das Gerät startet neu, um ein Update abzuschließen. **Beim Update von 1.3.0 oder
-älter** tut es das noch nicht von selbst: Drück **Reboot**, sobald das Update
-installiert ist. Bis dahin schlägt der Schalter **Button bar** mit einer Meldung
+älter** tut es das noch nicht von selbst: Drück **Neu starten**, sobald das Update
+installiert ist. Bis dahin schlägt der Schalter **Tastenleiste** mit einer Meldung
 fehl, die dich bittet, das Gerät neu zu starten.
 
 Das Gerät sucht stündlich nach neuen Releases. Um sofort nachzusehen, nutze in Home
@@ -170,13 +170,13 @@ Zwei Dinge solltest du wissen:
 
 Ein **eigenständiger** Music-Assistant-Server – einer, der kein Home-Assistant-Add-on
 ist – bekommt keine Seite, denn ohne Ingress gibt es nichts, womit sich das Gerät
-anmelden ließe. Füge seine URL von Hand als Seite hinzu (unter **Configure**, siehe
+anmelden ließe. Füge seine URL von Hand als Seite hinzu (unter **Konfigurieren**, siehe
 [Seiten auswählen](../getting-started.md#pages))
 und melde dich einmal am Gerät an.
 
 ### Ausschalten {#turning-it-off}
 
-Die Integration stellt einen Schalter **Sendspin player** bereit. Ausschalten stoppt
+Die Integration stellt einen Schalter **Sendspin-Player** bereit. Ausschalten stoppt
 den Player, und das Gerät verschwindet aus Music Assistant; Einschalten bringt es
 sofort zurück. Die Einstellung übersteht einen Neustart.
 
@@ -188,7 +188,7 @@ Gerät eingeschaltet ist, aber keine funktionierende Tonausgabe hat.
 
 Geräte mit mehr als einer Ausgabe, etwa HDMI plus ein USB-DAC oder ein
 Lautsprecher-HAT, spielen vielleicht auf der falschen. Wähle die richtige mit dem
-Select **Audio output** am Gerät in Home Assistant. Es listet jede Ausgabe des
+Select **Audioausgabe** am Gerät in Home Assistant. Es listet jede Ausgabe des
 Geräts auf, und ein USB-Lautsprecher erscheint dort, sobald er eingesteckt ist.
 
 Die Wahl verlegt den gesamten Ton des Geräts: Musik über Sendspin und Ton vom
@@ -196,7 +196,7 @@ Dashboard selbst, etwa TTS oder eine Media-Karte. Sie übersteht einen Neustart.
 
 ### Ein Mikrofon wählen {#picking-a-microphone}
 
-Das Select **Audio input** daneben wählt das Mikrofon, etwa ein USB-Mikrofon, eine
+Das Select **Audioeingang** daneben wählt das Mikrofon, etwa ein USB-Mikrofon, eine
 Freisprecheinrichtung oder den Eingang einer Soundkarte. Es bleibt nicht verfügbar,
 bis das Gerät eines hat, und füllt sich, sobald eines eingesteckt ist. Noch nimmt
 nichts auf dem Gerät davon auf; es ist für einen Sprachassistenten da. Wie bei der
@@ -212,27 +212,27 @@ statt das Select Audio output zu nutzen (`sendspin-cli -l` listet sie auf).
 `dashboardAssistant.sendspin.enable = false` lässt den Audio-Stack ganz aus dem Image
 heraus.
 
-## Fernzugriff (VNC) {#remote-access}
+## Remotedesktop {#remote-access}
 
 Manches ist an einem wandmontierten Touchscreen mühsam, etwa die Anmeldung bei Google
 Kalender, damit eine Kalenderseite deine Termine zeigen kann. Dafür kann das
-Dashboard einen VNC-Server starten. Du siehst seinen Bildschirm auf deinem Computer
-und benutzt deine eigene Tastatur und Maus, und alles, was du tust, passiert auf dem
+Dashboard seinen Bildschirm als Remotedesktop teilen, über VNC. Du siehst ihn auf
+deinem Computer und benutzt deine eigene Tastatur und Maus, und alles, was du tust, passiert auf dem
 Gerät.
 
-VNC ist **aus**, bis du es in Home Assistant einschaltest. Nach einer Zeitspanne
-schaltet es sich von selbst wieder aus, und nach einem Neustart des Geräts ist es
+Der Remotedesktop ist **aus**, bis du ihn in Home Assistant einschaltest. Nach einer Zeitspanne
+schaltet er sich von selbst wieder aus, und nach einem Neustart des Geräts ist er
 immer aus.
 
 ### Einschalten {#switching-it-on}
 
 Das Gerät hat in Home Assistant zwei Entitäten:
 
-- **VNC**: ein Schalter, der den Server startet und stoppt.
-- **VNC timeout**: wie viele Minuten VNC an bleibt, bevor es sich von selbst
-  schließt, standardmäßig 15. Stell 0 ein, damit VNC an bleibt, bis du es ausschaltest.
+- **Remotedesktop**: ein Schalter, der ihn startet und stoppt.
+- **Remotedesktop-Zeitlimit**: wie viele Minuten er an bleibt, bevor er sich von
+  selbst schließt, standardmäßig 15. Stell 0 ein, damit er an bleibt, bis du ihn ausschaltest.
 
-Schalte den Schalter **VNC** ein und öffne seine Details. Die Attribute zeigen
+Schalte den Schalter **Remotedesktop** ein und öffne seine Details. Die Attribute zeigen
 alles, was du zum Verbinden brauchst:
 
 | Attribut    | Was es ist                                              |
@@ -240,16 +240,16 @@ alles, was du zum Verbinden brauchst:
 | `address`   | Wohin du dich verbindest, z. B. `192.168.1.50:5900`     |
 | `username`  | Immer `dashboard`                                       |
 | `password`  | Ein neues Zufallspasswort, erzeugt für diese Sitzung    |
-| `closes_at` | Wann VNC sich selbst ausschaltet                        |
+| `closes_at` | Wann der Remotedesktop sich selbst ausschaltet          |
 
-Jedes Mal, wenn VNC eingeschaltet wird, erzeugt das Gerät ein neues Passwort. Sobald
+Jedes Mal, wenn der Remotedesktop eingeschaltet wird, erzeugt das Gerät ein neues Passwort. Sobald
 die Sitzung endet, funktioniert das alte Passwort nicht mehr. Home Assistant hält
 das Passwort aus seinem Verlauf und aus Diagnose-Downloads heraus.
 
-Solange VNC an ist, zeigt das Gerät in seiner unteren Leiste eine rote Markierung
-**● Remote access**, damit jeder davor weiß, dass der Bildschirm gerade beobachtet
-werden kann. Hast du die Leiste mit dem Schalter **Button bar** ausgeblendet, ist
-auch die Markierung ausgeblendet. Das Einschalten von VNC schaltet außerdem den Bildschirm ein und beendet
+Solange der Remotedesktop an ist, zeigt das Gerät in seiner unteren Leiste eine rote Markierung
+**● Fernzugriff**, damit jeder davor weiß, dass der Bildschirm gerade beobachtet
+werden kann. Hast du die Leiste mit dem Schalter **Tastenleiste** ausgeblendet, ist
+auch die Markierung ausgeblendet. Das Einschalten des Remotedesktops schaltet außerdem den Bildschirm ein und beendet
 den Bildschirmschoner. Sonst würdest du auf ein dunkles Panel schauen.
 
 ### Welche VNC-App du nimmst {#which-vnc-app-to-use}
@@ -275,7 +275,7 @@ zu Sitzung gleich, die App fragt also erst nach einem Werksreset wieder.
   Berührungen. Schaltet eine Home-Assistant-Automation den Bildschirm einige Zeit nach
   der letzten Berührung aus, kann das passieren, während du verbunden bist. Pausiere
   sie oder verlängere ihre Verzögerung, solange du arbeitest.
-- VNC antwortet nur in deinem lokalen Netzwerk, wie der Rest des Geräts.
+- Der Remotedesktop antwortet nur in deinem lokalen Netzwerk, wie der Rest des Geräts.
 - Wenn du gar keinen Fernzugriff willst, lass den Schalter aus. Solange er aus ist,
   lauscht nichts auf VNC-Verbindungen.
 
@@ -297,7 +297,7 @@ anderes in deinem Netzwerk kann das Gerät zurückrollen oder zurücksetzen.
 ### Ein Update zurückrollen {#roll-back-an-update}
 
 Jedes Update bleibt als NixOS-Generation erhalten, die vorherige Version liegt also
-noch auf dem Gerät. Hat ein Update etwas kaputt gemacht, drück **Roll back**. Das
+noch auf dem Gerät. Hat ein Update etwas kaputt gemacht, drück **Rollback**. Das
 Gerät wechselt auf die Generation vor der aktuellen, startet neu und startet so
 lange diese, bis es wieder ein Update einspielt.
 
@@ -313,7 +313,7 @@ Druck abgelehnt: Es gibt nichts, wohin es zurückgehen könnte.
 
 ### Werksreset {#factory-reset}
 
-**Factory reset** löscht die Kopplung des Geräts, seine Display-Einstellungen, seine
+**Werksreset** löscht die Kopplung des Geräts, seine Display-Einstellungen, seine
 Seitenliste **und seine gespeicherten WLAN-Netzwerke** und startet dann neu. Home
 Assistant entfernt gleichzeitig den Eintrag des Geräts, denn das Gerät kommt mit
 einem neuen Token zurück, das der alte Eintrag nie verwenden könnte.

@@ -199,6 +199,8 @@ func main() {
 	// (importance of sponsoring + a QR to GitHub Sponsors); loopback only like the
 	// rest of the on-device UI.
 	mux.Handle("/sponsor", loopbackOnly(http.HandlerFunc(srv.handleSponsorPage)))
+	// The words both pages show, in every language they offer (web/i18n.json).
+	mux.Handle("/i18n.js", loopbackOnly(http.HandlerFunc(handleI18nScript)))
 	// Screen saver pages (web/screensavers/<name>.html), fetched by the in-session
 	// screen saver agent to overlay on the dashboard. Loopback only.
 	mux.Handle("/screensaver/", loopbackOnly(http.HandlerFunc(srv.handleScreensaverPage)))
@@ -261,6 +263,28 @@ func (s *server) handleWaitingQR(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) handleSponsorPage(w http.ResponseWriter, r *http.Request) {
 	serveEmbedded(w, "web/sponsor.html")
+}
+
+// handleI18nScript serves web/i18n.js with the string table from
+// web/i18n.json in front of it. One request and no fetch, so a page has its
+// words before it first paints rather than flashing English first. The table
+// stays JSON so i18n_test.go can check it.
+func handleI18nScript(w http.ResponseWriter, r *http.Request) {
+	table, err := webFS.ReadFile("web/i18n.json")
+	if err != nil {
+		http.Error(w, "not found", http.StatusNotFound)
+		return
+	}
+	script, err := webFS.ReadFile("web/i18n.js")
+	if err != nil {
+		http.Error(w, "not found", http.StatusNotFound)
+		return
+	}
+	w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+	_, _ = w.Write([]byte("const STRINGS = "))
+	_, _ = w.Write(table)
+	_, _ = w.Write([]byte(";\n"))
+	_, _ = w.Write(script)
 }
 
 func (s *server) handleImport(w http.ResponseWriter, r *http.Request) {

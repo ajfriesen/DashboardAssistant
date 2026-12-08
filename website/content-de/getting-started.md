@@ -244,6 +244,11 @@ noch nicht gekoppelt ist, übergibt sein API-Token von selbst. Es gibt also
 keine PIN und nichts einzutippen. Ein Gerät, das mit einer Seed-Datei
 eingerichtet wurde, wird genauso gekoppelt.
 
+Bis dahin führt der Bildschirm des Geräts selbst durch diese Schritte. Sobald
+es hinzugefügt ist, spricht es die Sprache, die du ihm in Home Assistant
+gibst ([Schritt 5](#region)); vorher tippst du oben in der Ecke des
+Bildschirms auf **Deutsch** oder **English**.
+
 [![Öffne deine Home-Assistant-Instanz und zeige deine Integrationen.](https://my.home-assistant.io/badges/integrations.svg)](https://my.home-assistant.io/redirect/integrations/)
 
 Erscheint die Karte nicht, sieht Home Assistant die mDNS-Ankündigung des Geräts
@@ -270,7 +275,7 @@ Deine Firewall muss diese Verbindungen zwischen den beiden Segmenten durchlassen
 | Home Assistant | Gerät | TCP 8081, 8443 | Kopplung und Steuerung |
 | Gerät | Home Assistant | TCP 8123 (oder dein Home-Assistant-Port) | Das Dashboard |
 | Music Assistant | Gerät | TCP 8928 | Multiroom-Audio, falls du es nutzt |
-| dein Computer | Gerät | TCP 5900 | [VNC](about/use-cases.md#remote-access), solange es an ist |
+| dein Computer | Gerät | TCP 5900 | [Remotedesktop](about/use-cases.md#remote-access) (VNC), solange er an ist |
 
 Das Gerät öffnet Home Assistant unter der URL, die Home Assistant ihm bei der
 Kopplung übergibt: seiner lokalen URL aus **Einstellungen → System → Netzwerk**.
@@ -290,7 +295,7 @@ zweiten anzulegen.
 > Ein bereits gekoppeltes Gerät gibt sein Token nicht noch einmal heraus. Das
 > verhindert, dass ein Fremder in deinem Netzwerk dein Gerät übernimmt. Um es
 > mit einer neuen Home-Assistant-Instanz zu koppeln, drück zuerst seine
-> Schaltfläche **Factory reset**; dabei wird auch sein Eintrag entfernt. Ein
+> Schaltfläche **Werksreset**; dabei wird auch sein Eintrag entfernt. Ein
 > Gerät, dessen Eintrag ohne Reset gelöscht wurde, muss neu geflasht werden,
 > bevor es sich wieder koppeln lässt. Siehe
 > [Wiederherstellung](about/use-cases.md#recovery).
@@ -328,32 +333,32 @@ Erscheint ein neues Release der Integration, zeigt der Marketplace unter
 ## 4. Seiten auswählen {#pages}
 
 Öffne **Einstellungen → Geräte & Dienste → Dashboard Assistant** und klick auf
-**Configure**:
+**Konfigurieren**:
 
 [![Öffne deine Home-Assistant-Instanz und zeige die Integration Dashboard Assistant.](https://my.home-assistant.io/badges/integration.svg)](https://my.home-assistant.io/redirect/integration/?domain=dashboard_assistant)
 
 ![Die Integration Dashboard Assistant in Home Assistant, mit dem Gerät und dem Zahnrad zum Konfigurieren](/img/screenshots/de/ha-integration.png)
 
-Es fragt, welche Einstellung des Geräts du ändern willst. Wähl **Pages**:
+Es fragt, welche Einstellung des Geräts du ändern willst. Wähl **Seiten**:
 
-![Das Menü von Configure: Pages oder Time zone and language](/img/screenshots/de/ha-options.png)
+![Das Menü von Konfigurieren: Seiten, Zeitzone und Sprache oder Lizenz](/img/screenshots/de/ha-options.png)
 
 ![Die Seiten des Geräts: eine Liste mit je einer Schaltfläche zum Bearbeiten und zum Entfernen, darunter Hinzufügen](/img/screenshots/de/ha-options-pages.png)
 
-- **Pages**: die Seiten, die das Gerät zeigt, in dieser Reihenfolge. Jede Seite
-  ist entweder eine **Home Assistant page**, ausgewählt aus deinen Dashboards
+- **Seiten**: die Seiten, die das Gerät zeigt, in dieser Reihenfolge. Jede Seite
+  ist entweder eine **Home-Assistant-Seite**, ausgewählt aus deinen Dashboards
   und deren Tabs, oder eine **Website**, also die Adresse einer beliebigen
   Seite. Das Gerät meldet sich nur bei Home Assistant an, andere Websites
   werden daher unangemeldet angezeigt. Dashboards nur für Admins stehen nicht
   in der Liste, weil sich das Gerät als normaler Benutzer anmeldet.
 - **Die erste Seite ist die Startseite des Geräts**: Dort startet es, und seine
-  Schaltfläche **Home** führt dorthin zurück. Zieh eine Seite nach ganz oben,
+  Schaltfläche **Start** führt dorthin zurück. Zieh eine Seite nach ganz oben,
   um sie zur Startseite zu machen.
-- Die Auswahl **Page** und die Schaltflächen für vor und zurück wechseln
+- Die Auswahl **Seite** und die Schaltflächen **Nächste Seite** und **Vorherige Seite** wechseln
   zwischen den Seiten.
 
 Mit **Hinzufügen** kommt eine Seite dazu, mit dem Stift daneben änderst du
-eine. Gib einen **Name** ein und entweder die **Home Assistant page** oder die
+eine. Gib einen **Name** ein und entweder die **Home-Assistant-Seite** oder die
 **Website**:
 
 ![Eine Seite, die ein Dashboard von Home Assistant zeigt, wird bearbeitet](/img/screenshots/de/ha-options-page-ha.png)
@@ -364,14 +369,14 @@ Beim Speichern geht die Liste sofort an das Gerät.
 
 ## 5. Zeitzone und Sprache einstellen {#region}
 
-Klick bei der Integration noch einmal auf **Configure** und wähl **Time zone
-and language**:
+Klick bei der Integration noch einmal auf **Konfigurieren** und wähl **Zeitzone und
+Sprache**:
 
-![Time zone and language](/img/screenshots/de/ha-options-region.png)
+![Zeitzone und Sprache](/img/screenshots/de/ha-options-region.png)
 
-- **Time zone**: stellt die Uhr auf dem Bildschirmschoner und in jeder Seite
+- **Zeitzone**: stellt die Uhr auf dem Bildschirmschoner und in jeder Seite
   ein.
-- **Language**: die Sprache des Browsers auf dem Gerät und das Layout der
+- **Sprache**: die Sprache des Browsers auf dem Gerät und das Layout der
   Bildschirmtastatur. Die Seiten von Home Assistant folgen ihr, außer der
   Benutzer des Geräts hat in seinem Profil eine Sprache gewählt.
 

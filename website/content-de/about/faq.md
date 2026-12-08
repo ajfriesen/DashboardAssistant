@@ -33,7 +33,7 @@ umgekehrten Weg:
   Image, das du flashst, ist das System, das läuft – es gibt keine Handkonfiguration,
   die mit der Zeit abdriftet.
 - **Wiederherstellbar von Haus aus.** Updates sind atomar, und jede Version bleibt als
-  NixOS-Generation erhalten. Macht eine davon Ärger, startet der Button **Roll back** in
+  NixOS-Generation erhalten. Macht eine davon Ärger, startet der Button **Rollback** in
   Home Assistant die vorherige – der Touchscreen selbst bleibt schreibgeschützt.
   Siehe [Wiederherstellung](use-cases.md#recovery). (Der automatische Rollback nach einem fehlgeschlagenen Start ist noch nicht eingeschaltet,
   obwohl inzwischen jedes Image über systemd-boot startet, das ihn bereitstellt.)

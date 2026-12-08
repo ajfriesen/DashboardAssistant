@@ -1341,43 +1341,68 @@ let
   '';
   voiceModuleRef = lib.optionalString voice.enable ''"custom/voice", '';
 
-  waybarConfig = pkgs.writeText "ha-kiosk-waybar.json" ''
-    {
-      "layer": "bottom",
-      "position": "bottom",
-      "height": 50,
-      "modules-left": ["custom/home"],
-      "modules-center": ["custom/prev", "custom/sponsor", "custom/next"],
-      "modules-right": [${vncModuleRef}${voiceModuleRef}"custom/kbd"],
-      ${vncModule "●  Remote access"}
-      ${voiceModule}
-      "custom/kbd": {
-        "format": "⌨  Keyboard",
-        "tooltip": false,
-        "on-click": "${oskToggle}"
-      },
-      "custom/home": {
-        "format": "🏠  Home",
-        "tooltip": false,
-        "on-click": "${navHome}"
-      },
-      "custom/prev": {
-        "format": "◀  Prev",
-        "tooltip": false,
-        "on-click": "${pagePrev}"
-      },
-      "custom/sponsor": {
-        "format": " ",
-        "tooltip": false,
-        "on-click": "${cdpNav} ${daemonBase}/sponsor"
-      },
-      "custom/next": {
-        "format": "Next  ▶",
-        "tooltip": false,
-        "on-click": "${pageNext}"
+  # The labelled bar, in each language it speaks. waybarStart picks one by the
+  # device locale (regionEnv), which Home Assistant sets; a locale change
+  # restarts the session, so the bar follows it. The compact bar has no words.
+  # The sponsor page's hint names the Home button: keep web/i18n.json's
+  # sponsor.home_hint in step with these.
+  barLabels = {
+    en = {
+      remote = "Remote access";
+      keyboard = "Keyboard";
+      home = "Home";
+      prev = "Prev";
+      next = "Next";
+    };
+    de = {
+      remote = "Fernzugriff";
+      keyboard = "Tastatur";
+      home = "Start";
+      prev = "Zurück";
+      next = "Weiter";
+    };
+  };
+  labelledBar =
+    lang: l:
+    pkgs.writeText "ha-kiosk-waybar${lib.optionalString (lang != "en") "-${lang}"}.json" ''
+      {
+        "layer": "bottom",
+        "position": "bottom",
+        "height": 50,
+        "modules-left": ["custom/home"],
+        "modules-center": ["custom/prev", "custom/sponsor", "custom/next"],
+        "modules-right": [${vncModuleRef}${voiceModuleRef}"custom/kbd"],
+        ${vncModule "●  ${l.remote}"}
+        ${voiceModule}
+        "custom/kbd": {
+          "format": "⌨  ${l.keyboard}",
+          "tooltip": false,
+          "on-click": "${oskToggle}"
+        },
+        "custom/home": {
+          "format": "🏠  ${l.home}",
+          "tooltip": false,
+          "on-click": "${navHome}"
+        },
+        "custom/prev": {
+          "format": "◀  ${l.prev}",
+          "tooltip": false,
+          "on-click": "${pagePrev}"
+        },
+        "custom/sponsor": {
+          "format": " ",
+          "tooltip": false,
+          "on-click": "${cdpNav} ${daemonBase}/sponsor"
+        },
+        "custom/next": {
+          "format": "${l.next}  ▶",
+          "tooltip": false,
+          "on-click": "${pageNext}"
+        }
       }
-    }
-  '';
+    '';
+  waybarConfig = labelledBar "en" barLabels.en;
+  waybarConfigDe = labelledBar "de" barLabels.de;
 
   # Compact variant of the bar. Same modules and on-click actions as
   # waybarConfig, but icon-only formats and tighter pills (the "compact" name is
@@ -1540,8 +1565,12 @@ let
     # Unknown width falls back to compact: it fits anywhere.
     width=$(${pkgs.sway}/bin/swaymsg -t get_outputs 2>/dev/null \
       | ${lib.getExe pkgs.jq} -r '[.[] | select(.focused)][0].rect.width // 0')
+    . ${regionEnv}
     if [ "''${width:-0}" -ge 800 ] 2>/dev/null; then
-      cfg=${waybarConfig}
+      case "''${LOCALE%%-*}" in
+        de) cfg=${waybarConfigDe} ;;
+        *) cfg=${waybarConfig} ;;
+      esac
     else
       cfg=${waybarConfigCompact}
     fi
@@ -1792,6 +1821,7 @@ in
     dashboardAssistant.kiosk.launcher = kioskLauncher;
     dashboardAssistant.kiosk.waybarConfigs = {
       labelled = waybarConfig;
+      labelled-de = waybarConfigDe;
       compact = waybarConfigCompact;
     };
     dashboardAssistant.kiosk.urls = kioskUrls;

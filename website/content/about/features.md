@@ -34,9 +34,9 @@ weight: 1
   connection.
 - Off until you switch it on in Home Assistant, and it needs a microphone.
 
-**Remote access** — see [Remote access (VNC)](use-cases.md#remote-access).
+**Remote desktop** — see [Remote desktop](use-cases.md#remote-access).
 
-- Switch on a VNC server from Home Assistant to use the dashboard from your
+- Switch on remote desktop from Home Assistant to use the dashboard from your
   computer, for example to sign in to Google Calendar.
 - Encrypted only, with a new password every session. It closes itself after a
   timeout, and a marker on the screen shows while it is on.
@@ -96,8 +96,8 @@ press on the tablet. It appears as a single device with these entities:
 | Assist satellite | `assist_satellite` | The device in Home Assistant's Assist: its state (idle, listening, processing, responding), and the wake word to listen for (Okay Nabu, Hey Jarvis, Alexa) |
 | Assistant / Finished speaking detection | `select` | Which Assist pipeline answers, and how long a pause ends a request: Home Assistant's own settings for a voice satellite |
 | Wake word sensitivity | `select` | Slightly, moderately or very sensitive: more sensitive hears the wake word more easily, and wakes by mistake more often |
-| VNC | `switch` | Start or stop remote access over VNC. While on, its attributes carry the address, username, this session's password and when it closes |
-| VNC timeout | `number` | Minutes before VNC switches itself off, 0–240; 0 keeps it on until switched off |
+| Remote desktop | `switch` | Start or stop remote desktop (VNC). While on, its attributes carry the address, username, this session's password and when it closes |
+| Remote desktop timeout | `number` | Minutes before remote desktop switches itself off, 0–240; 0 keeps it on until switched off |
 | Charge start / Charge stop | `number` | Battery percentage below which charging starts, and at which it stops, for a device that is always plugged in. Shows what the battery actually accepted, and follows a change made in the BIOS. Only when the battery supports it (for example ThinkPad, Dell and ASUS laptops and tablets); some only have a stop |
 | Reboot / Shut down | `button` | Power-cycle the device |
 | Roll back | `button` | Boot the previous system generation. Refused when there is only one |
@@ -114,9 +114,9 @@ press on the tablet. It appears as a single device with these entities:
 | Memory total / used | `sensor` | |
 | Storage total / used | `sensor` | |
 | Generations | `sensor` | Number of bootable NixOS generations |
-| Seconds since last touch | `sensor` | For presence / idle automations |
+| Last touch | `sensor` | For presence / idle automations |
 | Hostname | `sensor` | Device info / diagnostics |
 | IP address | `sensor` | Device info / diagnostics |
 | Uptime | `sensor` | Device info / diagnostics |
 | Model | `sensor` | Device info / diagnostics |
-| Serial | `sensor` | Device info / diagnostics |
+| Serial number | `sensor` | Device info / diagnostics |

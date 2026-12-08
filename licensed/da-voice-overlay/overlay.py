@@ -24,6 +24,7 @@ a request well before that), or a control socket that closes.
 
 import argparse
 import math
+import os
 import socket
 import threading
 import time
@@ -40,11 +41,22 @@ PLATE = (0x23 / 255, 0x21 / 255, 0x1D / 255)
 WHITE = (1.0, 1.0, 1.0)
 AMBER = (0xE8 / 255, 0xA3 / 255, 0x3D / 255)
 
+# In the device language: the kiosk session exports LOCALE from what Home
+# Assistant set (regionEnv in modules/core/kiosk.nix), and the overlay runs in
+# that session. Any language not here gets English.
 LABELS = {
-    "listening": "Listening…",
-    "processing": "Thinking…",
-    "error": "Sorry, that didn't work",
+    "en": {
+        "listening": "Listening…",
+        "processing": "Thinking…",
+        "error": "Sorry, that didn't work",
+    },
+    "de": {
+        "listening": "Ich höre zu…",
+        "processing": "Ich denke nach…",
+        "error": "Das hat leider nicht geklappt",
+    },
 }
+WORDS = LABELS.get(os.environ.get("LOCALE", "en")[:2].lower(), LABELS["en"])
 
 # The states a request goes through, and what is shown: everything else, an
 # unknown state included, is nothing on screen.
@@ -278,7 +290,7 @@ class Overlay(Gtk.Window):
             cr.paint_with_alpha(self.opacity)
             cr.restore()
 
-        label = LABELS.get(self.state, "")
+        label = WORDS.get(self.state, "")
         if label:
             cr.select_font_face("sans-serif", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
             cr.set_font_size(font)

@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Dashboard Assistant</title>
+  <script src="/i18n.js"></script>
   <style>
     :root { color-scheme: dark; }
     /* Count padding inside the 100vh so the centered splash never overflows into
@@ -43,24 +44,35 @@
       color: #6ea8fe; font-size: .82rem; word-break: break-all; max-width: 22rem;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     }
-
+    /* The language switch. Only this page's words: the device language is
+       Home Assistant's to set (web/i18n.js). */
+    .lang {
+      position: fixed; top: 1rem; right: 1rem; display: flex; gap: .25rem;
+      background: #1b2430; border-radius: 999px; padding: .25rem;
+    }
+    .lang button {
+      font: inherit; font-size: .95rem; color: #9fb0c0; background: none; border: 0;
+      border-radius: 999px; padding: .55rem 1rem; min-height: 44px; cursor: pointer;
+    }
+    .lang button[aria-pressed="true"] { background: #2f81f7; color: #fff; }
   </style>
 </head>
 <body>
+  <div class="lang" id="lang" role="group" data-i18n-aria="waiting.language"></div>
+
   <div class="spinner" id="spinner"></div>
-  <h1 id="title">Waiting for network…</h1>
-  <p id="subtitle">Connect Ethernet, or provide Wi-Fi credentials in a seed file.</p>
+  <h1 id="title"></h1>
+  <p id="subtitle"></p>
 
   <ol class="steps" id="steps">
-    <li>Open <b>Home Assistant</b> on your phone or computer.</li>
-    <li>Go to <b>Settings → Devices &amp; services</b>. This device<span id="devname"></span>
-      is discovered automatically — click <b>Add</b>. (Or <b>Add integration → Dashboard Assistant</b>.)</li>
-    <li>That's it — a fresh device pairs automatically, and your dashboard appears here.</li>
+    <li data-i18n-html="waiting.step_open"></li>
+    <li id="stepAdd"></li>
+    <li data-i18n="waiting.step_done"></li>
   </ol>
 
   <div class="qr" id="qr">
-    <img alt="QR code linking to the seed file setup guide" src="/waiting/qr.png">
-    <span class="cap" id="qrcap">Scan for the setup guide</span>
+    <img data-i18n-alt="waiting.qr_alt" src="/waiting/qr.png">
+    <span class="cap" id="qrcap"></span>
     <span class="url">dashboardassistant.org/flash/seed/</span>
   </div>
 
@@ -83,23 +95,51 @@
     // no way to get itself onto Wi-Fi — credentials come from a seed file — so
     // the one useful thing this screen can do while offline is point at the guide
     // that explains how to write one.
+    let shown = null;
     function applyState(state) {
+      shown = state;
       const setup = state === "SETUP";
       $("spinner").style.display = setup ? "none" : "";
       $("steps").classList.toggle("show", setup);
       $("qr").classList.add("show");
 
       if (setup) {
-        $("title").textContent = "Add this device in Home Assistant";
-        $("subtitle").textContent = "It's online and ready. Add it to Home Assistant — no token to type:";
-        $("devname").textContent = device && device.name ? " — “" + device.name + "” — " : " ";
-        $("qrcap").textContent = "New to this? Scan for the setup guide";
+        $("title").textContent = t("waiting.title_setup");
+        $("subtitle").textContent = t("waiting.subtitle_setup");
+        $("qrcap").textContent = t("waiting.qr_setup");
+        // The name comes from the device, so it is escaped before it joins the
+        // table's own markup.
+        const name = document.createElement("span");
+        name.id = "devname";
+        name.textContent = device && device.name ? " — “" + device.name + "” — " : " ";
+        $("stepAdd").innerHTML = t("waiting.step_add", { name: name.outerHTML });
       } else {
-        $("title").textContent = "Waiting for network…";
-        $("subtitle").textContent = "Connect Ethernet, or provide Wi-Fi credentials in a seed file. The dashboard loads automatically once the device is online.";
-        $("qrcap").textContent = "No network? Scan for how to set up Wi-Fi with a seed file";
+        $("title").textContent = t("waiting.title_offline");
+        $("subtitle").textContent = t("waiting.subtitle_offline");
+        $("qrcap").textContent = t("waiting.qr_offline");
       }
     }
+
+    // One button per language, each named in its own language, so whoever
+    // stands at the screen finds theirs without reading the other.
+    function drawLanguages() {
+      const box = $("lang");
+      box.replaceChildren(...i18n.languages.map((l) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.lang = l;
+        b.textContent = STRINGS[l]["lang.name"];
+        b.setAttribute("aria-pressed", String(l === i18n.lang));
+        b.addEventListener("click", () => i18n.choose(l));
+        return b;
+      }));
+    }
+    drawLanguages();
+    applyState("CONNECTING");
+    document.addEventListener("i18n-change", () => {
+      drawLanguages();
+      applyState(shown);
+    });
 
     // Poll state; when READY, the daemon relaunches the kiosk into the dashboard,
     // but reload as a fallback so the splash doesn't linger.

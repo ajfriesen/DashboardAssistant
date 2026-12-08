@@ -229,6 +229,11 @@ mDNS: a "Dashboard Assistant" card appears under
 paired yet hands over its API token by itself, so there is no PIN and nothing
 to type. A device set up with a seed file pairs exactly the same way.
 
+Until then the device's own screen walks through these steps. Once it is added
+it speaks the language you set for it in Home Assistant
+([step 5](#region)); before that, tap **English** or **Deutsch** in the
+screen's top corner.
+
 [![Open your Home Assistant instance and show your integrations.](https://my.home-assistant.io/badges/integrations.svg)](https://my.home-assistant.io/redirect/integrations/)
 
 If the card does not appear, Home Assistant cannot see the device's mDNS
@@ -254,7 +259,7 @@ Your firewall has to let these connections through between the two segments:
 | Home Assistant | device | TCP 8081, 8443 | Pairing and control |
 | device | Home Assistant | TCP 8123 (or your Home Assistant port) | The dashboard |
 | Music Assistant | device | TCP 8928 | Multi-room audio, if you use it |
-| your computer | device | TCP 5900 | [VNC](about/use-cases.md#remote-access), while it is on |
+| your computer | device | TCP 5900 | [Remote desktop](about/use-cases.md#remote-access) (VNC), while it is on |
 
 The device opens Home Assistant at the URL Home Assistant hands it when they
 pair: its local URL from **Settings → System → Network**. If that is a

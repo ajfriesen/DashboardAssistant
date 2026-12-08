@@ -204,25 +204,25 @@ multicast is blocked), `bufferMs` trades latency for smoother playback, and
 (`sendspin-cli -l` lists them). `dashboardAssistant.sendspin.enable = false`
 leaves the audio stack out of the image entirely.
 
-## Remote access (VNC) {#remote-access}
+## Remote desktop {#remote-access}
 
 Some things are hard to do on a wall-mounted touchscreen, like signing in to
 Google Calendar so a calendar page can show your events. For those, the
-dashboard can run a VNC server. You see its screen on your computer and use
+dashboard can share its screen as a remote desktop, over VNC. You see it on your computer and use
 your own keyboard and mouse, and whatever you do happens on the device.
 
-VNC is **off** until you switch it on in Home Assistant. It switches itself off
+Remote desktop is **off** until you switch it on in Home Assistant. It switches itself off
 again after a timeout, and it is always off after the device restarts.
 
 ### Switching it on
 
 The device has two entities in Home Assistant:
 
-- **VNC**: a switch that starts and stops the server.
-- **VNC timeout**: how many minutes VNC stays on before it closes by itself,
-  15 by default. Set it to 0 to keep VNC on until you switch it off.
+- **Remote desktop**: a switch that starts and stops it.
+- **Remote desktop timeout**: how many minutes it stays on before it closes by
+  itself, 15 by default. Set it to 0 to keep it on until you switch it off.
 
-Turn on the **VNC** switch and open its details. The attributes show
+Turn on the **Remote desktop** switch and open its details. The attributes show
 everything you need to connect:
 
 | Attribute   | What it is                                     |
@@ -230,16 +230,16 @@ everything you need to connect:
 | `address`   | Where to connect, e.g. `192.168.1.50:5900`     |
 | `username`  | Always `dashboard`                             |
 | `password`  | A new random password, made for this session   |
-| `closes_at` | When VNC switches itself off                   |
+| `closes_at` | When remote desktop switches itself off        |
 
-Every time VNC is switched on, the device makes a new password. Once the
+Every time remote desktop is switched on, the device makes a new password. Once the
 session ends, the old password stops working. Home Assistant keeps the password
 out of its history and out of diagnostics downloads.
 
-While VNC is on, the device shows a red **● Remote access** marker on its
+While remote desktop is on, the device shows a red **● Remote access** marker on its
 bottom bar, so anyone in front of it knows the screen may be watched. If you
 have hidden the bar with the **Button bar** switch, the marker is hidden too.
-Switching VNC on also turns the screen on and closes the screen saver.
+Switching remote desktop on also turns the screen on and closes the screen saver.
 Otherwise you would be looking at a dark panel.
 
 ### Which VNC app to use
@@ -265,7 +265,7 @@ next, so the app only asks again after a factory reset.
   If a Home Assistant automation turns the screen off some time after the last
   touch, it may do so while you're connected. Pause it, or raise its delay,
   while you work.
-- VNC only answers on your local network, like the rest of the device.
+- Remote desktop only answers on your local network, like the rest of the device.
 - If you don't want remote access at all, leave the switch off. Nothing listens
   for VNC connections while it is off.
 

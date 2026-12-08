@@ -26,7 +26,7 @@ Dashboard Assistant OS ist ein minimales, **deklaratives NixOS**-System.
 
 Weil jede Version als Generation erhalten bleibt, kannst du immer zurück.
 
-- **Manueller Rollback (heute verfügbar).** Der Button **Roll back** in Home
+- **Manueller Rollback (heute verfügbar).** Der Button **Rollback** in Home
   Assistant startet die vorherige Generation – nützlich, wenn ein Update Ärger macht,
   das System aber noch startet und das Netzwerk erreicht. Er ist durch das
   Geräte-Token geschützt; der Touchscreen selbst ist schreibgeschützt, sodass niemand
