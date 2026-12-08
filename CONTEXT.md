@@ -55,7 +55,7 @@ The license server's signed answer: the features a license key unlocks on one de
 _Avoid_: license (for the answer), token, entitlement
 
 **Trial**:
-A license key that unlocks licensed features for a limited time, bought as a free trial in the store: a card is needed, so a new trial costs more than flashing a new card. Its grant is marked `trial`. There is no published trial key.
+There is none: no free trial in the store and no published trial key, which would give every newly flashed card a new trial. A grant's `trial` field is never set.
 _Avoid_: demo, test key, trial token
 
 ### Getting a device onto Home Assistant
