@@ -35,7 +35,8 @@ can:
 - Show the **screen saver** now, pick its style, or set how long the panel
   waits without a touch before it starts (10 minutes by default; 0 turns it
   off). A tap dismisses it. Give it its own **brightness** to dim the panel
-  while it shows — see [Dimming the screen saver](#dimming-the-screen-saver).
+  while it shows — see [Dimming the screen saver](#dimming-the-screen-saver),
+  or show your photos — see [Photos from Immich](#immich).
 - Take a **screenshot** of the current view on demand.
 - Switch the active **page**, and choose the dashboard and pages (any website)
   under **Configure** on the integration card.
@@ -86,6 +87,26 @@ automation:
         data:
           brightness_pct: "{{ 100 if trigger.id == 'day' else 50 }}"
 ```
+
+### Photos from Immich {#immich}
+
+With a license, the screen saver can show photos from your
+[Immich](https://immich.app/) server: a new one every 30 seconds, from one
+album or your whole library. Swipe left or right for the next or the previous
+photo; tap, or swipe up from the bottom edge, to go back to the dashboard.
+
+1. In Immich, open **Account settings → API keys** and create a key with the
+   permissions `album.read`, `asset.read` and `asset.view`.
+2. In Home Assistant, open **Configure** on the device's card and pick
+   **Immich screen saver**. Enter the address the device reaches Immich at,
+   for example `http://192.168.1.20:2283`, and the key.
+3. Pick an album, or **All photos**. A shared album is an easy way to choose
+   what goes on the wall.
+4. Set **Screen saver style** to **Immich photos**.
+
+The device fetches the photos itself, in the size Immich makes for screens, so
+Immich must be reachable from the device. The key stays on the device: Home
+Assistant never shows it again, and a factory reset removes it.
 
 ## Updates
 

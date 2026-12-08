@@ -34,7 +34,7 @@ const (
 
 var (
 	ErrNotLicensed   = errors.New("the Immich screen saver needs a license for this device")
-	ErrNotConfigured = errors.New("Immich is not set up: set it in Home Assistant, Configure → Immich")
+	ErrNotConfigured = errors.New("Immich is not set up: set it in Home Assistant, Configure → Immich screen saver")
 )
 
 //go:embed immich.html

@@ -9,8 +9,9 @@ weight: 1
 - Configure multiple dashboard URLs or any web site and cycle between them (from HA or on-screen).
 - Wake the display by touch.
 - Screen saver after a period without a touch (10 minutes by default): a
-  drifting clock or the bouncing logo over the dashboard, dismissed with a tap
-  or a swipe up from the bottom edge.
+  drifting clock, the bouncing logo, or, with a license, photos from
+  [Immich](use-cases.md#immich), dismissed with a tap or a swipe up from the
+  bottom edge.
   It can dim the panel while it shows.
 - On-screen keyboard for text fields on touch-only devices. (Experimental)
 - Automatic login using a long-lived HA token — no tapping through the login screen.

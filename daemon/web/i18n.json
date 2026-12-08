@@ -34,7 +34,7 @@
     "info.ha_url": "Home Assistant URL",
     "info.api_url": "Integration URL",
     "immich.unlicensed": "The Immich screen saver needs a license for this device.",
-    "immich.not_configured": "Set up Immich in Home Assistant: Configure → Immich.",
+    "immich.not_configured": "Set up Immich in Home Assistant: Configure → Immich screen saver.",
     "immich.unreachable": "Could not get a photo from Immich. Trying again in a moment."
   },
   "de": {
@@ -72,7 +72,7 @@
     "info.ha_url": "Home-Assistant-URL",
     "info.api_url": "Integrations-URL",
     "immich.unlicensed": "Der Immich-Bildschirmschoner braucht eine Lizenz für dieses Gerät.",
-    "immich.not_configured": "Richte Immich in Home Assistant ein: Konfigurieren → Immich.",
+    "immich.not_configured": "Richte Immich in Home Assistant ein: Konfigurieren → Immich-Bildschirmschoner.",
     "immich.unreachable": "Von Immich kam gerade kein Foto. Gleich noch ein Versuch."
   }
 }

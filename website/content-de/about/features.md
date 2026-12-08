@@ -9,8 +9,9 @@ weight: 1
 - Mehrere Dashboard-URLs oder beliebige Websites einrichten und zwischen ihnen wechseln (von HA aus oder am Bildschirm).
 - Das Display per Berührung aufwecken.
 - Bildschirmschoner nach einer Weile ohne Berührung (standardmäßig 10 Minuten):
-  eine wandernde Uhr oder das hüpfende Logo über dem Dashboard. Tippen oder vom
-  unteren Rand nach oben wischen beendet ihn.
+  eine wandernde Uhr, das hüpfende Logo oder, mit einer Lizenz, Fotos aus
+  [Immich](use-cases.md#immich). Tippen oder vom unteren Rand nach oben wischen
+  beendet ihn.
   Er kann das Panel dimmen, solange er läuft.
 - Bildschirmtastatur für Textfelder auf Geräten, die nur einen Touchscreen haben. (Experimentell)
 - Automatische Anmeldung mit einem langlebigen HA-Token – kein Durchtippen durch den Anmeldebildschirm.
