@@ -1,17 +1,12 @@
 {{- /*
 One value from params.license in hugo.yaml: a price, a checkout link, the
 number of devices a license covers. {{< license "yearly" >}}
-
-A checkout link that is still empty (the Creem store not yet approved) leads to
-shop-opening.md, which says the shop opens soon.
 */ -}}
 {{- $key := .Get 0 -}}
 {{- $p := site.Params.license -}}
 {{- $v := index $p $key -}}
 {{- if $v -}}
   {{- $v -}}
-{{- else if hasPrefix $key "checkout" -}}
-  {{- relLangURL "shop-opening/" -}}
 {{- else -}}
   {{- errorf "license shortcode: no params.license.%s in hugo.yaml (%s)" $key .Position -}}
 {{- end -}}
