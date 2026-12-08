@@ -78,45 +78,45 @@ Gerät zu drücken. Es erscheint als ein einzelnes Gerät mit diesen Entitäten:
 |---|---|---|
 | Display | `light` | Das Panel ein-/ausschalten (DPMS) und die Helligkeit einstellen |
 | Zoom | `number` | Browser-Zoom, 25–400 % |
-| Dark mode | `switch` | Das Home-Assistant-Frontend zwischen dunkel und hell umschalten |
-| Rotation | `select` | Das Display um 0 / 90 / 180 / 270° drehen |
-| Button bar | `switch` | Die untere Leiste ein- oder ausblenden. Ausgeblendet bekommt das Dashboard den ganzen Bildschirm, und die Bildschirmtastatur lässt sich nicht öffnen |
-| Screen saver | `switch` | Den Bildschirmschoner jetzt zeigen oder beenden. Schaltet sich nach der Leerlaufzeit auch von selbst ein und bei einer Berührung wieder aus |
-| Screen saver style | `select` | Welcher Bildschirmschoner gezeigt wird (Uhr, Logo) |
-| Screen saver timeout | `number` | Minuten ohne Berührung, bis der Bildschirmschoner startet, 0–240; 0 schaltet den Leerlauf-Auslöser ab |
-| Screen saver brightness | `number` | Helligkeit des Panels, solange der Bildschirmschoner läuft, 0–100 %; 0 (der Standard) lässt die Helligkeit, wie sie ist |
+| Dunkler Modus | `switch` | Das Home-Assistant-Frontend zwischen dunkel und hell umschalten |
+| Drehung | `select` | Das Display um 0 / 90 / 180 / 270° drehen |
+| Tastenleiste | `switch` | Die untere Leiste ein- oder ausblenden. Ausgeblendet bekommt das Dashboard den ganzen Bildschirm, und die Bildschirmtastatur lässt sich nicht öffnen |
+| Bildschirmschoner | `switch` | Den Bildschirmschoner jetzt zeigen oder beenden. Schaltet sich nach der Leerlaufzeit auch von selbst ein und bei einer Berührung wieder aus |
+| Bildschirmschoner-Stil | `select` | Welcher Bildschirmschoner gezeigt wird (Uhr, Logo) |
+| Bildschirmschoner-Wartezeit | `number` | Minuten ohne Berührung, bis der Bildschirmschoner startet, 0–240; 0 schaltet den Leerlauf-Auslöser ab |
+| Bildschirmschoner-Helligkeit | `number` | Helligkeit des Panels, solange der Bildschirmschoner läuft, 0–100 %; 0 (der Standard) lässt die Helligkeit, wie sie ist |
 | Screenshot | `button` + `image` | Die aktuelle Webansicht auf Abruf aufnehmen; die neueste Aufnahme erscheint als Bild, das du zum Vergrößern anklicken kannst |
-| Page | `select` | Zu einer deiner Seiten springen (die Liste bearbeitest du unter **Configure**, siehe [Home-Assistant-Integration](../getting-started.md#pages)) |
+| Seite | `select` | Zu einer deiner Seiten springen (die Liste bearbeitest du unter **Konfigurieren**, siehe [Home-Assistant-Integration](../getting-started.md#pages)) |
 | Next / Previous page | `button` | Durch die Dashboard-URLs blättern |
-| Reload page | `button` | Die aktuelle Seite neu laden, zum Beispiel nachdem du ein Dashboard bearbeitet hast. Passiert von selbst, wenn der Home-Assistant-Benutzer des Geräts Administrator wird oder es nicht mehr ist, damit die Admin-Bereiche erscheinen oder verschwinden |
-| Audio output | `select` | Auf welcher Ausgabe das Gerät spielt (HDMI, Kopfhörerbuchse, ein USB-Lautsprecher): Sendspin und Ton vom Dashboard gleichermaßen. Nur bei Builds mit Audio-Stack |
-| Audio input | `select` | Von welchem Mikrofon das Gerät aufnimmt (ein USB-Mikrofon, eine Freisprecheinrichtung), für einen Sprachassistenten. Nicht verfügbar, bis eines eingesteckt ist. Nur bei Builds mit Audio-Stack |
-| Sendspin player | `switch` | Den Multiroom-Audio-Player des Geräts ein-/ausschalten; trägt ein `status`-Attribut. Nur bei Builds mit Audio-Stack |
-| Voice assistant | `switch` | Den Sprachassistenten ein-/ausschalten. Aus, bis er eingeschaltet wird. Nur bei Builds mit Audio-Stack |
+| Seite neu laden | `button` | Die aktuelle Seite neu laden, zum Beispiel nachdem du ein Dashboard bearbeitet hast. Passiert von selbst, wenn der Home-Assistant-Benutzer des Geräts Administrator wird oder es nicht mehr ist, damit die Admin-Bereiche erscheinen oder verschwinden |
+| Audioausgabe | `select` | Auf welcher Ausgabe das Gerät spielt (HDMI, Kopfhörerbuchse, ein USB-Lautsprecher): Sendspin und Ton vom Dashboard gleichermaßen. Nur bei Builds mit Audio-Stack |
+| Audioeingang | `select` | Von welchem Mikrofon das Gerät aufnimmt (ein USB-Mikrofon, eine Freisprecheinrichtung), für einen Sprachassistenten. Nicht verfügbar, bis eines eingesteckt ist. Nur bei Builds mit Audio-Stack |
+| Sendspin-Player | `switch` | Den Multiroom-Audio-Player des Geräts ein-/ausschalten; trägt ein `status`-Attribut. Nur bei Builds mit Audio-Stack |
+| Sprachassistent | `switch` | Den Sprachassistenten ein-/ausschalten. Aus, bis er eingeschaltet wird. Nur bei Builds mit Audio-Stack |
 | Assist satellite | `assist_satellite` | Das Gerät in Assist von Home Assistant: sein Zustand (wartet, hört zu, verarbeitet, antwortet) und das Aktivierungswort, auf das es hört (Okay Nabu, Hey Jarvis, Alexa) |
 | Assistant / Finished speaking detection | `select` | Welche Assist-Pipeline antwortet und wie lange eine Pause eine Anfrage beendet: die eigenen Einstellungen von Home Assistant für einen Sprachsatelliten |
-| Wake word sensitivity | `select` | Etwas, mäßig oder sehr empfindlich: empfindlicher erkennt das Aktivierungswort leichter und wacht öfter versehentlich auf |
+| Empfindlichkeit des Aktivierungsworts | `select` | Etwas, mäßig oder sehr empfindlich: empfindlicher erkennt das Aktivierungswort leichter und wacht öfter versehentlich auf |
 | VNC | `switch` | Den Fernzugriff über VNC starten oder stoppen. Solange er läuft, tragen die Attribute die Adresse, den Benutzernamen, das Passwort dieser Sitzung und den Zeitpunkt, zu dem er sich schließt |
-| VNC timeout | `number` | Minuten, bis VNC sich selbst ausschaltet, 0–240; bei 0 bleibt es an, bis du es ausschaltest |
+| VNC-Zeitlimit | `number` | Minuten, bis VNC sich selbst ausschaltet, 0–240; bei 0 bleibt es an, bis du es ausschaltest |
 | Charge start / Charge stop | `number` | Akkustand in Prozent, unter dem das Laden beginnt und bei dem es aufhört, für ein Gerät, das immer am Strom hängt. Zeigt, was der Akku tatsächlich übernommen hat, und folgt einer Änderung im BIOS. Nur, wenn der Akku das unterstützt (zum Beispiel Laptops und Tablets von ThinkPad, Dell und ASUS); manche haben nur einen Stopp-Wert |
 | Reboot / Shut down | `button` | Das Gerät neu starten oder herunterfahren |
-| Roll back | `button` | Die vorherige System-Generation starten. Wird abgelehnt, wenn es nur eine gibt |
-| Factory reset | `button` | Die Kopplung, die Einstellungen und das WLAN vergessen, neu starten und den Eintrag entfernen. Siehe [Wiederherstellung](use-cases.md#recovery) |
-| System update | `update` | Installierte Version gegenüber dem neuesten Release, mit Installation per Fingertipp |
+| Rollback | `button` | Die vorherige System-Generation starten. Wird abgelehnt, wenn es nur eine gibt |
+| Werksreset | `button` | Die Kopplung, die Einstellungen und das WLAN vergessen, neu starten und den Eintrag entfernen. Siehe [Wiederherstellung](use-cases.md#recovery) |
+| Systemupdate | `update` | Installierte Version gegenüber dem neuesten Release, mit Installation per Fingertipp |
 
 ### Sensoren {#sensors}
 
 | Entität | Typ | Hinweise |
 |---|---|---|
 | Battery / Battery charging | `sensor` / `binary_sensor` | Nur wenn das Gerät einen Akku hat |
-| Temperature | `sensor` | CPU-/Board-Temperatur, wenn es einen Temperatursensor gibt |
-| CPU usage | `sensor` | |
+| Temperatur | `sensor` | CPU-/Board-Temperatur, wenn es einen Temperatursensor gibt |
+| CPU-Auslastung | `sensor` | |
 | Memory total / used | `sensor` | |
 | Storage total / used | `sensor` | |
-| Generations | `sensor` | Anzahl der startbaren NixOS-Generationen |
+| Generationen | `sensor` | Anzahl der startbaren NixOS-Generationen |
 | Seconds since last touch | `sensor` | Für Anwesenheits- und Leerlauf-Automationen |
 | Hostname | `sensor` | Geräteinfo / Diagnose |
-| IP address | `sensor` | Geräteinfo / Diagnose |
-| Uptime | `sensor` | Geräteinfo / Diagnose |
-| Model | `sensor` | Geräteinfo / Diagnose |
+| IP-Adresse | `sensor` | Geräteinfo / Diagnose |
+| Betriebszeit | `sensor` | Geräteinfo / Diagnose |
+| Modell | `sensor` | Geräteinfo / Diagnose |
 | Serial | `sensor` | Geräteinfo / Diagnose |
