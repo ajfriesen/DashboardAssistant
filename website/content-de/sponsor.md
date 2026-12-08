@@ -8,24 +8,36 @@ Dashboard Assistant wird von einer einzelnen Person gebaut und gepflegt, öffent
 einsehbar. Alles, was es heute kann, vom Flashen bis zum Dashboard an deiner Wand,
 ist für den privaten Gebrauch kostenlos und bleibt es auch.
 
-Einige Funktionen kosten viel Arbeit, beim Bauen und im Betrieb. Für sie brauchst du
-eine **Lizenz**. Mit dem Kauf unterstützt du das Projekt: Er bezahlt die Arbeit und
-schaltet diese Funktionen auf deinen Geräten frei.
+Damit das so bleibt, braucht das Projekt Unterstützung. Mit einer **Lizenz** sorgst du
+dafür, dass Dashboard Assistant weiterentwickelt und gepflegt werden kann. Als
+Dankeschön bekommst du Funktionen, die es nur für Unterstützer gibt.
 
 [Lizenz holen&nbsp;→](#pricing)
-[Was sie freischaltet](#what-a-license-unlocks)
+[Was deine Lizenz möglich macht](#what-your-license-makes-possible)
 {.da-buttons}
 
-## Was eine Lizenz freischaltet {#what-a-license-unlocks}
+## Was deine Lizenz möglich macht {#what-your-license-makes-possible}
+
+- {{< icon "refresh" >}} **Updates.** Neue Versionen von Home Assistant, Linux und
+  allem darunter, getestet auf echter Hardware, bevor sie auf deinem Gerät landen.
+- {{< icon "server" >}} **Den Betrieb der Update-Infrastruktur.** Speicher für die
+  Images, die Build-Pipeline, die jedes Release baut, und die Server, von denen deine
+  Geräte ihre Updates holen.
+- {{< icon "shield-check" >}} **Bugfixes.** Die Zeit, Fehler zu finden und zu beheben,
+  Fragen zu beantworten und Fehlerberichte ernst zu nehmen.
+- {{< icon "light-bulb" >}} **Weiterentwicklung.** Test-Hardware wie Panels, Mini-PCs und
+  Einplatinencomputer, und die Stunden für das nächste Feature statt des nächsten
+  Nebenprojekts.
+
+## Für Unterstützer {#for-supporters}
+
+Als Dankeschön schaltet deine Lizenz Funktionen frei, die es nur für Unterstützer gibt:
 
 - {{< icon "microphone" >}} **Den Sprachassistenten auf dem Gerät.** Ein Aktivierungswort
   auf dem Gerät selbst, deine Sprach-Pipeline aus Home Assistant und ein Avatar auf
   dem Bildschirm, während er zuhört und antwortet.
-- {{< icon "sparkles" >}} **Jede lizenzierte Funktion, die noch kommt.** Eine Lizenz
-  umfasst auch künftige lizenzierte Funktionen, ohne Aufpreis.
-
-Ohne Lizenz funktioniert alles andere wie bisher: das Dashboard, das Flashen,
-Updates, die Kopplung mit Home Assistant, Bildschirm und Helligkeit.
+- {{< icon "sparkles" >}} **Alles, was noch dazukommt.** Künftige Funktionen für
+  Unterstützer sind in deiner Lizenz enthalten, ohne Aufpreis.
 
 ## Preise {#pricing}
 
@@ -36,7 +48,8 @@ Updates, die Kopplung mit Home Assistant, Bildschirm und Helligkeit.
 
 <p class="da-price__amount">{{< license "yearly" >}}<span> / Jahr</span></p>
 
-- Alle lizenzierten Funktionen, auch künftige
+- Hält Updates, Bugfixes und die Weiterentwicklung am Laufen
+- Alle Funktionen für Unterstützer, auch künftige
 - Bis zu {{< license "devices" >}} Geräte in einem Haushalt
 - Verlängert sich jährlich, jederzeit kündbar
 
@@ -50,7 +63,8 @@ Updates, die Kopplung mit Home Assistant, Bildschirm und Helligkeit.
 
 <p class="da-price__amount">{{< license "lifetime" >}}<span> einmalig</span></p>
 
-- Alle lizenzierten Funktionen, auch künftige
+- Hält Updates, Bugfixes und die Weiterentwicklung am Laufen
+- Alle Funktionen für Unterstützer, auch künftige
 - Bis zu {{< license "devices" >}} Geräte in einem Haushalt
 - Einmal zahlen, läuft nie ab
 
@@ -97,14 +111,5 @@ Völlig in Ordnung. Das hier hilft genauso:
   Home-Assistant-Community.
 - {{< icon "chat-alt-2" >}} **Melde Bugs.** Bug-Reports, Korrekturen an der Doku oder einfach ein Dankeschön in den
   [GitHub Discussions](https://github.com/ajfriesen/DashboardAssistant/discussions).
-
-## Wohin das Geld fließt {#where-the-money-goes}
-
-- **Test-Hardware.** Panels, Mini-PCs und Einplatinencomputer, auf denen entwickelt und
-  getestet wird.
-- **Hosting & CI.** Speicherplatz für die Images, die Build-Pipeline, die jedes Release
-  ausliefert, und der Lizenzserver.
-- **Zeit.** Die Stunden, um Bugs zu beheben, Updates und Wartung zu erledigen, Doku zu
-  schreiben und das nächste Feature auszuliefern statt des nächsten Nebenprojekts.
 
 Danke, dass du das Projekt am Leben hältst.

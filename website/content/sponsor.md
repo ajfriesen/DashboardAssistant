@@ -8,24 +8,36 @@ Dashboard Assistant is built and maintained by one person, in the open. Everythi
 it does today, from flashing to the dashboard on your wall, is free for personal use
 and stays free.
 
-A few features take a lot of work to build and keep running, and those need a
-**license**. Buying one is how you sponsor the project: it pays for the work, and it
-unlocks those features on your devices.
+To keep it that way, the project needs support. A **license** keeps Dashboard
+Assistant developed and maintained. As a thank-you, you get features that are only
+there for supporters.
 
 [Get a license&nbsp;→](#pricing)
-[What it unlocks](#what-a-license-unlocks)
+[What your license makes possible](#what-your-license-makes-possible)
 {.da-buttons}
 
-## What a license unlocks
+## What your license makes possible
+
+- {{< icon "refresh" >}} **Updates.** New versions of Home Assistant, Linux and
+  everything underneath, tested on real hardware before they reach your device.
+- {{< icon "server" >}} **Running the update infrastructure.** Storage for the images,
+  the build pipeline that makes every release, and the servers your devices get their
+  updates from.
+- {{< icon "shield-check" >}} **Bug fixes.** The time to find and fix bugs, answer
+  questions and take bug reports seriously.
+- {{< icon "light-bulb" >}} **Development.** Test hardware like panels, mini-PCs and
+  single-board computers, and the hours for the next feature instead of the next side
+  project.
+
+## For supporters
+
+As a thank-you, your license unlocks features that are only there for supporters:
 
 - {{< icon "microphone" >}} **The voice assistant on the device.** A wake word on the
   device itself, your Home Assistant voice pipeline, and an avatar on screen while
   it listens and answers.
-- {{< icon "sparkles" >}} **Every licensed feature that comes later.** A license covers
-  future licensed features too, at no extra cost.
-
-Without a license, everything else works as it does today: the dashboard, flashing,
-updates, Home Assistant pairing, screen and brightness control.
+- {{< icon "sparkles" >}} **Everything that comes later.** Future supporter features are
+  included in your license, at no extra cost.
 
 ## Pricing
 
@@ -36,7 +48,8 @@ updates, Home Assistant pairing, screen and brightness control.
 
 <p class="da-price__amount">{{< license "yearly" >}}<span> / year</span></p>
 
-- All licensed features, including future ones
+- Keeps updates, bug fixes and development going
+- All supporter features, including future ones
 - Up to {{< license "devices" >}} devices in one household
 - Renews every year, cancel any time
 
@@ -50,7 +63,8 @@ updates, Home Assistant pairing, screen and brightness control.
 
 <p class="da-price__amount">{{< license "lifetime" >}}<span> once</span></p>
 
-- All licensed features, including future ones
+- Keeps updates, bug fixes and development going
+- All supporter features, including future ones
 - Up to {{< license "devices" >}} devices in one household
 - Pay once, never expires
 
@@ -95,14 +109,5 @@ That's completely fine. These help just as much:
   Home Assistant community.
 - {{< icon "chat-alt-2" >}} **Report bugs.** Bug reports, docs fixes or just a thank-you on
   [GitHub discussions](https://github.com/ajfriesen/DashboardAssistant/discussions).
-
-## Where the money goes
-
-- **Test hardware.** Panels, mini-PCs and single-board computers to develop and
-  verify against.
-- **Hosting & CI.** Image storage, the build pipeline that ships every release, and
-  the license server.
-- **Time.** The hours to fix bugs, maintain and update, write docs and ship the next
-  feature instead of the next side project.
 
 Thank you for keeping the project alive.
