@@ -290,6 +290,66 @@ next, so the app only asks again after a factory reset.
 - If you don't want remote access at all, leave the switch off. Nothing listens
   for VNC connections while it is off.
 
+## Intercom {#intercom}
+
+With a license, the device is the indoor station of your door intercom. When
+someone rings at the door, the screen wakes up and shows who is ringing, with
+big buttons to answer, talk, open the door and hang up. Every device you set up
+rings at once, and the first one answered takes the call.
+
+> [!NOTE] Not released yet
+> The intercom is in the operating system, but the Home Assistant integration
+> does not offer it yet. This section describes how it will work.
+
+It works with any door station that speaks SIP through a registrar on your
+network. A Fritz!Box is one: it is the telephone system most German homes
+already have. The device registers with it like any other IP telephone, so
+nothing else needs to run, not even Home Assistant.
+
+### What you need {#intercom-what-you-need}
+
+- A device with a speaker and a microphone. Built-in audio works, but the other
+  person hears themselves less with a USB speakerphone, which has its own echo
+  cancellation.
+- A SIP door station, such as a 2N IP Verso, a DoorBird or an Akuvox, and a
+  registrar both talk to, such as a Fritz!Box.
+- A license key that includes the intercom.
+
+### Setting it up {#intercom-setting-it-up}
+
+1. In the Fritz!Box, add the device as an IP telephone: **Telephony → Telephony
+   Devices → Configure New Device → Telephone → LAN/WLAN (IP telephone)**.
+   Pick a user name and a password for it, for example `dashboard-kitchen`.
+   Do this once for each device.
+2. Set up the door station in the Fritz!Box too, and let its bell button ring
+   the devices that should ring.
+3. In Home Assistant, open **Configure** on the device's card and pick
+   **Intercom**. Enter the registrar (`fritz.box`, or its address), the user
+   name and password from step 1, and the door code.
+4. Switch on **Intercom**.
+
+The **door code** is what the device sends to the door station to open the
+door, as touch tones during the call. You set it in the door station: on a
+2N IP Verso, for example, it is the code of the switch that drives the door
+opener.
+
+### Using it {#intercom-using-it}
+
+When it rings, tap **Answer** to talk, or **Decline**. During the call, tap
+**Open door** to send the door code, and **Hang up** when you're done. Home
+Assistant can do all of this too, and fires a doorbell event on every ring,
+for automations such as a notification on your phone or a light in the
+hallway.
+
+### Good to know {#intercom-good-to-know}
+
+- The microphone is only on during a call, never while it rings or is idle.
+- Only the registrar can ring the device. A call from anywhere else on the
+  network is refused, and nothing outside your network is reachable for it.
+- The password and the door code stay on the device. Home Assistant never shows
+  them again, and a factory reset removes them.
+- Sound only for now: the door camera is the next step.
+
 ## Recovery {#recovery}
 
 The device's screen is deliberately dull. It shows your dashboard, a navigation

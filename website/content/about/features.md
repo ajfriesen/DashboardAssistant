@@ -36,6 +36,14 @@ weight: 1
   connection.
 - Off until you switch it on in Home Assistant, and it needs a microphone.
 
+**Intercom** — see [Intercom](use-cases.md#intercom). Not released yet.
+
+- With a license, the device is the indoor station of a SIP door intercom, such
+  as a door station on a Fritz!Box: a ring wakes the screen, and you answer,
+  talk and open the door from it or from Home Assistant.
+- The microphone is only on during a call, and only your registrar can ring
+  the device.
+
 **Remote desktop** — see [Remote desktop](use-cases.md#remote-access).
 
 - Switch on remote desktop from Home Assistant to use the dashboard from your

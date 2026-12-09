@@ -301,6 +301,69 @@ zu Sitzung gleich, die App fragt also erst nach einem Werksreset wieder.
 - Wenn du gar keinen Fernzugriff willst, lass den Schalter aus. Solange er aus ist,
   lauscht nichts auf VNC-Verbindungen.
 
+## Gegensprechanlage {#intercom}
+
+Mit einer Lizenz ist das Gerät die Innenstation deiner Türsprechanlage. Klingelt
+jemand an der Tür, wacht der Bildschirm auf und zeigt, wer klingelt, mit großen
+Tasten zum Annehmen, Sprechen, Tür öffnen und Auflegen. Alle Geräte, die du
+einrichtest, klingeln zugleich, und das erste, das annimmt, bekommt den Anruf.
+
+> [!NOTE] Noch nicht veröffentlicht
+> Die Gegensprechanlage ist im Betriebssystem, aber die Home-Assistant-Integration
+> bietet sie noch nicht an. Dieser Abschnitt beschreibt, wie sie funktionieren
+> wird.
+
+Sie funktioniert mit jeder Türstation, die SIP über eine Registrierungsstelle in
+deinem Netz spricht. Eine Fritz!Box ist eine: die Telefonanlage, die die meisten
+Haushalte in Deutschland schon haben. Das Gerät meldet sich dort an wie jedes
+andere IP-Telefon. Sonst muss nichts laufen, nicht einmal Home Assistant.
+
+### Was du brauchst {#intercom-what-you-need}
+
+- Ein Gerät mit Lautsprecher und Mikrofon. Eingebauter Ton geht, aber mit einer
+  USB-Freisprecheinrichtung, die ihre eigene Echounterdrückung mitbringt, hört
+  sich dein Gegenüber weniger selbst.
+- Eine SIP-Türstation, etwa eine 2N IP Verso, ein DoorBird oder eine Akuvox, und
+  eine Registrierungsstelle, mit der beide sprechen, etwa eine Fritz!Box.
+- Einen Lizenzschlüssel, der die Gegensprechanlage enthält.
+
+### Einrichten {#intercom-setting-it-up}
+
+1. Richte das Gerät in der Fritz!Box als IP-Telefon ein: **Telefonie →
+   Telefoniegeräte → Neues Gerät einrichten → Telefon → LAN/WLAN (IP-Telefon)**.
+   Wähl einen Benutzernamen und ein Kennwort dafür, zum Beispiel
+   `dashboard-kitchen`. Das machst du einmal für jedes Gerät.
+2. Richte auch die Türstation in der Fritz!Box ein, und lass ihre Klingeltaste
+   die Geräte klingeln, die klingeln sollen.
+3. Öffne in Home Assistant auf der Karte des Geräts **Konfigurieren** und wähle
+   **Gegensprechanlage**. Gib die Registrierungsstelle ein (`fritz.box` oder ihre
+   Adresse), Benutzername und Kennwort aus Schritt 1 und den Türcode.
+4. Schalte **Gegensprechanlage** ein.
+
+Der **Türcode** ist das, was das Gerät während des Gesprächs als Tastentöne an
+die Türstation schickt, um die Tür zu öffnen. Du legst ihn in der Türstation
+fest: bei einer 2N IP Verso zum Beispiel ist es der Code des Schalters, der den
+Türöffner steuert.
+
+### Benutzung {#intercom-using-it}
+
+Klingelt es, tipp auf **Annehmen**, um zu sprechen, oder auf **Ablehnen**.
+Während des Gesprächs schickt **Tür öffnen** den Türcode, und **Auflegen**
+beendet es. Home Assistant kann all das auch und löst bei jedem Klingeln ein
+Türklingel-Ereignis aus, für Automationen wie eine Nachricht aufs Handy oder
+Licht im Flur.
+
+### Gut zu wissen {#intercom-good-to-know}
+
+- Das Mikrofon ist nur während eines Gesprächs an, nie während es klingelt oder
+  ruht.
+- Nur die Registrierungsstelle kann das Gerät anrufen. Ein Anruf von irgendwo
+  sonst im Netz wird abgewiesen, und nichts außerhalb deines Netzes ist dafür
+  erreichbar.
+- Kennwort und Türcode bleiben auf dem Gerät. Home Assistant zeigt sie nie
+  wieder an, und ein Werksreset entfernt sie.
+- Vorerst nur Ton: Die Türkamera ist der nächste Schritt.
+
 ## Wiederherstellung {#recovery}
 
 Der Bildschirm des Geräts ist absichtlich langweilig. Er zeigt dein Dashboard, eine
