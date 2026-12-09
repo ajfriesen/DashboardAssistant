@@ -15,6 +15,7 @@ let
   autoLogin = config.dashboardAssistant.kiosk.autoLogin;
   vnc = config.dashboardAssistant.vnc;
   voice = config.dashboardAssistant.voice;
+  intercom = config.dashboardAssistant.intercom;
   # On-screen keyboard, packaged from source (not in nixpkgs). See packages/vboard/.
   vboard = pkgs.callPackage ../../packages/vboard/vboard.nix { };
   # Fallback dashboard target if runtime.env is somehow missing. Normal config
@@ -1657,6 +1658,10 @@ let
       # The voice assistant's avatar, on the overlay layer while a request is
       # under way (licensed/da-voice-overlay, docs/adr/0019).
       exec ${lib.getExe voice.overlay}''}
+    ${lib.optionalString intercom.enable ''
+      # The intercom's ring screen, on the overlay layer while a call rings or
+      # is under way (licensed/da-intercom-overlay, docs/adr/0023).
+      exec ${lib.getExe intercom.overlay}''}
     ${lib.optionalString vnc.enable ''
       # Runs wayvnc while Home Assistant has VNC switched on (modules/core/vnc.nix).
       exec ${vnc.agent}''}

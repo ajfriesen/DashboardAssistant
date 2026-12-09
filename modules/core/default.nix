@@ -11,6 +11,7 @@
     ./seed.nix
     ./sendspin.nix
     ../../licensed/voice.nix
+    ../../licensed/intercom.nix
     ../../licensed/license.nix
     ./audio.nix
     ./vnc.nix

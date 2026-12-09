@@ -1,0 +1,483 @@
+package main
+
+import (
+	"bufio"
+	"crypto/tls"
+	"encoding/json"
+	"fmt"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+)
+
+// fakeIntercomAgent stands in for da-intercom-agent's control socket: it
+// records commands, answers them with replies[cmd] (default "ok"), and
+// streams states to "watch".
+type fakeIntercomAgent struct {
+	t       *testing.T
+	control net.Listener
+
+	mu       sync.Mutex
+	commands []string
+	replies  map[string]string
+	watchers []net.Conn
+}
+
+func startFakeIntercomAgent(t *testing.T, dir string) *fakeIntercomAgent {
+	t.Helper()
+	a := &fakeIntercomAgent{t: t, replies: map[string]string{}}
+	var err error
+	if a.control, err = net.Listen("unix", filepath.Join(dir, "intercom.sock")); err != nil {
+		t.Fatal(err)
+	}
+	go func() {
+		for {
+			c, err := a.control.Accept()
+			if err != nil {
+				return
+			}
+			go func() {
+				sc := bufio.NewScanner(c)
+				for sc.Scan() {
+					line := sc.Text()
+					a.mu.Lock()
+					a.commands = append(a.commands, line)
+					if line == "watch" {
+						a.watchers = append(a.watchers, c)
+						a.mu.Unlock()
+						fmt.Fprintln(c, `{"state":"unregistered","caller":""}`)
+						continue
+					}
+					reply := a.replies[line]
+					a.mu.Unlock()
+					if reply == "" {
+						reply = "ok"
+					}
+					fmt.Fprintln(c, reply)
+				}
+			}()
+		}
+	}()
+	t.Cleanup(a.stop)
+	return a
+}
+
+func (a *fakeIntercomAgent) stop() {
+	a.control.Close()
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for _, c := range a.watchers {
+		c.Close()
+	}
+}
+
+func (a *fakeIntercomAgent) send(state, caller string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	b, _ := json.Marshal(map[string]string{"state": state, "caller": caller})
+	for _, c := range a.watchers {
+		fmt.Fprintf(c, "%s\n", b)
+	}
+}
+
+func (a *fakeIntercomAgent) watching() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return len(a.watchers) > 0
+}
+
+func (a *fakeIntercomAgent) sawCommand(cmd string) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for _, c := range a.commands {
+		if c == cmd {
+			return true
+		}
+	}
+	return false
+}
+
+// newTestIntercom is an Intercom on a build that ships it, with temp state,
+// the agent's control socket in dir and a fake systemd unit.
+func newTestIntercom(t *testing.T, licensed func() bool) (*Intercom, *fakeUnit, string) {
+	t.Helper()
+	tempState(t)
+	dir := shortTempDir(t)
+	t.Setenv("DASHBOARD_ASSISTANT_INTERCOM", "1")
+	t.Setenv("DASHBOARD_ASSISTANT_INTERCOM_CONTROL", filepath.Join(dir, "intercom.sock"))
+	u := &fakeUnit{}
+	return newIntercom(u.set, u.state, licensed), u, dir
+}
+
+// intercomHub is a whole hub, built as main does, so handlers can answer
+// with the snapshot.
+func intercomHub(ic *Intercom) *HAHub {
+	h := NewHAHub("tok", NewDisplay(), NewPages(), NewActivity(), NewUpdateChecker(), NewZoom(), NewTheme(), NewRotation(), NewSendspin())
+	h.SetScreensaver(NewScreensaver())
+	h.SetVNC(NewVNC())
+	h.SetRegion(NewRegion())
+	h.SetBar(NewBar())
+	h.SetAudio(NewAudio())
+	h.SetIntercom(ic)
+	return h
+}
+
+func intercomPost(h *HAHub, path, body string, overTLS bool) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
+	req.Header.Set("Authorization", "Bearer tok")
+	if overTLS {
+		req.TLS = &tls.ConnectionState{}
+	}
+	rec := httptest.NewRecorder()
+	h.routes().ServeHTTP(rec, req)
+	return rec
+}
+
+func intercomSection(t *testing.T, rec *httptest.ResponseRecorder) map[string]any {
+	t.Helper()
+	var snap map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &snap); err != nil {
+		t.Fatalf("decode snapshot: %v (%s)", err, rec.Body)
+	}
+	s, _ := snap["intercom"].(map[string]any)
+	if s == nil {
+		t.Fatalf("snapshot has no intercom section: %s", rec.Body)
+	}
+	return s
+}
+
+const testAccountJSON = `{"registrar": "fritz.box", "username": "dashboard-kitchen", "password": "s3cret!", "door_code": "1234#"}`
+
+func TestIntercomIsOffByDefault(t *testing.T) {
+	ic, u, _ := newTestIntercom(t, licensed)
+	ic.Reconcile()
+	if len(u.calls) != 1 || u.calls[0] {
+		t.Fatalf("Reconcile on a fresh device: unit calls %v, want one stop", u.calls)
+	}
+	s := ic.Snapshot()
+	if s.On || s.State != "off" || s.Registrar != "" || s.Rings != 0 || s.DoorCodeSet {
+		t.Fatalf("snapshot %+v", s)
+	}
+}
+
+func TestIntercomOnlyOnBuildsThatShipIt(t *testing.T) {
+	tempState(t)
+	t.Setenv("DASHBOARD_ASSISTANT_INTERCOM", "")
+	h := intercomHub(NewIntercom(licensed))
+	if h.snapshot().Intercom != nil {
+		t.Fatal("a build without the intercom has an intercom section")
+	}
+	if rec := intercomPost(h, "/api/ha/intercom", `{"on": true}`, true); rec.Code != http.StatusNotFound {
+		t.Fatalf("POST /api/ha/intercom = %d, want 404", rec.Code)
+	}
+	if rec := intercomPost(h, "/api/ha/intercom/call", `{"action": "answer"}`, true); rec.Code != http.StatusNotFound {
+		t.Fatalf("POST /api/ha/intercom/call = %d, want 404", rec.Code)
+	}
+}
+
+// Whoever could set the account or answer a call over the cleartext listener
+// could have read the token off the wire, and could then listen in.
+func TestIntercomIsOnlySetOverTLS(t *testing.T) {
+	ic, u, _ := newTestIntercom(t, licensed)
+	h := intercomHub(ic)
+	for path, body := range map[string]string{
+		"/api/ha/intercom":      testAccountJSON,
+		"/api/ha/intercom/call": `{"action": "answer"}`,
+	} {
+		if rec := intercomPost(h, path, body, false); rec.Code != http.StatusForbidden {
+			t.Fatalf("%s over cleartext = %d, want 403", path, rec.Code)
+		}
+	}
+	if len(u.calls) != 0 || ic.Snapshot().Registrar != "" {
+		t.Fatal("a cleartext request changed something")
+	}
+}
+
+func TestIntercomNeedsTheToken(t *testing.T) {
+	ic, u, _ := newTestIntercom(t, licensed)
+	h := intercomHub(ic)
+	req := httptest.NewRequest(http.MethodPost, "/api/ha/intercom", strings.NewReader(`{"on": true}`))
+	req.Header.Set("Authorization", "Bearer wrong")
+	req.TLS = &tls.ConnectionState{}
+	rec := httptest.NewRecorder()
+	h.routes().ServeHTTP(rec, req)
+	if rec.Code != http.StatusUnauthorized || len(u.calls) != 0 {
+		t.Fatalf("POST with a wrong token = %d, unit calls %v", rec.Code, u.calls)
+	}
+}
+
+func TestIntercomNeedsALicenseToSwitchOn(t *testing.T) {
+	ic, u, _ := newTestIntercom(t, nil)
+	h := intercomHub(ic)
+	if rec := intercomPost(h, "/api/ha/intercom", `{"on": true}`, true); rec.Code != http.StatusForbidden {
+		t.Fatalf("switching on without a license = %d, want 403", rec.Code)
+	}
+	if ic.On() || len(u.calls) != 0 {
+		t.Fatal("switched on without a license")
+	}
+	// The account can be set without one, as voice's settings can.
+	if rec := intercomPost(h, "/api/ha/intercom", testAccountJSON, true); rec.Code != http.StatusOK {
+		t.Fatalf("setting the account without a license = %d %s", rec.Code, rec.Body)
+	}
+}
+
+func TestIntercomStartsOnlyOnceSetUp(t *testing.T) {
+	ic, u, _ := newTestIntercom(t, licensed)
+	h := intercomHub(ic)
+	rec := intercomPost(h, "/api/ha/intercom", `{"on": true}`, true)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("POST = %d %s", rec.Code, rec.Body)
+	}
+	if got := intercomSection(t, rec); got["on"] != true || got["state"] != "unconfigured" {
+		t.Fatalf("on without an account: %v", got)
+	}
+	if len(u.calls) != 1 || u.calls[0] {
+		t.Fatalf("unit calls %v, want it kept stopped without an account", u.calls)
+	}
+
+	rec = intercomPost(h, "/api/ha/intercom", testAccountJSON, true)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("POST = %d %s", rec.Code, rec.Body)
+	}
+	got := intercomSection(t, rec)
+	if got["state"] != "unregistered" || got["registrar"] != "fritz.box" || got["username"] != "dashboard-kitchen" || got["door_code_set"] != true {
+		t.Fatalf("set up: %v", got)
+	}
+	if u.calls[len(u.calls)-1] != true {
+		t.Fatalf("unit calls %v, want a start once set up", u.calls)
+	}
+	// The password and the door code never leave the device.
+	if strings.Contains(rec.Body.String(), "s3cret") || strings.Contains(rec.Body.String(), "1234#") {
+		t.Fatalf("the snapshot carries a secret: %s", rec.Body)
+	}
+}
+
+func TestIntercomSettingsAreKeptAndPrivate(t *testing.T) {
+	ic, _, _ := newTestIntercom(t, licensed)
+	h := intercomHub(ic)
+	intercomPost(h, "/api/ha/intercom", `{"on": true}`, true)
+	intercomPost(h, "/api/ha/intercom", testAccountJSON, true)
+
+	again := NewIntercom(licensed).Snapshot()
+	if !again.On || again.Registrar != "fritz.box" || again.Username != "dashboard-kitchen" || !again.DoorCodeSet {
+		t.Fatalf("after a restart: %+v", again)
+	}
+	for _, f := range []string{intercomFile, intercomEnvFile} {
+		fi, err := os.Stat(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if fi.Mode().Perm() != 0o600 {
+			t.Errorf("%s is %v, want 0600: it holds the SIP password", filepath.Base(f), fi.Mode().Perm())
+		}
+	}
+	env, _ := os.ReadFile(intercomEnvFile)
+	for _, want := range []string{
+		"DA_INTERCOM_REGISTRAR='fritz.box'",
+		"DA_INTERCOM_USERNAME='dashboard-kitchen'",
+		"DA_INTERCOM_PASSWORD='s3cret!'",
+		"DA_INTERCOM_DOOR_CODE='1234#'",
+	} {
+		if !strings.Contains(string(env), want+"\n") {
+			t.Errorf("the agent's environment lacks %s:\n%s", want, env)
+		}
+	}
+	// Sending a field empty clears it; leaving it out keeps it.
+	intercomPost(h, "/api/ha/intercom", `{"door_code": ""}`, true)
+	if s := ic.Snapshot(); s.DoorCodeSet || s.Registrar != "fritz.box" {
+		t.Fatalf("after clearing the door code: %+v", s)
+	}
+}
+
+func TestIntercomRefusesABrokenAccount(t *testing.T) {
+	ic, u, _ := newTestIntercom(t, licensed)
+	h := intercomHub(ic)
+	for _, body := range []string{
+		`{"password": "a;check_origin=no"}`,
+		`{"username": "kitchen\nmodule_app x.so"}`,
+		`{"registrar": "fritz box"}`,
+		`{"registrar": "x@fritz.box"}`,
+		`{"password": "it's"}`,
+		`{"door_code": "12 34"}`,
+		`{"door_code": "1234", "registrar": "a;b"}`,
+		`{}`,
+	} {
+		if rec := intercomPost(h, "/api/ha/intercom", body, true); rec.Code != http.StatusBadRequest {
+			t.Errorf("%s = %d, want 400", body, rec.Code)
+		}
+	}
+	if s := ic.Snapshot(); s.Registrar != "" || s.DoorCodeSet || len(u.calls) != 0 {
+		t.Fatalf("a refused request changed something: %+v, unit calls %v", s, u.calls)
+	}
+}
+
+// The agent reads the account when it starts, so a new one restarts it.
+func TestIntercomRestartsTheAgentForANewAccount(t *testing.T) {
+	ic, u, _ := newTestIntercom(t, licensed)
+	h := intercomHub(ic)
+	intercomPost(h, "/api/ha/intercom", testAccountJSON, true)
+	intercomPost(h, "/api/ha/intercom", `{"on": true}`, true)
+	n := len(u.calls)
+	intercomPost(h, "/api/ha/intercom", `{"password": "new"}`, true)
+	if got := u.calls[n:]; len(got) != 2 || got[0] || !got[1] {
+		t.Fatalf("unit calls for a new password %v, want stop then start", got)
+	}
+	// While off, nothing starts.
+	intercomPost(h, "/api/ha/intercom", `{"on": false}`, true)
+	n = len(u.calls)
+	intercomPost(h, "/api/ha/intercom", `{"password": "newer"}`, true)
+	if len(u.calls) != n {
+		t.Fatalf("a new password started the agent while switched off: %v", u.calls[n:])
+	}
+}
+
+func TestIntercomFollowsTheAgentAndCountsRings(t *testing.T) {
+	ic, _, dir := newTestIntercom(t, licensed)
+	disp, displayCmds := newTestDisplay(t)
+	h := intercomHub(ic)
+	h.disp = disp
+	intercomPost(h, "/api/ha/intercom", testAccountJSON, true)
+	intercomPost(h, "/api/ha/intercom", `{"on": true}`, true)
+	agent := startFakeIntercomAgent(t, dir)
+	go ic.Watch()
+	waitFor(t, "the daemon to watch the agent", agent.watching)
+
+	agent.send("idle", "")
+	waitFor(t, "idle", func() bool { return ic.Snapshot().State == "idle" })
+	if ic.Busy() {
+		t.Fatal("busy while idle")
+	}
+
+	agent.send("ringing", "Haustür")
+	waitFor(t, "ringing", func() bool { return ic.Snapshot().State == "ringing" })
+	if s := ic.Snapshot(); s.Caller != "Haustür" || s.Rings != 1 {
+		t.Fatalf("ringing: %+v", s)
+	}
+	expectCmd(t, displayCmds, "on")
+	if !ic.Busy() {
+		t.Fatal("not busy while ringing: the screen saver would come back")
+	}
+	agent.send("in_call", "Haustür")
+	waitFor(t, "in_call", func() bool { return ic.Snapshot().State == "in_call" })
+	if !ic.Busy() {
+		t.Fatal("not busy in a call")
+	}
+	agent.send("idle", "")
+	agent.send("ringing", "Haustür")
+	waitFor(t, "a second ring", func() bool { return ic.Snapshot().Rings == 2 })
+
+	// The count survives a restart, so Home Assistant never sees it go back.
+	if got := NewIntercom(licensed).Snapshot().Rings; got != 2 {
+		t.Fatalf("rings after a restart: %d", got)
+	}
+}
+
+func TestIntercomCallActionsGoToTheAgent(t *testing.T) {
+	ic, _, dir := newTestIntercom(t, licensed)
+	h := intercomHub(ic)
+	intercomPost(h, "/api/ha/intercom", testAccountJSON, true)
+	intercomPost(h, "/api/ha/intercom", `{"on": true}`, true)
+	agent := startFakeIntercomAgent(t, dir)
+	agent.replies["door"] = "error the call has not been answered"
+
+	for _, action := range []string{"answer", "hangup"} {
+		if rec := intercomPost(h, "/api/ha/intercom/call", `{"action": "`+action+`"}`, true); rec.Code != http.StatusOK {
+			t.Fatalf("%s = %d %s", action, rec.Code, rec.Body)
+		}
+		if !agent.sawCommand(action) {
+			t.Fatalf("the agent was not told to %s", action)
+		}
+	}
+	rec := intercomPost(h, "/api/ha/intercom/call", `{"action": "door"}`, true)
+	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "not been answered") {
+		t.Fatalf("door refused by the agent = %d %s, want 409 with its reason", rec.Code, rec.Body)
+	}
+	if rec := intercomPost(h, "/api/ha/intercom/call", `{"action": "dial"}`, true); rec.Code != http.StatusBadRequest {
+		t.Fatalf("an unknown action = %d, want 400", rec.Code)
+	}
+}
+
+func TestIntercomCallNeedsTheAgent(t *testing.T) {
+	ic, _, _ := newTestIntercom(t, licensed)
+	h := intercomHub(ic)
+	if rec := intercomPost(h, "/api/ha/intercom/call", `{"action": "answer"}`, true); rec.Code != http.StatusConflict {
+		t.Fatalf("answering while off = %d, want 409", rec.Code)
+	}
+	intercomPost(h, "/api/ha/intercom", testAccountJSON, true)
+	intercomPost(h, "/api/ha/intercom", `{"on": true}`, true)
+	if rec := intercomPost(h, "/api/ha/intercom/call", `{"action": "answer"}`, true); rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("answering with the agent down = %d, want 503", rec.Code)
+	}
+}
+
+func TestIntercomStopsWhenTheLicenseGoes(t *testing.T) {
+	var lic atomic.Bool
+	lic.Store(true)
+	ic, u, _ := newTestIntercom(t, licensedTo(&lic))
+	h := intercomHub(ic)
+	intercomPost(h, "/api/ha/intercom", testAccountJSON, true)
+	intercomPost(h, "/api/ha/intercom", `{"on": true}`, true)
+
+	lic.Store(false)
+	ic.LicenseChanged()
+	if u.calls[len(u.calls)-1] {
+		t.Fatalf("unit calls %v, want a stop when the license goes", u.calls)
+	}
+	if s := ic.Snapshot(); !s.On || s.State != "unlicensed" {
+		t.Fatalf("without a license: %+v, want the switch kept and the state unlicensed", s)
+	}
+	lic.Store(true)
+	ic.LicenseChanged()
+	if !u.calls[len(u.calls)-1] {
+		t.Fatalf("unit calls %v, want a start when the license comes back", u.calls)
+	}
+}
+
+func TestIntercomShowsAFailedAgent(t *testing.T) {
+	ic, u, _ := newTestIntercom(t, licensed)
+	h := intercomHub(ic)
+	intercomPost(h, "/api/ha/intercom", testAccountJSON, true)
+	intercomPost(h, "/api/ha/intercom", `{"on": true}`, true)
+	u.mu.Lock()
+	u.failed = true
+	u.mu.Unlock()
+	if s := ic.Snapshot(); s.State != "error" {
+		t.Fatalf("failed unit: %+v", s)
+	}
+}
+
+func TestIntercomSwitchedOffByAFactoryReset(t *testing.T) {
+	ic, _, _ := newTestIntercom(t, licensed)
+	h := intercomHub(ic)
+	intercomPost(h, "/api/ha/intercom", testAccountJSON, true)
+	intercomPost(h, "/api/ha/intercom", `{"on": true}`, true)
+	if err := clearProvisioningState(); err != nil {
+		t.Fatal(err)
+	}
+	if s := NewIntercom(licensed).Snapshot(); s.On || s.Registrar != "" {
+		t.Fatalf("after a factory reset: %+v", s)
+	}
+	if _, err := os.Stat(intercomEnvFile); !os.IsNotExist(err) {
+		t.Fatal("the SIP password survived a factory reset")
+	}
+}
+
+func TestInfoReportsIntercom(t *testing.T) {
+	ic, _, _ := newTestIntercom(t, licensed)
+	h := intercomHub(ic)
+	req := httptest.NewRequest(http.MethodGet, "/api/ha/info", nil)
+	req.Header.Set("Authorization", "Bearer tok")
+	rec := httptest.NewRecorder()
+	h.routes().ServeHTTP(rec, req)
+	var info map[string]any
+	json.Unmarshal(rec.Body.Bytes(), &info)
+	if info["has_intercom"] != true {
+		t.Fatalf("info: %s", rec.Body)
+	}
+}

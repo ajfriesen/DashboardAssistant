@@ -1,8 +1,8 @@
-# A stand-in for the license server (docs/adr/0021): grants "voice" to the
-# key DA-TEST for 30 days, signed with the test-only keys next to this file
+# A stand-in for the license server (docs/adr/0021): grants "voice", or the
+# comma-separated FEATURES, to the key DA-TEST for 30 days, signed with the test-only keys next to this file
 # (Ed25519 and ML-DSA-65, by OpenSSL as the real server may), and logs every
 # request it gets to stdout.
-# Usage: license-server.py PORT OPENSSL ED25519_PEM MLDSA65_PEM
+# Usage: license-server.py PORT OPENSSL ED25519_PEM MLDSA65_PEM [FEATURES]
 import base64
 import datetime
 import json
@@ -12,6 +12,7 @@ import tempfile
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 PORT, OPENSSL, ED25519, MLDSA65 = sys.argv[1:5]
+FEATURES = sys.argv[5].split(",") if len(sys.argv) > 5 else ["voice"]
 
 
 def sign(key, data):
@@ -40,7 +41,7 @@ class Handler(BaseHTTPRequestHandler):
         grant = json.dumps({
             "key": req["key"],
             "device": req["device"],
-            "features": ["voice"],
+            "features": FEATURES,
             "issued_at": now.isoformat(),
             "valid_until": (now + datetime.timedelta(days=30)).isoformat(),
         }).encode()

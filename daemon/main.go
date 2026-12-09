@@ -121,6 +121,8 @@ func main() {
 	lic := NewLicense()
 	voice := NewVoice(func() bool { return lic.Has("voice") })
 	hub.SetVoice(voice)
+	ic := NewIntercom(func() bool { return lic.Has(intercomFeature) })
+	hub.SetIntercom(ic)
 	hub.SetLicense(lic)
 	im := NewImmich(func() bool { return lic.Has(immichFeature) })
 	hub.SetImmich(im)
@@ -129,6 +131,8 @@ func main() {
 	// follow the agent's state for as long as the daemon runs.
 	go voice.Reconcile()
 	go voice.Watch()
+	go ic.Reconcile()
+	go ic.Watch()
 	charge := NewChargeControl("/sys/class/power_supply")
 	hub.SetCharge(charge)
 	// Some drivers forget the thresholds on every boot (asus-wmi), so the
@@ -179,10 +183,12 @@ func main() {
 	// Idle screen saver: only over a live dashboard with the panel on — never over
 	// the setup/reconnect splash, whose instructions it would hide. Never during
 	// a VNC session either: input over VNC is not a touch, so the saver would
-	// come down on someone working remotely.
+	// come down on someone working remotely. Nor while the intercom rings or a
+	// call is under way: the ring overlay is above the saver, but a saver
+	// coming back would dim the screen under it.
 	go func() {
 		for range time.Tick(5 * time.Second) {
-			scr.Tick(act.SecondsSince(), disp.On() && srv.deriveState() == StateReady && !vnc.On())
+			scr.Tick(act.SecondsSince(), disp.On() && srv.deriveState() == StateReady && !vnc.On() && !ic.Busy())
 		}
 	}()
 

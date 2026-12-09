@@ -260,6 +260,7 @@
         # models, likewise (`nix build .#da-wakeword`).
         da-wakeword = pkgs.callPackage ./licensed/da-wakeword/da-wakeword.nix { };
         da-voice-agent = pkgs.callPackage ./licensed/da-voice-agent/da-voice-agent.nix { };
+        da-intercom-agent = pkgs.callPackage ./licensed/da-intercom-agent/da-intercom-agent.nix { };
 
         # Raspberry Pi SD-card images, cross-built *from this x86 host*: the
         # aarch64 system compiles under binfmt while disko's image-builder VM
@@ -325,11 +326,21 @@
               ./licensed/go.sum
               ./licensed/voice
               ./licensed/license
+              ./licensed/intercom
             ];
           };
           # circl (ML-DSA). Recompute after changing licensed/go.mod.
           vendorHash = "sha256-SVRkYirpKYG6BbcRIDD8Xz9bwhJkLTkPROGUaMVH9cM=";
           installPhase = "touch $out";
+        };
+        intercom-overlay = import ./tests/intercom-overlay.nix { inherit pkgs version; };
+        intercom = import ./tests/intercom.nix {
+          inherit pkgs version;
+          # The shipped x86 configuration with the intercom switched off.
+          withoutIntercom =
+            (self.nixosConfigurations.dashboard-assistant-x86-disk.extendModules {
+              modules = [ { dashboardAssistant.intercom.enable = false; } ];
+            }).config;
         };
         voice = import ./tests/voice.nix {
           inherit pkgs version;
@@ -1098,6 +1109,51 @@
               expect "install fails" "Installing v1.4.0 failed" env REBUILD_FAILS=1 bash "$script" v1.4.0
               expect "success" "" bash "$script" v1.4.0
               [ "$fail" = 0 ] || exit 1
+              touch "$out"
+            '';
+
+        # Every board with the audio stack ships the intercom, as it ships the
+        # voice assistant and for the same reason, and the intercom's baresip
+        # stays the slim build: nixpkgs' default brings ffmpeg, GTK and
+        # GStreamer (docs/adr/0023).
+        boards-ship-intercom =
+          let
+            budget = 10 * 1024 * 1024; # bytes the intercom may add to an image (about 9 MiB today)
+            problems = lib.concatLists (
+              lib.mapAttrsToList (
+                name: s:
+                let
+                  c = s.config.dashboardAssistant;
+                in
+                lib.optional (c.sendspin.enable && !c.intercom.enable) "${name} has the audio stack but not the intercom"
+              ) self.nixosConfigurations
+            );
+            x86 = self.nixosConfigurations.dashboard-assistant-x86-disk.config;
+          in
+          pkgs.runCommand "boards-ship-intercom"
+            {
+              boards = toString (lib.attrNames self.nixosConfigurations);
+              problems = lib.concatMapStrings (p: "FAIL: ${p}\n") problems;
+              exportReferencesGraph = [
+                "intercom"
+                x86.dashboardAssistant.intercom.baresip
+                "pipewire"
+                x86.services.pipewire.package
+              ];
+              intercomAgent = x86.dashboardAssistant.intercom.agent;
+              inherit budget;
+            }
+            ''
+              set -euo pipefail
+              if [ -n "$problems" ]; then printf '%s' "$problems" >&2; exit 1; fi
+              # What baresip brings that the image's PipeWire does not, plus
+              # the agent.
+              paths() { grep '^/nix/store/' "$1" | sort -u; }
+              size=$(comm -23 <(paths intercom) <(paths pipewire) | xargs du -sb --apparent-size | awk '{s += $1} END {print s}')
+              size=$((size + $(du -sb --apparent-size "$intercomAgent" | cut -f1)))
+              echo "the intercom adds $size bytes (budget $budget)"
+              if [ "$size" -gt "$budget" ]; then echo "FAIL: over budget" >&2; exit 1; fi
+              echo "checked: $boards"
               touch "$out"
             '';
 

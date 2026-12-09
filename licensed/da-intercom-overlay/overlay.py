@@ -1,0 +1,265 @@
+#!/usr/bin/env python3
+# Copyright 2026 Andrej Friesen. All rights reserved.
+# Not covered by the PolyForm Noncommercial license: see licensed/LICENSE.md.
+"""The intercom's ring screen, over the whole screen while a call rings or is under way.
+
+A wlr-layer-shell surface on the overlay layer (docs/adr/0023, for the reasons
+in docs/adr/0019), so it sits above Chromium, the screen saver, the bar and
+the keyboard whatever page is open. It watches the agent's state over the
+control socket (licensed/da-intercom-agent, ServeControl) and is unmapped
+unless a call rings or is under way, so taps reach the dashboard.
+
+- ringing: which door station rings, Answer and Decline
+- in a call: how long it has lasted, Open door (only with a door code) and
+  Hang up
+
+A surface that swallows every tap must never get stuck, so it gets out of the
+way whenever it cannot be sure it is wanted: a tap the agent does not take, a
+state that lasts longer than any ring or call should, a line it cannot read,
+or a control socket that closes.
+"""
+
+import argparse
+import json
+import os
+import socket
+import threading
+import time
+
+import gi
+
+gi.require_version("Gdk", "3.0")
+gi.require_version("Gtk", "3.0")
+gi.require_version("GtkLayerShell", "0.1")
+from gi.repository import Gdk, GLib, Gtk, GtkLayerShell  # noqa: E402
+
+# In the device language: the kiosk session exports LOCALE from what Home
+# Assistant set (regionEnv in modules/core/kiosk.nix), and the overlay runs in
+# that session. Any language not here gets English.
+LABELS = {
+    "en": {
+        "at_the_door": "Someone is at the door",
+        "door_station": "Door",
+        "answer": "Answer",
+        "decline": "Decline",
+        "door": "Open door",
+        "hangup": "Hang up",
+    },
+    "de": {
+        "at_the_door": "Jemand ist an der Tür",
+        "door_station": "Tür",
+        "answer": "Annehmen",
+        "decline": "Ablehnen",
+        "door": "Tür öffnen",
+        "hangup": "Auflegen",
+    },
+}
+WORDS = LABELS.get(os.environ.get("LOCALE", "en")[:2].lower(), LABELS["en"])
+
+# Seconds in one state before it gets out of the way: a registrar gives up
+# ringing well before two minutes, and a talk at the door is not a phone call.
+STUCK = {"ringing": 120, "in_call": 15 * 60}
+
+CSS = b"""
+window { background-color: rgba(0, 0, 0, 0.85); }
+.caller { color: white; font-size: 56px; font-weight: bold; }
+.sub { color: rgba(255, 255, 255, 0.8); font-size: 28px; }
+button {
+  min-width: 240px; min-height: 120px; border-radius: 60px; border: none;
+  background-image: none; box-shadow: none; text-shadow: none;
+  color: white; font-size: 30px; font-weight: bold;
+}
+button.answer { background-color: #2E9E5B; }
+button.hangup { background-color: #C8423A; }
+button.door { background-color: #E8A33D; color: #23211D; }
+"""
+
+
+class Overlay(Gtk.Window):
+    def __init__(self, control):
+        super().__init__()
+        self.control = control
+        self.status = {"state": "idle", "caller": "", "door": False}
+        self.since = time.monotonic()
+        self.dismissed = False
+        self.last_tap = 0.0
+
+        GtkLayerShell.init_for_window(self)
+        GtkLayerShell.set_namespace(self, "da-intercom-overlay")
+        GtkLayerShell.set_layer(self, GtkLayerShell.Layer.OVERLAY)
+        for edge in (
+            GtkLayerShell.Edge.TOP,
+            GtkLayerShell.Edge.BOTTOM,
+            GtkLayerShell.Edge.LEFT,
+            GtkLayerShell.Edge.RIGHT,
+        ):
+            GtkLayerShell.set_anchor(self, edge, True)
+        # Over the bar's reserved strip too, and never takes the keyboard.
+        GtkLayerShell.set_exclusive_zone(self, -1)
+        GtkLayerShell.set_keyboard_mode(self, GtkLayerShell.KeyboardMode.NONE)
+
+        visual = self.get_screen().get_rgba_visual()
+        if visual is not None:
+            self.set_visual(visual)
+        style = Gtk.CssProvider()
+        style.load_from_data(CSS)
+        Gtk.StyleContext.add_provider_for_screen(
+            self.get_screen(), style, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        )
+
+        self.caller = Gtk.Label()
+        self.caller.get_style_context().add_class("caller")
+        self.caller.set_line_wrap(True)
+        self.caller.set_justify(Gtk.Justification.CENTER)
+        self.sub = Gtk.Label()
+        self.sub.get_style_context().add_class("sub")
+
+        self.buttons = {}
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=48)
+        row.set_halign(Gtk.Align.CENTER)
+        # Decline and hang up are one button: both end the call.
+        for action, kind in (("answer", "answer"), ("door", "door"), ("hangup", "hangup")):
+            b = Gtk.Button()
+            b.get_style_context().add_class(kind)
+            b.connect("clicked", self.tapped, action)
+            row.pack_start(b, False, False, 0)
+            self.buttons[action] = b
+
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=24)
+        box.set_valign(Gtk.Align.CENTER)
+        box.set_halign(Gtk.Align.CENTER)
+        box.pack_start(self.caller, False, False, 0)
+        box.pack_start(self.sub, False, False, 48)
+        box.pack_start(row, False, False, 0)
+        self.add(box)
+        box.show_all()
+
+        GLib.timeout_add_seconds(1, self.tick)
+        threading.Thread(target=self.watch, daemon=True).start()
+
+    # --- the agent's state
+
+    def watch(self):
+        failed = None
+        while True:
+            try:
+                with socket.socket(socket.AF_UNIX) as s:
+                    s.connect(self.control)
+                    s.sendall(b"watch\n")
+                    if failed is not None:
+                        print("control socket: connected", flush=True)
+                        failed = None
+                    for line in s.makefile("r", errors="replace"):
+                        status = json.loads(line)
+                        if not isinstance(status, dict) or not isinstance(status.get("state"), str):
+                            raise ValueError(f"cannot read {line.strip()!r}")
+                        GLib.idle_add(self.set_status, status)
+            except Exception as e:
+                # Once per kind of failure: with the intercom off, the default,
+                # the socket is missing for good, and this runs every 2 seconds.
+                if str(e) != failed:
+                    print(f"control socket: {e}", flush=True)
+                    failed = str(e)
+            # The agent is off, restarting or making no sense: nothing to show
+            # until it is back.
+            GLib.idle_add(self.set_status, {"state": "idle"})
+            time.sleep(2)
+
+    def set_status(self, status):
+        status = {
+            "state": status.get("state", "idle"),
+            "caller": str(status.get("caller") or ""),
+            "door": status.get("door") is True,
+        }
+        if status != self.status:
+            print(f"state: {status['state']}", flush=True)
+            if status["state"] != self.status["state"]:
+                self.since = time.monotonic()
+                self.dismissed = False
+            self.status = status
+            self.update()
+        return False
+
+    def wanted(self):
+        return self.status["state"] in STUCK and not self.dismissed
+
+    def get_out_of_the_way(self, since, why):
+        # Only if nothing has happened since: a newer state decides for itself.
+        if self.since == since and not self.dismissed:
+            print(f"out of the way: {why}", flush=True)
+            self.dismissed = True
+            self.update()
+        return False
+
+    # --- taps
+
+    def tapped(self, _button, action):
+        # GTK can report one tap twice, as a touch and as the pointer press it
+        # emulates for it.
+        now = time.monotonic()
+        if now - self.last_tap < 0.5:
+            return
+        self.last_tap = now
+        print(f"tapped {action} while {self.status['state']}", flush=True)
+        since = self.since
+
+        def send():
+            if not self.command(action):
+                # Most likely the call ended a moment before: the next state
+                # says what to show. If none comes, nothing here can help.
+                GLib.idle_add(self.get_out_of_the_way, since, f"the agent did not take {action}")
+
+        threading.Thread(target=send, daemon=True).start()
+
+    def command(self, cmd):
+        """Sends cmd to the agent; whether it said ok."""
+        try:
+            with socket.socket(socket.AF_UNIX) as s:
+                s.settimeout(5)
+                s.connect(self.control)
+                s.sendall(cmd.encode() + b"\n")
+                return s.recv(256).startswith(b"ok")
+        except OSError:
+            return False
+
+    # --- what is on screen
+
+    def tick(self):
+        state = self.status["state"]
+        if self.wanted() and time.monotonic() - self.since > STUCK[state]:
+            self.get_out_of_the_way(self.since, f"{state} for {STUCK[state]} s")
+        if self.get_visible() and state == "in_call":
+            self.sub.set_text(self.duration())
+        return True
+
+    def duration(self):
+        s = int(time.monotonic() - self.since)
+        return f"{s // 60}:{s % 60:02d}"
+
+    def update(self):
+        if not self.wanted():
+            # Unmapped, so taps reach the dashboard again.
+            self.hide()
+            return
+        ringing = self.status["state"] == "ringing"
+        # The caller is the door station, by the name the registrar gives it.
+        self.caller.set_text(self.status["caller"] or WORDS["door_station"])
+        self.sub.set_text(WORDS["at_the_door"] if ringing else self.duration())
+        self.buttons["answer"].set_label(WORDS["answer"])
+        self.buttons["answer"].set_visible(ringing)
+        self.buttons["door"].set_label(WORDS["door"])
+        self.buttons["door"].set_visible(not ringing and self.status["door"])
+        self.buttons["hangup"].set_label(WORDS["decline"] if ringing else WORDS["hangup"])
+        self.show()
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--control", default="/run/da-intercom/control.sock", help="the agent's control socket")
+    args = ap.parse_args()
+    Overlay(args.control)
+    Gtk.main()
+
+
+if __name__ == "__main__":
+    main()

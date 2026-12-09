@@ -80,6 +80,11 @@ var (
 	// agent's EnvironmentFile, which must match licensed/voice.nix.
 	voiceFile    = stateDir + "/voice.json"
 	voiceEnvFile = stateDir + "/voice.env"
+	// The intercom's settings (see intercom.go), the SIP password among them:
+	// the daemon's copy, and the agent's EnvironmentFile, which must match
+	// licensed/intercom.nix. Both 0600.
+	intercomFile    = stateDir + "/intercom.json"
+	intercomEnvFile = stateDir + "/intercom.env"
 	// The Immich screen saver's server, API key and album (immich.go), 0600.
 	immichFile = stateDir + "/immich.json"
 	// The license key and the license server's last grant (license.go).
@@ -296,6 +301,9 @@ func provisioningStatePaths() []string {
 		voiceFile, voiceEnvFile,
 		// The Immich server and its API key belong to this home, not the next.
 		immichFile,
+		// So do the intercom's SIP account and door code, and a reset device
+		// must not answer this home's door station.
+		intercomFile, intercomEnvFile,
 		// Not licenseFile: a license is for the device, and goes with it to
 		// its next home (docs/adr/0021).
 	}
