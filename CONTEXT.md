@@ -58,6 +58,28 @@ _Avoid_: license (for the answer), token, entitlement
 There is none: no free trial in the store and no published trial key, which would give every newly flashed card a new trial. A grant's `trial` field is never set.
 _Avoid_: demo, test key, trial token
 
+### The intercom
+
+**Intercom**:
+The app that makes a device the indoor station of a SIP door intercom: it rings, and answers, talks to and opens the door station (ADR 0023). A licensed feature.
+_Avoid_: doorbell app, softphone, SIP client, phone
+
+**Door station**:
+The unit outside at the door, with the bell button, a microphone and speaker, and usually a camera and a door relay, such as a 2N IP Verso.
+_Avoid_: doorbell (for the unit), outdoor station, intercom (for the unit)
+
+**Registrar**:
+The SIP server a device's intercom registers with and every call comes through, usually the home's Fritz!Box.
+_Avoid_: PBX, SIP server, proxy
+
+**Ring**:
+A door station calling a device: one press of the bell, however many devices it rings.
+_Avoid_: incoming call, doorbell press, event
+
+**Door code**:
+The DTMF digits that make the door station open the door during a call.
+_Avoid_: PIN, DTMF code, open code
+
 ### Getting a device onto Home Assistant
 
 **Seed file**:
