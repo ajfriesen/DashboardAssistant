@@ -24,13 +24,21 @@ const goodKey = "the-api-key"
 // tests can tell which came.
 type immichServer struct {
 	mu       sync.Mutex
+	prefix   string // before every photo id, to tell two servers apart
 	next     int
 	searches []map[string]any
+	hold     *searchHold
 	srv      *httptest.Server
 }
 
-func newImmich(t *testing.T) *immichServer {
-	s := &immichServer{}
+// searchHold keeps one search waiting: held is closed when it arrives, and it
+// is answered once release is.
+type searchHold struct{ held, release chan struct{} }
+
+func newImmich(t *testing.T) *immichServer { return newImmichNamed(t, "") }
+
+func newImmichNamed(t *testing.T, prefix string) *immichServer {
+	s := &immichServer{prefix: prefix}
 	mux := http.NewServeMux()
 	auth := func(w http.ResponseWriter, r *http.Request) bool {
 		if r.Header.Get("x-api-key") != goodKey {
@@ -51,17 +59,24 @@ func newImmich(t *testing.T) *immichServer {
 		}
 		var body map[string]any
 		_ = json.NewDecoder(r.Body).Decode(&body)
+		size := int(body["size"].(float64))
 		s.mu.Lock()
+		if h := s.hold; h != nil && size == batch {
+			s.hold = nil
+			s.mu.Unlock()
+			close(h.held)
+			<-h.release
+			s.mu.Lock()
+		}
 		defer s.mu.Unlock()
 		s.searches = append(s.searches, body)
-		size := int(body["size"].(float64))
 		step := 1
 		if ids, ok := body["albumIds"].([]any); ok && len(ids) == 1 && ids[0] == "fam" {
 			step = 2
 		}
 		var out []map[string]string
 		for range size {
-			out = append(out, map[string]string{"id": fmt.Sprintf("p%d", s.next%8)})
+			out = append(out, map[string]string{"id": fmt.Sprintf("%sp%d", s.prefix, s.next%8)})
 			s.next += step
 		}
 		_ = json.NewEncoder(w).Encode(out)
@@ -88,6 +103,16 @@ func (s *immichServer) rewind() {
 	s.next = 0
 	s.searches = nil
 	s.mu.Unlock()
+}
+
+// holdSearch keeps the next search for a batch of photos waiting until
+// release is called.
+func (s *immichServer) holdSearch() (held <-chan struct{}, release func()) {
+	h := &searchHold{held: make(chan struct{}), release: make(chan struct{})}
+	s.mu.Lock()
+	s.hold = h
+	s.mu.Unlock()
+	return h.held, func() { close(h.release) }
 }
 
 func newTest(t *testing.T, licensed bool) (*Immich, string) {
@@ -251,5 +276,62 @@ func TestNoPhotoBeforeItIsSetUp(t *testing.T) {
 func TestThePageIsThere(t *testing.T) {
 	if !strings.Contains(string(Page()), `<script src="/screensaver.js"></script>`) {
 		t.Error("the page does not load /screensaver.js")
+	}
+}
+
+// A license that lapsed must not keep the API key on the device: the owner
+// can still remove it.
+func TestTheSettingsCanBeRemovedWithoutALicense(t *testing.T) {
+	im := newImmich(t)
+	i, file := newTest(t, true)
+	if err := i.Set(ctx, Settings{URL: im.srv.URL, APIKey: goodKey}); err != nil {
+		t.Fatal(err)
+	}
+	lapsed := New(Config{StateFile: file, Licensed: func() bool { return false }})
+	if err := lapsed.Set(ctx, Settings{}); err != nil {
+		t.Fatalf("removing the settings: %v", err)
+	}
+	if _, err := os.Stat(file); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the API key is still on the device: %v", err)
+	}
+	if err := lapsed.Set(ctx, Settings{URL: im.srv.URL, APIKey: goodKey}); !errors.Is(err, ErrNotLicensed) {
+		t.Errorf("setting a server without a license: %v, want ErrNotLicensed", err)
+	}
+}
+
+// Photos asked for before the settings changed are not shown after: they are
+// on the old server, or in the old album.
+func TestPhotosAskedForBeforeASetAreNotShownAfterIt(t *testing.T) {
+	old, now := newImmichNamed(t, "old-"), newImmichNamed(t, "new-")
+	i, _ := newTest(t, true)
+	if err := i.Set(ctx, Settings{URL: old.srv.URL, APIKey: goodKey}); err != nil {
+		t.Fatal(err)
+	}
+	held, release := old.holdSearch()
+	type result struct {
+		id  string
+		err error
+	}
+	done := make(chan result, 1)
+	go func() {
+		p, err := i.Photo(ctx, "next")
+		if err != nil {
+			done <- result{err: err}
+			return
+		}
+		done <- result{id: strings.TrimPrefix(string(p.Body), "jpeg of ")}
+	}()
+	<-held
+	if err := i.Set(ctx, Settings{URL: now.srv.URL, APIKey: goodKey}); err != nil {
+		t.Fatal(err)
+	}
+	release()
+	if r := <-done; r.err != nil || !strings.HasPrefix(r.id, "new-") {
+		t.Errorf("the photo asked for while the settings changed: %q, %v; want one from the new server", r.id, r.err)
+	}
+	for range batch {
+		if id := photo(t, i, "next"); !strings.HasPrefix(id, "new-") {
+			t.Fatalf("after the change: %s, a photo from the old server", id)
+		}
 	}
 }

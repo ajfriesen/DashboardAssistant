@@ -85,10 +85,14 @@ type Immich struct {
 
 	mu       sync.Mutex
 	settings Settings
+	gen      int      // counts changes of settings: photos searched for before one are dropped
 	queue    []string // photos asked for, not shown yet
 	shown    []string // photos shown, oldest first
 	pos      int      // the one showing, an index into shown
 }
+
+// errChanged is a search that finished after the settings changed.
+var errChanged = errors.New("the Immich settings changed")
 
 func New(cfg Config) *Immich {
 	if cfg.Client == nil {
@@ -128,12 +132,14 @@ func (i *Immich) Albums(ctx context.Context, server, key string) ([]Album, error
 	return out, nil
 }
 
-// Set checks the settings with Immich and keeps them. An empty URL removes them.
+// Set checks the settings with Immich and keeps them. An empty URL removes
+// them, with or without a license: the API key must not stay on the device
+// because the license went.
 func (i *Immich) Set(ctx context.Context, s Settings) error {
-	if !i.licensed() {
+	s.URL = strings.TrimRight(strings.TrimSpace(s.URL), "/")
+	if s.URL != "" && !i.licensed() {
 		return ErrNotLicensed
 	}
-	s.URL = strings.TrimRight(strings.TrimSpace(s.URL), "/")
 	if s.URL == "" {
 		i.mu.Lock()
 		defer i.mu.Unlock()
@@ -180,7 +186,11 @@ func (i *Immich) Set(ctx context.Context, s Settings) error {
 	return nil
 }
 
-func (i *Immich) reset() { i.queue, i.shown, i.pos = nil, nil, 0 }
+// reset forgets the photos of the settings before; caller holds the lock.
+func (i *Immich) reset() {
+	i.queue, i.shown, i.pos = nil, nil, 0
+	i.gen++
+}
 
 // Photo moves to the next or the previous photo ("next", "previous") or stays
 // ("current"), and fetches it in the size Immich makes for screens.
@@ -188,8 +198,17 @@ func (i *Immich) Photo(ctx context.Context, dir string) (*Photo, error) {
 	if !i.licensed() {
 		return nil, ErrNotLicensed
 	}
+	p, err := i.photo(ctx, dir)
+	if errors.Is(err, errChanged) {
+		// Once more, with the new settings.
+		p, err = i.photo(ctx, dir)
+	}
+	return p, err
+}
+
+func (i *Immich) photo(ctx context.Context, dir string) (*Photo, error) {
 	i.mu.Lock()
-	s := i.settings
+	s, gen := i.settings, i.gen
 	if s.URL == "" {
 		i.mu.Unlock()
 		return nil, ErrNotConfigured
@@ -209,7 +228,7 @@ func (i *Immich) Photo(ctx context.Context, dir string) (*Photo, error) {
 
 	if id == "" {
 		var err error
-		if id, err = i.fresh(ctx, s); err != nil {
+		if id, err = i.fresh(ctx, s, gen); err != nil {
 			return nil, err
 		}
 	}
@@ -217,25 +236,30 @@ func (i *Immich) Photo(ctx context.Context, dir string) (*Photo, error) {
 }
 
 // fresh takes the next photo nobody has seen yet, asking Immich for more when
-// none are left, and appends it to the history.
-func (i *Immich) fresh(ctx context.Context, s Settings) (string, error) {
-	i.mu.Lock()
-	empty := len(i.queue) == 0
-	i.mu.Unlock()
-	if empty {
-		ids, err := i.search(ctx, s, batch)
-		if err != nil {
-			return "", err
-		}
-		if len(ids) == 0 {
-			return "", errors.New("Immich found no photos to show")
-		}
-		i.mu.Lock()
-		i.queue = append(i.queue, ids...)
-		i.mu.Unlock()
-	}
+// none are left, and appends it to the history. s and gen are the settings
+// the caller read; it gives up with errChanged once they are not current.
+func (i *Immich) fresh(ctx context.Context, s Settings, gen int) (string, error) {
 	i.mu.Lock()
 	defer i.mu.Unlock()
+	for len(i.queue) == 0 {
+		// Unlocked while Immich answers. Another request may fill the
+		// queue meanwhile, or Set empty it, so it is checked again after.
+		i.mu.Unlock()
+		ids, err := i.search(ctx, s, batch)
+		i.mu.Lock()
+		switch {
+		case i.gen != gen:
+			return "", errChanged
+		case err != nil:
+			return "", err
+		case len(ids) == 0:
+			return "", errors.New("Immich found no photos to show")
+		}
+		i.queue = append(i.queue, ids...)
+	}
+	if i.gen != gen {
+		return "", errChanged
+	}
 	id := i.queue[0]
 	i.queue = i.queue[1:]
 	i.shown = append(i.shown, id)
