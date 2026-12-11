@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -330,5 +331,45 @@ func TestStateSaysWhenThereIsNoDoorCode(t *testing.T) {
 	}
 	if got := strings.TrimSpace(line); got != `{"state":"unregistered","caller":"","door":false}` {
 		t.Fatalf("state: %s", got)
+	}
+}
+
+// A call nobody hangs up ends by itself: the microphone is open while it
+// lasts, and the ring overlay goes after the same time.
+func TestAgentEndsACallThatGoesOnTooLong(t *testing.T) {
+	a, b := startAgent(t, Config{MaxCall: 50 * time.Millisecond})
+	b.events <- Event{Class: "register", Type: "REGISTER_OK"}
+	ring(b, "Haustür")
+	waitStatus(t, a, Status{State: stateRinging, Caller: "Haustür"})
+	b.events <- Event{Class: "call", Type: "CALL_ESTABLISHED", ID: "c1"}
+	waitStatus(t, a, Status{State: stateInCall, Caller: "Haustür"})
+	deadline := time.Now().Add(2 * time.Second)
+	for !slices.Contains(b.commands(), "hangup") && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if !slices.Contains(b.commands(), "hangup") {
+		t.Fatalf("commands %q: the call was never ended", b.commands())
+	}
+
+	// The limit is the call's: one that ended in time is left alone, and the
+	// next one gets the whole time again.
+	b.events <- Event{Class: "call", Type: "CALL_CLOSED", ID: "c1"}
+	waitStatus(t, a, Status{State: stateIdle})
+	b.events <- Event{Class: "call", Type: "CALL_INCOMING", ID: "c2", PeerName: "Haustür"}
+	b.events <- Event{Class: "call", Type: "CALL_ESTABLISHED", ID: "c2"}
+	waitStatus(t, a, Status{State: stateInCall, Caller: "Haustür"})
+	b.events <- Event{Class: "call", Type: "CALL_CLOSED", ID: "c2"}
+	waitStatus(t, a, Status{State: stateIdle})
+	n := len(b.commands())
+	time.Sleep(150 * time.Millisecond)
+	if got := b.commands()[n:]; len(got) != 0 {
+		t.Fatalf("commands after a call that ended in time: %q", got)
+	}
+}
+
+// The default limit is the ring overlay's (licensed/da-intercom-overlay, STUCK).
+func TestAgentHasACallLimitByDefault(t *testing.T) {
+	if a := NewAgent(Config{}, newFakeBaresip()); a.cfg.MaxCall != 15*time.Minute {
+		t.Fatalf("call limit %v, want 15m", a.cfg.MaxCall)
 	}
 }

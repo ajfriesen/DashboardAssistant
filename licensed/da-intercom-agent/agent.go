@@ -46,7 +46,15 @@ type Config struct {
 	// again while the registrar has not taken the account.
 	RegInterval int
 	RetryEvery  time.Duration
+	// How long a call may last before the agent ends it; 0 is maxCall.
+	MaxCall time.Duration
 }
+
+// maxCall is how long a call may last: the microphone is open while it does,
+// and a talk at the door is not a phone call. The ring overlay goes after the
+// same time (STUCK in licensed/da-intercom-overlay), so a call never goes on
+// without a Hang up on the screen.
+const maxCall = 15 * time.Minute
 
 var (
 	errNotRinging = errors.New("nothing is ringing")
@@ -77,6 +85,9 @@ type Agent struct {
 
 // NewAgent makes an agent for b. Run starts it.
 func NewAgent(cfg Config, b Baresip) *Agent {
+	if cfg.MaxCall == 0 {
+		cfg.MaxCall = maxCall
+	}
 	a := &Agent{
 		cfg:      cfg,
 		b:        b,
@@ -158,6 +169,7 @@ func (a *Agent) onEvent(ev Event) {
 	case "CALL_ESTABLISHED":
 		if ev.ID == a.call {
 			a.set(Status{State: stateInCall, Caller: a.status.Caller})
+			time.AfterFunc(a.cfg.MaxCall, func() { a.do(func() { a.endLongCall(ev.ID) }) })
 		}
 	case "CALL_CLOSED":
 		if ev.ID != a.call {
@@ -170,6 +182,20 @@ func (a *Agent) onEvent(ev Event) {
 			a.set(Status{State: stateUnregistered})
 		}
 	}
+}
+
+// endLongCall hangs up call id if it is still going on at the call limit.
+func (a *Agent) endLongCall(id string) {
+	if a.call != id || a.status.State != stateInCall {
+		return
+	}
+	log.Printf("the call has lasted %v: hanging up", a.cfg.MaxCall)
+	// Outside the loop, which goes on following events while baresip answers.
+	go func() {
+		if err := a.b.Command("hangup", ""); err != nil {
+			log.Printf("hang up a long call: %v", err)
+		}
+	}()
 }
 
 func (a *Agent) set(s Status) {

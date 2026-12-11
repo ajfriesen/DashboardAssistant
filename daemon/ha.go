@@ -1303,17 +1303,9 @@ func (h *HAHub) handleReset(w http.ResponseWriter, r *http.Request) {
 	if !requirePost(w, r) {
 		return
 	}
-	// Before the state goes: back to charging fully, which a ThinkPad's
-	// controller would otherwise not do with nothing left to change it.
-	if h.charge != nil {
-		h.charge.Reset()
-	}
-	if err := clearProvisioningState(); err != nil {
+	if err := h.factoryReset(); err != nil {
 		writeErr(w, err)
 		return
-	}
-	if err := forgetWifi(h.nm); err != nil {
-		log.Printf("ha: factory reset — could not forget Wi-Fi profiles: %v", err)
 	}
 	log.Printf("ha: factory reset — provisioning cleared, rebooting")
 	writeJSON(w, http.StatusOK, map[string]string{"status": "resetting"})
@@ -1325,6 +1317,28 @@ func (h *HAHub) handleReset(w http.ResponseWriter, r *http.Request) {
 			log.Printf("ha: reboot after reset: %v", err)
 		}
 	}()
+}
+
+// factoryReset is the reset without the reboot: what goes, and what is put
+// back as it was.
+func (h *HAHub) factoryReset() error {
+	// Before the state goes: back to charging fully, which a ThinkPad's
+	// controller would otherwise not do with nothing left to change it.
+	if h.charge != nil {
+		h.charge.Reset()
+	}
+	// And before its files go: the intercom stops and keeps nothing more, so
+	// a ring before the reboot cannot write this home's account back.
+	if h.intercom != nil {
+		h.intercom.Forget()
+	}
+	if err := clearProvisioningState(); err != nil {
+		return err
+	}
+	if err := forgetWifi(h.nm); err != nil {
+		log.Printf("ha: factory reset — could not forget Wi-Fi profiles: %v", err)
+	}
+	return nil
 }
 
 // handleRollback boots an earlier generation: it switches the system profile and

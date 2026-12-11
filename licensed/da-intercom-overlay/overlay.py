@@ -16,7 +16,8 @@ unless a call rings or is under way, so taps reach the dashboard.
 A surface that swallows every tap must never get stuck, so it gets out of the
 way whenever it cannot be sure it is wanted: a tap the agent does not take, a
 state that lasts longer than any ring or call should, a line it cannot read,
-or a control socket that closes.
+or a control socket that closes. Except a refused Open door: the call goes on,
+and Hang up must stay on the screen while it does.
 """
 
 import argparse
@@ -58,6 +59,8 @@ WORDS = LABELS.get(os.environ.get("LOCALE", "en")[:2].lower(), LABELS["en"])
 
 # Seconds in one state before it gets out of the way: a registrar gives up
 # ringing well before two minutes, and a talk at the door is not a phone call.
+# The agent hangs up a call after the same 15 minutes (maxCall in
+# licensed/da-intercom-agent), a moment before this, as it saw the call first.
 STUCK = {"ringing": 120, "in_call": 15 * 60}
 
 CSS = b"""
@@ -204,10 +207,15 @@ class Overlay(Gtk.Window):
         since = self.since
 
         def send():
-            if not self.command(action):
-                # Most likely the call ended a moment before: the next state
-                # says what to show. If none comes, nothing here can help.
-                GLib.idle_add(self.get_out_of_the_way, since, f"the agent did not take {action}")
+            if self.command(action):
+                return
+            if action == "door":
+                # The call goes on, and with it the microphone: Hang up stays.
+                print("the agent did not take door", flush=True)
+                return
+            # Most likely the call ended a moment before: the next state
+            # says what to show. If none comes, nothing here can help.
+            GLib.idle_add(self.get_out_of_the_way, since, f"the agent did not take {action}")
 
         threading.Thread(target=send, daemon=True).start()
 

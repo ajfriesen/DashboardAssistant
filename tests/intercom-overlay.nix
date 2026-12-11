@@ -13,7 +13,8 @@
 # - ringing: Answer and Decline, and a tap on Answer answers
 # - in a call: Open door and Hang up, Open door only with a door code
 # - stuck: a tap the agent refuses, a line it cannot read, a ring that never
-#   ends and an agent that goes away all take it off the screen
+#   ends and an agent that goes away all take it off the screen; a refused
+#   Open door does not, as the call goes on
 #
 # And the kiosk's own Sway config starts the overlay on an intercom build.
 {
@@ -326,6 +327,20 @@ pkgs.testers.runNixOSTest {
         machine.succeed("rm /run/fake-agent/refuse")
         set_state("idle")
         machine.sleep(1)
+
+    with subtest("a refused Open door keeps the call screen and its Hang up"):
+        # The call goes on, and with it the microphone: Hang up must stay.
+        set_state("in_call")
+        v = until(buttons("door", "hangup"), "the call screen never showed")
+        machine.succeed("touch /run/fake-agent/refuse")
+        doors = commands().count("door")
+        tap(v, "door")
+        machine.wait_until_succeeds(f"[ $(grep -cx door /run/fake-agent/commands) -gt {doors} ]", timeout=10)
+        machine.sleep(2)
+        assert buttons("door", "hangup")(look()), f"a refused Open door took the call screen away:\n{overlay_log()}"
+        machine.succeed("rm /run/fake-agent/refuse")
+        set_state("idle")
+        until(hidden, "the overlay stayed")
 
     with subtest("a line it cannot read clears the screen"):
         set_state("ringing")

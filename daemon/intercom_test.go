@@ -481,3 +481,78 @@ func TestInfoReportsIntercom(t *testing.T) {
 		t.Fatalf("info: %s", rec.Body)
 	}
 }
+
+// A ring counted while Home Assistant changes a setting stays counted: Home
+// Assistant announces a ring when the count changes.
+func TestARingWhileTheSettingsChangeIsCounted(t *testing.T) {
+	var ringNow atomic.Bool
+	var ic *Intercom
+	var agent *fakeIntercomAgent
+	lic := func() bool {
+		// Apply asks for the license between reading the settings and
+		// writing them back: the door station rings right then.
+		if ringNow.CompareAndSwap(true, false) {
+			agent.send("ringing", "Haustür")
+			waitFor(t, "the ring to be counted", func() bool { return ic.Snapshot().Rings == 1 })
+		}
+		return true
+	}
+	ic, _, dir := newTestIntercom(t, lic)
+	disp, _ := newTestDisplay(t)
+	h := intercomHub(ic)
+	h.disp = disp
+	intercomPost(h, "/api/ha/intercom", testAccountJSON, true)
+	intercomPost(h, "/api/ha/intercom", `{"on": true}`, true)
+	agent = startFakeIntercomAgent(t, dir)
+	go ic.Watch()
+	waitFor(t, "the daemon to watch the agent", agent.watching)
+	agent.send("idle", "")
+	waitFor(t, "idle", func() bool { return ic.Snapshot().State == "idle" })
+
+	ringNow.Store(true)
+	if rec := intercomPost(h, "/api/ha/intercom", `{"on": true, "door_code": "999#"}`, true); rec.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", rec.Code, rec.Body)
+	}
+	if s := ic.Snapshot(); s.Rings != 1 || !s.DoorCodeSet {
+		t.Fatalf("after the change: %+v, want the ring counted and the door code set", s)
+	}
+	if got := NewIntercom(licensed).Snapshot().Rings; got != 1 {
+		t.Fatalf("rings kept: %d, want 1", got)
+	}
+}
+
+// Between a factory reset and the reboot, a ring must not write this home's
+// SIP account back: the device would come back answering its door station.
+func TestAFactoryResetForgetsTheIntercomAtOnce(t *testing.T) {
+	ic, u, dir := newTestIntercom(t, licensed)
+	disp, displayCmds := newTestDisplay(t)
+	h := intercomHub(ic)
+	h.disp = disp
+	intercomPost(h, "/api/ha/intercom", testAccountJSON, true)
+	intercomPost(h, "/api/ha/intercom", `{"on": true}`, true)
+	agent := startFakeIntercomAgent(t, dir)
+	go ic.Watch()
+	waitFor(t, "the daemon to watch the agent", agent.watching)
+	agent.send("idle", "")
+	waitFor(t, "idle", func() bool { return ic.Snapshot().State == "idle" })
+
+	if err := h.factoryReset(); err != nil {
+		t.Fatal(err)
+	}
+	u.mu.Lock()
+	calls := append([]bool(nil), u.calls...)
+	u.mu.Unlock()
+	if len(calls) == 0 || calls[len(calls)-1] {
+		t.Fatalf("unit calls %v: the reset did not stop the agent", calls)
+	}
+	agent.send("ringing", "Haustür")
+	expectCmd(t, displayCmds, "on")
+	for _, f := range []string{intercomFile, intercomEnvFile} {
+		if _, err := os.Stat(f); !os.IsNotExist(err) {
+			t.Errorf("%s is back after a factory reset", filepath.Base(f))
+		}
+	}
+	if s := ic.Snapshot(); s.On || s.Registrar != "" {
+		t.Errorf("after a factory reset: %+v", s)
+	}
+}

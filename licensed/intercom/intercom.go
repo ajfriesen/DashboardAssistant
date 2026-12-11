@@ -107,10 +107,15 @@ type agentStatus struct {
 type Intercom struct {
 	cfg Config
 
+	// applyMu makes changes to the settings one at a time: Apply and Forget.
+	// The agent's watch only counts rings, under mu.
+	applyMu sync.Mutex
+
 	mu         sync.Mutex
 	s          settings
 	agent      agentStatus // from the agent's watch; State "" while not connected
 	stopFailed bool        // systemd refused the last stop, so the agent may still be running
+	forgotten  bool        // a factory reset is under way: nothing is kept any more
 	observer   func()
 	onRing     func()
 }
@@ -232,6 +237,8 @@ func (ic *Intercom) Apply(c Change) error {
 	if c.empty() {
 		return fmt.Errorf("%w: nothing to set: send on, registrar, username, password or door_code", ErrBadRequest)
 	}
+	ic.applyMu.Lock()
+	defer ic.applyMu.Unlock()
 	ic.mu.Lock()
 	next := ic.s
 	ic.mu.Unlock()
@@ -259,6 +266,9 @@ func (ic *Intercom) Apply(c Change) error {
 
 	ic.mu.Lock()
 	prev := ic.s
+	// A ring counted while this was checked stays counted: Home Assistant
+	// announces a ring when the count changes.
+	next.Rings = prev.Rings
 	accountChanged := next.Registrar != prev.Registrar || next.Username != prev.Username ||
 		next.Password != prev.Password || next.DoorCode != prev.DoorCode
 	ic.s = next
@@ -318,13 +328,37 @@ func (ic *Intercom) LicenseChanged() {
 	ic.notify()
 }
 
+// Forget is a factory reset: the agent stops, the account and the door code
+// are forgotten, and nothing is kept on disk again before the reboot that
+// follows. A ring in between must not write this home's account back.
+func (ic *Intercom) Forget() {
+	if !ic.cfg.Available {
+		return
+	}
+	ic.applyMu.Lock()
+	defer ic.applyMu.Unlock()
+	ic.mu.Lock()
+	ic.s = settings{}
+	ic.agent = agentStatus{}
+	ic.forgotten = true
+	ic.mu.Unlock()
+	if err := ic.cfg.SetUnit(false); err != nil {
+		log.Printf("intercom: factory reset: %v", err)
+	}
+	ic.notify()
+}
+
 // save keeps the settings for the daemon (SettingsFile) and for the agent's
 // next start (EnvFile, its EnvironmentFile). Both hold the SIP password, so
 // both are the daemon's alone; systemd reads EnvFile as root.
 func (ic *Intercom) save() {
 	ic.mu.Lock()
 	s := ic.s
+	forgotten := ic.forgotten
 	ic.mu.Unlock()
+	if forgotten {
+		return
+	}
 	b, _ := json.Marshal(s)
 	if err := ic.cfg.WriteFile(ic.cfg.SettingsFile, append(b, '\n'), 0o600); err != nil {
 		log.Printf("intercom: save: %v", err)
