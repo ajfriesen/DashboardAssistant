@@ -263,8 +263,9 @@ pkgs.testers.runNixOSTest {
         device.fail(f"runuser -u kiosk -- {connect}")
 
     with subtest("the agent is kept to the LAN"):
-        deny = device.succeed("systemctl show -P IPAddressDeny da-intercom.service").strip()
-        assert deny in ["0.0.0.0/0 ::/0", "any"], deny
+        # systemd keeps these in a hash set, so the order changes from boot to boot.
+        deny = sorted(device.succeed("systemctl show -P IPAddressDeny da-intercom.service").split())
+        assert deny in [["0.0.0.0/0", "::/0"], ["any"]], deny
         allow = device.succeed("systemctl show -P IPAddressAllow da-intercom.service").split()
         assert "192.168.0.0/16" in allow and "0.0.0.0/0" not in allow, allow
 
