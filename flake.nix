@@ -314,26 +314,50 @@
         wakeword = import ./tests/wakeword.nix { inherit pkgs; };
         voice-overlay = import ./tests/voice-overlay.nix { inherit pkgs version; };
 
-        # The Go tests of licensed/ (the license check and the voice
-        # assistant's state), which the daemon's build does not run.
+        # The Go tests of licensed/ (the license check, the voice assistant,
+        # the intercom, the Immich saver), which the daemon's build does not
+        # run. Every package, so a new one is tested without being listed
+        # here, but not the agents: they are modules of their own (a go.mod
+        # in their directory), tested in their own builds.
         licensed = pkgs.buildGoModule {
           pname = "licensed-tests";
           inherit version;
           src = lib.fileset.toSource {
             root = ./licensed;
-            fileset = lib.fileset.unions [
-              ./licensed/go.mod
-              ./licensed/go.sum
-              ./licensed/voice
-              ./licensed/license
-              ./licensed/intercom
-            ];
+            fileset =
+              let
+                agents = lib.filter (dir: builtins.pathExists (./licensed + "/${dir}/go.mod")) (
+                  lib.attrNames (lib.filterAttrs (_: type: type == "directory") (builtins.readDir ./licensed))
+                );
+              in
+              lib.fileset.difference (lib.fileset.fileFilter (
+                f: f.hasExt "go" || f.name == "go.mod" || f.name == "go.sum" || f.hasExt "html"
+              ) ./licensed) (lib.fileset.unions (map (dir: ./licensed + "/${dir}") agents));
           };
           # circl (ML-DSA). Recompute after changing licensed/go.mod.
           vendorHash = "sha256-SVRkYirpKYG6BbcRIDD8Xz9bwhJkLTkPROGUaMVH9cM=";
           installPhase = "touch $out";
         };
         intercom-overlay = import ./tests/intercom-overlay.nix { inherit pkgs version; };
+
+        # Every check here runs on a pull request: vm-tests.yml lists them by
+        # hand, and one left out is never run.
+        ci-runs-every-check =
+          let
+            workflow = builtins.readFile ./.github/workflows/vm-tests.yml;
+            matrix = builtins.match ".*[[:space:]]check: \\[([^]]*)].*" workflow;
+            listed = if matrix == null then [ ] else lib.splitString ", " (lib.head matrix);
+            missing = lib.filter (name: !lib.elem name listed) (lib.attrNames self.checks.${system});
+          in
+          pkgs.runCommand "ci-runs-every-check" { } (
+            if missing == [ ] then
+              "touch $out"
+            else
+              ''
+                echo "not in the matrix of .github/workflows/vm-tests.yml: ${lib.concatStringsSep ", " missing}" >&2
+                exit 1
+              ''
+          );
         intercom = import ./tests/intercom.nix {
           inherit pkgs version;
           # The shipped x86 configuration with the intercom switched off.
