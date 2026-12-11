@@ -11,7 +11,9 @@ unless a call rings or is under way, so taps reach the dashboard.
 
 - ringing: which door station rings, Answer and Decline
 - in a call: how long it has lasted, Open door (only with a door code) and
-  Hang up
+  Hang up. A tap on Open door says what came of it for a few seconds, in place
+  of the duration: the door code was sent (and the button turns green and
+  takes no second tap meanwhile), or the door could not be opened
 
 A surface that swallows every tap must never get stuck, so it gets out of the
 way whenever it cannot be sure it is wanted: a tap the agent does not take, a
@@ -45,6 +47,8 @@ LABELS = {
         "decline": "Decline",
         "door": "Open door",
         "hangup": "Hang up",
+        "door_sent": "Door code sent",
+        "door_failed": "Could not open the door",
     },
     "de": {
         "at_the_door": "Jemand ist an der Tür",
@@ -53,6 +57,8 @@ LABELS = {
         "decline": "Ablehnen",
         "door": "Tür öffnen",
         "hangup": "Auflegen",
+        "door_sent": "Türcode gesendet",
+        "door_failed": "Tür konnte nicht geöffnet werden",
     },
 }
 WORDS = LABELS.get(os.environ.get("LOCALE", "en")[:2].lower(), LABELS["en"])
@@ -62,6 +68,10 @@ WORDS = LABELS.get(os.environ.get("LOCALE", "en")[:2].lower(), LABELS["en"])
 # The agent hangs up a call after the same 15 minutes (maxCall in
 # licensed/da-intercom-agent), a moment before this, as it saw the call first.
 STUCK = {"ringing": 120, "in_call": 15 * 60}
+
+# Seconds the screen says what came of Open door. A door station buzzes for
+# about as long, and a second code meanwhile would only buzz again.
+DOOR_NOTICE = 3
 
 CSS = b"""
 window { background-color: rgba(0, 0, 0, 0.85); }
@@ -75,6 +85,7 @@ button {
 button.answer { background-color: #2E9E5B; }
 button.hangup { background-color: #C8423A; }
 button.door { background-color: #E8A33D; color: #23211D; }
+button.door.sent { background-color: #1F7A47; color: white; }
 """
 
 
@@ -86,6 +97,9 @@ class Overlay(Gtk.Window):
         self.since = time.monotonic()
         self.dismissed = False
         self.last_tap = 0.0
+        # What came of the last Open door, while it is on screen: its words,
+        # until when, and whether the code was sent.
+        self.notice = None
 
         GtkLayerShell.init_for_window(self)
         GtkLayerShell.set_namespace(self, "da-intercom-overlay")
@@ -179,6 +193,7 @@ class Overlay(Gtk.Window):
             if status["state"] != self.status["state"]:
                 self.since = time.monotonic()
                 self.dismissed = False
+                self.notice = None
             self.status = status
             self.update()
         return False
@@ -202,22 +217,37 @@ class Overlay(Gtk.Window):
         now = time.monotonic()
         if now - self.last_tap < 0.5:
             return
+        if action == "door" and self.notice is not None and self.notice[2]:
+            # The code was just sent; a second one would only buzz again.
+            print("tapped door while the code was just sent", flush=True)
+            return
         self.last_tap = now
         print(f"tapped {action} while {self.status['state']}", flush=True)
         since = self.since
 
         def send():
             if self.command(action):
+                if action == "door":
+                    GLib.idle_add(self.door_done, since, True)
                 return
             if action == "door":
                 # The call goes on, and with it the microphone: Hang up stays.
                 print("the agent did not take door", flush=True)
+                GLib.idle_add(self.door_done, since, False)
                 return
             # Most likely the call ended a moment before: the next state
             # says what to show. If none comes, nothing here can help.
             GLib.idle_add(self.get_out_of_the_way, since, f"the agent did not take {action}")
 
         threading.Thread(target=send, daemon=True).start()
+
+    def door_done(self, since, sent):
+        """Says what came of Open door, unless the call has moved on."""
+        if self.since == since and self.status["state"] == "in_call":
+            words = WORDS["door_sent"] if sent else WORDS["door_failed"]
+            self.notice = (words, time.monotonic() + DOOR_NOTICE, sent)
+            self.update()
+        return False
 
     def command(self, cmd):
         """Sends cmd to the agent; whether it said ok."""
@@ -236,9 +266,17 @@ class Overlay(Gtk.Window):
         state = self.status["state"]
         if self.wanted() and time.monotonic() - self.since > STUCK[state]:
             self.get_out_of_the_way(self.since, f"{state} for {STUCK[state]} s")
+        if self.notice is not None and time.monotonic() >= self.notice[1]:
+            self.notice = None
+            self.update()
         if self.get_visible() and state == "in_call":
-            self.sub.set_text(self.duration())
+            self.sub.set_text(self.call_text())
         return True
+
+    def call_text(self):
+        """Under the caller during a call: what came of Open door, or how
+        long the call has lasted."""
+        return self.notice[0] if self.notice is not None else self.duration()
 
     def duration(self):
         s = int(time.monotonic() - self.since)
@@ -252,11 +290,17 @@ class Overlay(Gtk.Window):
         ringing = self.status["state"] == "ringing"
         # The caller is the door station, by the name the registrar gives it.
         self.caller.set_text(self.status["caller"] or WORDS["door_station"])
-        self.sub.set_text(WORDS["at_the_door"] if ringing else self.duration())
+        self.sub.set_text(WORDS["at_the_door"] if ringing else self.call_text())
         self.buttons["answer"].set_label(WORDS["answer"])
         self.buttons["answer"].set_visible(ringing)
         self.buttons["door"].set_label(WORDS["door"])
         self.buttons["door"].set_visible(not ringing and self.status["door"])
+        sent = self.notice is not None and self.notice[2]
+        door_style = self.buttons["door"].get_style_context()
+        if sent:
+            door_style.add_class("sent")
+        else:
+            door_style.remove_class("sent")
         self.buttons["hangup"].set_label(WORDS["decline"] if ringing else WORDS["hangup"])
         self.show()
 

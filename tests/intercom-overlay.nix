@@ -6,12 +6,15 @@
 # kiosk user, the fake touchscreen of touch-rotation.nix (tests/touchscreen.nix),
 # and a fake agent serving the control socket, whose state the test sets and
 # whose commands it reads back. Everything is judged from grim screenshots,
-# by the buttons' colours: Answer green, Hang up red, Open door amber. Each tap
-# goes where the screenshot shows that colour.
+# by the buttons' colours: Answer green, Hang up red, Open door amber, and an
+# Open door that was taken a darker green. Each tap goes where the screenshot
+# shows that colour. What the screen says is read off it with OCR.
 #
 # - idle: nothing is drawn, and a tap goes through
 # - ringing: Answer and Decline, and a tap on Answer answers
 # - in a call: Open door and Hang up, Open door only with a door code
+# - Open door says what came of it: the code was sent (and the button takes no
+#   second tap meanwhile), or the door could not be opened
 # - stuck: a tap the agent refuses, a line it cannot read, a ring that never
 #   ends and an agent that goes away all take it off the screen; a refused
 #   Open door does not, as the call goes on
@@ -97,6 +100,7 @@ let
         "answer": (0x2E, 0x9E, 0x5B),
         "hangup": (0xC8, 0x42, 0x3A),
         "door": (0xE8, 0xA3, 0x3D),
+        "sent": (0x1F, 0x7A, 0x47),
     }
 
 
@@ -117,6 +121,25 @@ let
     for name, (n, sx, sy) in found.items():
         out[name] = {"pixels": n, "at": [sx // n, sy // n] if n else None}
     print(json.dumps(out))
+  '';
+
+  # What a screenshot says: light text on the dark backdrop, inverted for
+  # tesseract, which reads dark on light best.
+  ocr = pkgs.writers.writePython3 "overlay-text" { libraries = [ pkgs.python3Packages.pillow ]; } ''
+    import subprocess
+    import sys
+
+    from PIL import Image, ImageOps
+
+    TESSERACT = "${pkgs.tesseract}/bin/tesseract"  # noqa: E501
+
+    img = ImageOps.invert(Image.open(sys.argv[1]).convert("L"))
+    img.save("/tmp/ocr.png")
+    out = subprocess.run(
+        [TESSERACT, "/tmp/ocr.png", "-"],
+        capture_output=True, text=True, check=True,
+    )
+    print(" ".join(out.stdout.split()))
   '';
 
   bg = "101520";
@@ -229,6 +252,19 @@ pkgs.testers.runNixOSTest {
         machine.succeed(f"cp /tmp/shot.png /tmp/{name}.png")
         machine.copy_from_machine(f"/tmp/{name}.png", "")
 
+    def says():
+        as_kiosk("grim /tmp/shot.png")
+        return machine.succeed("${ocr} /tmp/shot.png").strip()
+
+    def until_says(text, what, tries=20):
+        said = says()
+        for _ in range(tries):
+            if text in said:
+                return
+            time.sleep(0.25)
+            said = says()
+        raise AssertionError(f"{what}: the screen says {said!r}\noverlay log:\n{overlay_log()}")
+
     def overlay_log():
         return machine.succeed("cat /tmp/overlay.log")
 
@@ -305,6 +341,25 @@ pkgs.testers.runNixOSTest {
         expect_command("hangup")
         assert commands() == ["answer", "door", "hangup"], commands()
 
+    with subtest("an accepted Open door says so, and takes no second tap meanwhile"):
+        set_state("in_call")
+        v = until(buttons("door", "hangup"), "the call screen never showed")
+        doors = commands().count("door")
+        tap(v, "door")
+        expect_command("door")
+        until(lambda v: has(v, "sent") and not has(v, "door"), "Open door did not turn green")
+        # Past the 0.5 s in which one tap can arrive twice, well inside the
+        # 3 s the code shows as sent.
+        time.sleep(0.7)
+        tap(v, "door")
+        until_says("Door code sent", "no word that the door code was sent")
+        keep("door-sent")
+        assert commands().count("door") == doors + 1, f"a second tap sent the code again: {commands()}"
+        until(buttons("door", "hangup"), "Open door never came back", tries=40)
+        assert "Door code sent" not in says(), "the word stayed after Open door came back"
+        set_state("idle")
+        until(hidden, "the overlay stayed")
+
     with subtest("no door code, no Open door"):
         set_state("in_call", door=False)
         until(buttons("hangup"), "Open door showed without a door code")
@@ -336,6 +391,8 @@ pkgs.testers.runNixOSTest {
         doors = commands().count("door")
         tap(v, "door")
         machine.wait_until_succeeds(f"[ $(grep -cx door /run/fake-agent/commands) -gt {doors} ]", timeout=10)
+        until_says("Could not open the door", "a refused Open door said nothing")
+        keep("door-refused")
         machine.sleep(2)
         assert buttons("door", "hangup")(look()), f"a refused Open door took the call screen away:\n{overlay_log()}"
         machine.succeed("rm /run/fake-agent/refuse")
