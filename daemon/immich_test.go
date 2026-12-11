@@ -122,7 +122,7 @@ func TestALapsedLicenseShowsTheDefaultSaver(t *testing.T) {
 	if s.Name() != "immich" {
 		t.Errorf("the choice was lost: %q; it should come back with the license", s.Name())
 	}
-	if _, ok := s.Page("immich"); ok {
+	if page, _ := s.Page("immich"); string(page) == "<html>" {
 		t.Error("the page is served without a license")
 	}
 }

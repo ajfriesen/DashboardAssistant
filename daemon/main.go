@@ -479,7 +479,6 @@ func watchReadyTransition(srv *server) {
 	}
 }
 
-// loopbackOnly rejects requests that did not originate from the local host.
 // handleStateLine applies one line an in-session agent reported.
 func handleStateLine(line string, disp *Display, act *Activity, scr *Screensaver, vnc *VNC) {
 	switch {
@@ -503,6 +502,7 @@ func handleStateLine(line string, disp *Display, act *Activity, scr *Screensaver
 	}
 }
 
+// loopbackOnly rejects requests that did not originate from the local host.
 func loopbackOnly(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		host, _, err := net.SplitHostPort(r.RemoteAddr)

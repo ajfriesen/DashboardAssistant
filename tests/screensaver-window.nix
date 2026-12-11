@@ -12,6 +12,9 @@
 #     dashboard as it was: not reloaded, focused, getting the next tap
 #   - is never the page the CDP agents act on: a page pushed while it shows
 #     goes to the dashboard
+#   - never gets stuck: a failed stop request, a window that came up out of
+#     sight, a stop while the window is opened again, a window that cannot
+#     open at all
 {
   pkgs,
   version,
@@ -32,6 +35,10 @@ let
     mkdir $out
     echo "$dashboard" > $out/index.html
   '';
+
+  # As in modules/core/kiosk.nix.
+  saverWorkspace = "screensaver";
+  saverAppIds = "__screensaver_";
 
   W = 1280;
   H = 800;
@@ -272,5 +279,48 @@ pkgs.testers.runNixOSTest {
         start_saver()
         touch(640, ${toString (H - 10)}, 640, 300)
         retry(lambda _: stopped(), timeout_seconds=15)
+
+    with subtest("a tap after a failed stop request stops it"):
+        start_saver()
+        # The next stop request gets a 500, as when the agent is restarting.
+        cdp("/screensaver/", "window._fetch = fetch; window.fetch = () => { window.fetch = window._fetch; return Promise.resolve(new Response(null, {status: 500})); }; true")
+        touch(640, 400)
+        assert saver_active(), "the failed stop request stopped the saver"
+        touch(640, 400)
+        retry(lambda _: stopped(), timeout_seconds=15)
+
+    with subtest("a saver window out of sight is brought to the front"):
+        # As when it took longer to come up than the agent waits: it lands on
+        # its workspace with the dashboard in front, dimmed and without a bar.
+        start_saver()
+        sway("swaymsg workspace 1")
+        retry(lambda _: focused_workspace() == "${saverWorkspace}", timeout_seconds=10)
+        device("/api/ha/screensaver", {"active": False})
+        retry(lambda _: stopped(), timeout_seconds=15)
+
+    with subtest("a stop while the window is opened again leaves no window"):
+        start_saver()
+        # The window goes (the kiosk browser relaunched, say) and the agent
+        # opens it again. The stop comes while it does.
+        sway("swaymsg '[app_id=\"${saverAppIds}\"] kill'")
+        machine.succeed("timeout 10 sh -c 'until pgrep -f \"saver-windo[w] open\" >/dev/null; do sleep 0.05; done'")
+        device("/api/ha/screensaver", {"active": False})
+        machine.sleep(8)
+        assert stopped(), f"a saver came back after the stop: {windows()}, on {focused_workspace()}"
+
+    with subtest("a saver whose window cannot open is counted off, and taps reach the dashboard"):
+        # The kiosk browser does not answer, so there is nothing to open the
+        # window in. Last: it stops the browser for a moment.
+        taps = cdp("8000", "window.taps")
+        machine.succeed("pkill -STOP -u kiosk -f chromium")
+        device("/api/ha/screensaver", {"active": True})
+        try:
+            retry(lambda _: not saver_active(), timeout_seconds=20)
+        finally:
+            machine.succeed("pkill -CONT -u kiosk -f chromium")
+        machine.sleep(5)
+        assert stopped(), f"a saver showed: {windows()}, on {focused_workspace()}"
+        touch(640, 400)
+        assert cdp("8000", "window.taps") == taps + 1, "the tap did not reach the dashboard"
   '';
 }

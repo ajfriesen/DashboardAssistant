@@ -21,7 +21,8 @@ A window placed as a floating window the size of the screen was tried in a spike
 ## Consequences
 
 - The CDP agents (navigation, zoom, theme) pick the first page that is not a saver. Chromium lists the newest window first, so without that a page pushed while a saver shows would navigate the saver.
-- `chromium --app` is only run while the kiosk browser answers on its debugging port: with no browser running it would start a bare one of its own. While a saver is meant to show, the agent opens its window again if it went away (the browser relaunched).
+- `chromium --app` is only run while the kiosk browser answers on its debugging port: with no browser running it would start a bare one of its own. While a saver is meant to show, the agent opens its window again if it went away (the browser relaunched), and brings it to the front if it came up out of sight.
+- Since only the saver page stops a saver on a tap, nothing may leave the screen dimmed with no saver page on it: a saver whose window does not open is reported off, a licensed saver without its license serves the default page, a window still on its way after a stop is closed too, and a stop request from a saver page closes its window even if the daemon has counted the saver off already.
 - A page pushed from Home Assistant still stops the saver: it is meant to be seen.
 - Sway cannot fade between windows, so a saver page fades itself in from black.
 - `tests/screensaver-window.nix` runs the real kiosk session with a uinput touchscreen and checks the window, the swipes, the tap and the dashboard left as it was.
