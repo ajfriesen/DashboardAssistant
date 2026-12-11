@@ -99,8 +99,19 @@ Album oder aus der ganzen Bibliothek. Wisch nach links oder rechts für das
 nächste oder vorige Foto; tipp, oder wisch vom unteren Rand nach oben, um
 zurück zum Dashboard zu kommen.
 
-1. Öffne in Immich **Kontoeinstellungen → API-Schlüssel** und erstelle einen
-   Schlüssel mit den Berechtigungen `album.read`, `asset.read` und `asset.view`.
+1. Öffne in Immich **Kontoeinstellungen → API-Schlüssel → Neuer
+   API-Schlüssel**. Hak diese drei Berechtigungen an, alle nur zum Lesen, und
+   sonst keine (nicht **Alles auswählen**):
+
+   | Berechtigung | Wofür das Gerät sie braucht |
+   |---|---|
+   | `album.read` | die Liste der Alben zur Auswahl |
+   | `asset.read` | das nächste Foto zufällig auswählen |
+   | `asset.view` | dieses Foto laden |
+
+   Der Schlüssel sieht, was sein Besitzer sieht: dessen Bibliothek, dessen
+   Alben und die mit ihm geteilten Alben. Erstell ihn als der Nutzer, dessen
+   Fotos erscheinen sollen.
 2. Öffne in Home Assistant auf der Karte des Geräts **Konfigurieren** und wähle
    **Immich-Bildschirmschoner**. Gib die Adresse ein, unter der das Gerät Immich
    erreicht, zum Beispiel `http://192.168.1.20:2283`, und den Schlüssel.

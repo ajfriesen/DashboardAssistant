@@ -95,8 +95,18 @@ With a license, the screen saver can show photos from your
 album or your whole library. Swipe left or right for the next or the previous
 photo; tap, or swipe up from the bottom edge, to go back to the dashboard.
 
-1. In Immich, open **Account settings → API keys** and create a key with the
-   permissions `album.read`, `asset.read` and `asset.view`.
+1. In Immich, open **Account Settings → API Keys → New API Key**. Tick these
+   three permissions, all of them read-only, and nothing else (not **Select
+   all**):
+
+   | Permission | What the device uses it for |
+   |---|---|
+   | `album.read` | the list of albums to pick from |
+   | `asset.read` | picking the next photo at random |
+   | `asset.view` | loading that photo |
+
+   The key sees what its owner sees: their library, their albums and the
+   albums shared with them. Create it as the user whose photos should show.
 2. In Home Assistant, open **Configure** on the device's card and pick
    **Immich screen saver**. Enter the address the device reaches Immich at,
    for example `http://192.168.1.20:2283`, and the key.
