@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -490,8 +491,11 @@ func TestARingWhileTheSettingsChangeIsCounted(t *testing.T) {
 	var agent *fakeIntercomAgent
 	lic := func() bool {
 		// Apply asks for the license between reading the settings and
-		// writing them back: the door station rings right then.
-		if ringNow.CompareAndSwap(true, false) {
+		// writing them back: the door station rings right then. Only there:
+		// the watch asks too (a snapshot for a change it saw), and a ring it
+		// waited for itself would never be read.
+		inApply := strings.Contains(string(debug.Stack()), "(*Intercom).Apply(")
+		if inApply && ringNow.CompareAndSwap(true, false) {
 			agent.send("ringing", "Haustür")
 			waitFor(t, "the ring to be counted", func() bool { return ic.Snapshot().Rings == 1 })
 		}
