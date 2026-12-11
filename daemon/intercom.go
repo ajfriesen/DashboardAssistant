@@ -57,8 +57,8 @@ func (h *HAHub) intercomOverTLS(w http.ResponseWriter, r *http.Request) bool {
 }
 
 // handleIntercom: POST changes the settings ({"on"}, {"registrar"},
-// {"username"}, {"password"}, {"door_code"}, any of them) and answers with the
-// snapshot.
+// {"username"}, {"password"}, {"door_code"}, {"door_station"}, any of them)
+// and answers with the snapshot.
 func (h *HAHub) handleIntercom(w http.ResponseWriter, r *http.Request) {
 	if !h.intercomOverTLS(w, r) {
 		return

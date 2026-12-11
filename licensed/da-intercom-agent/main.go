@@ -71,7 +71,12 @@ func main() {
 		log.Fatalf("baresip's ctrl_tcp: %v", err)
 	}
 
-	agent := NewAgent(Config{DoorCode: doorCode, RegInterval: *regInterval, RetryEvery: 30 * time.Second}, ctrl)
+	agent := NewAgent(Config{
+		DoorCode:    doorCode,
+		DoorStation: os.Getenv("DA_INTERCOM_DOOR_STATION"),
+		RegInterval: *regInterval,
+		RetryEvery:  30 * time.Second,
+	}, ctrl)
 	ctl := listen(*control, lookupGroup(*group))
 	go accept(ctl, agent.ServeControl)
 	log.Printf("registering %s@%s", acc.Username, acc.Registrar)

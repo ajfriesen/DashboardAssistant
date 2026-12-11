@@ -73,8 +73,12 @@ The SIP server a device's intercom registers with and every call comes through, 
 _Avoid_: PBX, SIP server, proxy
 
 **Ring**:
-A door station calling a device: one press of the bell, however many devices it rings.
+A door station calling a device: one press of the bell, however many devices it rings. Told apart from any other call by the door station's number, as the registrar presents it.
 _Avoid_: incoming call, doorbell press, event
+
+**Call**:
+Anyone but the door station calling a device through its registrar, such as another indoor station or a phone on the same Fritz!Box. Answered and talked to like a ring, but it never gets the door code. While any call rings or is under way, a ring included, the intercom is _in a call_.
+_Avoid_: internal call, intercom call, phone call
 
 **Door code**:
 The DTMF digits that make the door station open the door during a call.

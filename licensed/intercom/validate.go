@@ -36,7 +36,9 @@ const MaxDoorCode = 32
 // validate checks settings that are about to be kept. An account may be
 // incomplete (set one field at a time); the agent only runs once it is not.
 func validate(s settings) error {
-	for name, v := range map[string]string{"registrar": s.Registrar, "user name": s.Username, "password": s.Password} {
+	for name, v := range map[string]string{
+		"registrar": s.Registrar, "user name": s.Username, "password": s.Password, "door station": s.DoorStation,
+	} {
 		if len(v) > maxField {
 			return fmt.Errorf("the %s is too long", name)
 		}
@@ -49,6 +51,10 @@ func validate(s settings) error {
 	}
 	if strings.ContainsAny(s.Username, "@:") {
 		return errors.New("the user name may not contain @ or :")
+	}
+	// The number alone, as the registrar presents it: "11", not "11@fritz.box".
+	if strings.ContainsAny(s.DoorStation, "@:") {
+		return errors.New("the door station is its number, without @ or :")
 	}
 	if len(s.DoorCode) > MaxDoorCode {
 		return fmt.Errorf("the door code is longer than %d digits", MaxDoorCode)

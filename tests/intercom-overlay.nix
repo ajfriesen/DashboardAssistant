@@ -12,6 +12,8 @@
 #
 # - idle: nothing is drawn, and a tap goes through
 # - ringing: Answer and Decline, and a tap on Answer answers
+# - a call from anyone but the door station: it says so, and never offers to
+#   open the door
 # - in a call: Open door and Hang up, Open door only with a door code
 # - Open door says what came of it: the code was sent (and the button takes no
 #   second tap meanwhile), or the door could not be opened
@@ -43,7 +45,7 @@ let
     STATE = "/run/fake-agent/state"
     LOG = "/run/fake-agent/commands"
     REFUSE = "/run/fake-agent/refuse"
-    IDLE = '{"state": "idle", "caller": "", "door": false}'
+    IDLE = '{"state": "idle", "caller": "", "ring": false, "door": false}'
 
 
     def state():
@@ -237,8 +239,8 @@ pkgs.testers.runNixOSTest {
 
     as_kiosk("sh -c 'until swaymsg -t get_inputs | grep -q \"Fake USB Touchscreen\"; do sleep 1; done'")
 
-    def set_state(state, caller="Haustür", door=True):
-        line = json.dumps({"state": state, "caller": caller, "door": door})
+    def set_state(state, caller="Haustür", door=True, ring=True):
+        line = json.dumps({"state": state, "caller": caller, "ring": ring, "door": door})
         machine.succeed(f"echo '{line}' > /run/fake-agent/state")
 
     def set_raw(line):
@@ -357,6 +359,18 @@ pkgs.testers.runNixOSTest {
         assert commands().count("door") == doors + 1, f"a second tap sent the code again: {commands()}"
         until(buttons("door", "hangup"), "Open door never came back", tries=40)
         assert "Door code sent" not in says(), "the word stayed after Open door came back"
+        set_state("idle")
+        until(hidden, "the overlay stayed")
+
+    with subtest("a call from someone else says so, and never offers to open the door"):
+        set_state("ringing", caller="Handy", ring=False, door=False)
+        until(buttons("answer", "hangup"), "the call screen never showed")
+        until_says("Incoming call", "a call from someone else did not say so")
+        assert "at the door" not in says(), f"a call from someone else says someone is at the door: {says()!r}"
+        keep("call-ringing")
+        # Not even if the agent said the door could be opened.
+        set_state("in_call", caller="Handy", ring=False, door=True)
+        until(buttons("hangup"), "Open door showed in a call from someone else")
         set_state("idle")
         until(hidden, "the overlay stayed")
 

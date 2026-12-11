@@ -332,16 +332,23 @@ nothing else needs to run, not even Home Assistant.
    Pick a user name and a password for it, for example `dashboard-kitchen`.
    Do this once for each device.
 2. Set up the door station in the Fritz!Box too, and let its bell button ring
-   the devices that should ring.
+   the devices that should ring. Note its internal number.
 3. In Home Assistant, open **Configure** on the device's card and pick
    **Intercom**. Enter the registrar (`fritz.box`, or its address), the user
-   name and password from step 1, and the door code.
+   name and password from step 1, the door station's number from step 2, and
+   the door code.
 4. Switch on **Intercom**.
 
 The **door code** is what the device sends to the door station to open the
 door, as touch tones during the call. You set it in the door station: on a
 2N IP Verso, for example, it is the code of the switch that drives the door
 opener.
+
+The **door station's number** tells its calls apart from everyone else's. Only
+a call from that number rings as the door, and only such a call gets the door
+code. If you're not sure which number the registrar shows for it, ring at the
+door and look at the device's **Call** event in Home Assistant: it shows the
+number the call came from.
 
 ### Using it {#intercom-using-it}
 
@@ -351,11 +358,19 @@ Assistant can do all of this too, and fires a doorbell event on every ring,
 for automations such as a notification on your phone or a light in the
 hallway.
 
+Anyone else can call the device through the registrar too, for example from
+another phone on the Fritz!Box. It rings the same way, but the screen says
+**Incoming call** and there is no **Open door**. In Home Assistant, such a call
+fires the device's **Call** event instead of the doorbell event.
+
 ### Good to know {#intercom-good-to-know}
 
 - The microphone is only on during a call, never while it rings or is idle.
 - Only the registrar can ring the device. A call from anywhere else on the
   network is refused, and nothing outside your network is reachable for it.
+- Only the door station gets the door code. Nobody else who calls the device
+  can open the door through it, not even when someone taps **Open door** in
+  Home Assistant during their call.
 - The password and the door code stay on the device. Home Assistant never shows
   them again, and a factory reset removes them.
 - Sound only for now: the door camera is the next step.

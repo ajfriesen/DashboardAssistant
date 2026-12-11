@@ -78,8 +78,26 @@ func waitStatus(t *testing.T, a *Agent, want Status) {
 	t.Fatalf("status %+v, want %+v", a.Status(), want)
 }
 
+// doorStation is the door station's number in these tests: ring is a call
+// from it, call one from anyone else.
+const doorStation = "100"
+
 func ring(b *fakeBaresip, name string) {
 	b.events <- Event{Class: "call", Type: "CALL_INCOMING", ID: "c1", PeerURI: "sip:100@fritz.box", PeerName: name}
+}
+
+func call(b *fakeBaresip, name string) {
+	b.events <- Event{Class: "call", Type: "CALL_INCOMING", ID: "c1", PeerURI: "sip:21@fritz.box;user=phone", PeerName: name}
+}
+
+// rang is the status of a ring from the door station, talking the status of
+// that call once answered.
+func rang(caller string) Status {
+	return Status{State: stateRinging, Caller: caller, Number: doorStation, Ring: true}
+}
+
+func talking(caller string) Status {
+	return Status{State: stateInCall, Caller: caller, Number: doorStation, Ring: true}
 }
 
 func TestAgentAsksForRegistrationAtStart(t *testing.T) {
@@ -123,7 +141,7 @@ func TestAgentRetriesRegistrationWhileUnregistered(t *testing.T) {
 }
 
 func TestAgentRingAnswerDoorHangup(t *testing.T) {
-	a, b := startAgent(t, Config{DoorCode: "1234#"})
+	a, b := startAgent(t, Config{DoorCode: "1234#", DoorStation: doorStation})
 	b.events <- Event{Class: "register", Type: "REGISTER_OK"}
 	waitStatus(t, a, Status{State: stateIdle})
 
@@ -131,7 +149,7 @@ func TestAgentRingAnswerDoorHangup(t *testing.T) {
 		t.Fatal("answered with nothing ringing")
 	}
 	ring(b, "Haustür")
-	waitStatus(t, a, Status{State: stateRinging, Caller: "Haustür"})
+	waitStatus(t, a, rang("Haustür"))
 	if err := a.Door(); err == nil {
 		t.Fatal("opened the door before the call was answered")
 	}
@@ -139,7 +157,7 @@ func TestAgentRingAnswerDoorHangup(t *testing.T) {
 		t.Fatal(err)
 	}
 	b.events <- Event{Class: "call", Type: "CALL_ESTABLISHED", ID: "c1", PeerName: "Haustür"}
-	waitStatus(t, a, Status{State: stateInCall, Caller: "Haustür"})
+	waitStatus(t, a, talking("Haustür"))
 	if err := a.Door(); err != nil {
 		t.Fatal(err)
 	}
@@ -156,11 +174,11 @@ func TestAgentRingAnswerDoorHangup(t *testing.T) {
 }
 
 func TestAgentHangsUpWhileRinging(t *testing.T) {
-	a, b := startAgent(t, Config{})
+	a, b := startAgent(t, Config{DoorStation: doorStation})
 	b.events <- Event{Class: "register", Type: "REGISTER_OK"}
 	ring(b, "")
-	// No display name: the caller is its SIP address.
-	waitStatus(t, a, Status{State: stateRinging, Caller: "sip:100@fritz.box"})
+	// No display name: the caller is its number.
+	waitStatus(t, a, rang(doorStation))
 	if err := a.Hangup(); err != nil {
 		t.Fatal(err)
 	}
@@ -175,11 +193,11 @@ func TestAgentHangsUpWhileRinging(t *testing.T) {
 }
 
 func TestAgentDoorNeedsACode(t *testing.T) {
-	a, b := startAgent(t, Config{})
+	a, b := startAgent(t, Config{DoorStation: doorStation})
 	b.events <- Event{Class: "register", Type: "REGISTER_OK"}
 	ring(b, "Haustür")
 	b.events <- Event{Class: "call", Type: "CALL_ESTABLISHED", ID: "c1"}
-	waitStatus(t, a, Status{State: stateInCall, Caller: "Haustür"})
+	waitStatus(t, a, talking("Haustür"))
 	if err := a.Door(); err == nil || !strings.Contains(err.Error(), "door code") {
 		t.Fatalf("door without a code: %v", err)
 	}
@@ -191,11 +209,11 @@ func TestAgentDoorNeedsACode(t *testing.T) {
 }
 
 func TestAgentReportsBaresipRefusal(t *testing.T) {
-	a, b := startAgent(t, Config{})
+	a, b := startAgent(t, Config{DoorStation: doorStation})
 	b.refuseWith("accept", errors.New("no incoming call"))
 	b.events <- Event{Class: "register", Type: "REGISTER_OK"}
 	ring(b, "Haustür")
-	waitStatus(t, a, Status{State: stateRinging, Caller: "Haustür"})
+	waitStatus(t, a, rang("Haustür"))
 	if err := a.Answer(); err == nil || !strings.Contains(err.Error(), "no incoming call") {
 		t.Fatalf("answer: %v", err)
 	}
@@ -204,10 +222,10 @@ func TestAgentReportsBaresipRefusal(t *testing.T) {
 // A call closed while unregistered, e.g. the registration expired during the
 // call, goes back to unregistered, not idle.
 func TestAgentCallClosedWhileUnregistered(t *testing.T) {
-	a, b := startAgent(t, Config{})
+	a, b := startAgent(t, Config{DoorStation: doorStation})
 	b.events <- Event{Class: "register", Type: "REGISTER_OK"}
 	ring(b, "Haustür")
-	waitStatus(t, a, Status{State: stateRinging, Caller: "Haustür"})
+	waitStatus(t, a, rang("Haustür"))
 	b.events <- Event{Class: "register", Type: "REGISTER_FAIL"}
 	b.events <- Event{Class: "call", Type: "CALL_CLOSED", ID: "c1"}
 	waitStatus(t, a, Status{State: stateUnregistered})
@@ -216,15 +234,15 @@ func TestAgentCallClosedWhileUnregistered(t *testing.T) {
 // Events of other calls (another one rang while one is under way and was
 // turned away) do not change the call shown.
 func TestAgentIgnoresOtherCalls(t *testing.T) {
-	a, b := startAgent(t, Config{})
+	a, b := startAgent(t, Config{DoorStation: doorStation})
 	b.events <- Event{Class: "register", Type: "REGISTER_OK"}
 	ring(b, "Haustür")
 	b.events <- Event{Class: "call", Type: "CALL_ESTABLISHED", ID: "c1"}
-	waitStatus(t, a, Status{State: stateInCall, Caller: "Haustür"})
+	waitStatus(t, a, talking("Haustür"))
 	b.events <- Event{Class: "call", Type: "CALL_INCOMING", ID: "c2", PeerName: "Garage"}
 	b.events <- Event{Class: "call", Type: "CALL_CLOSED", ID: "c2"}
 	time.Sleep(50 * time.Millisecond)
-	waitStatus(t, a, Status{State: stateInCall, Caller: "Haustür"})
+	waitStatus(t, a, talking("Haustür"))
 }
 
 func TestAgentEndsWhenBaresipGoes(t *testing.T) {
@@ -247,7 +265,7 @@ func TestAgentEndsWhenBaresipGoes(t *testing.T) {
 }
 
 func TestControlProtocol(t *testing.T) {
-	a, b := startAgent(t, Config{DoorCode: "9"})
+	a, b := startAgent(t, Config{DoorCode: "9", DoorStation: doorStation})
 	b.events <- Event{Class: "register", Type: "REGISTER_OK"}
 	waitStatus(t, a, Status{State: stateIdle})
 
@@ -281,9 +299,9 @@ func TestControlProtocol(t *testing.T) {
 	}
 
 	c, r := dial()
-	// door: whether there is a door code to send, so the ring overlay only
-	// offers to open the door when it can.
-	if got := ask(c, r, "state"); got != `{"state":"idle","caller":"","door":true}` {
+	// door: whether the door can be opened from this call, so the ring
+	// overlay only offers it when it can: never without a call.
+	if got := ask(c, r, "state"); got != `{"state":"idle","caller":"","number":"","ring":false,"door":false}` {
 		t.Fatalf("state: %s", got)
 	}
 	if got := ask(c, r, "answer"); !strings.HasPrefix(got, "error ") {
@@ -300,15 +318,18 @@ func TestControlProtocol(t *testing.T) {
 		t.Fatalf("watch first %+v", s)
 	}
 	ring(b, "Haustür")
-	if s := readStatus(wr); s != (Status{State: stateRinging, Caller: "Haustür"}) {
+	if s := readStatus(wr); s != rang("Haustür") {
 		t.Fatalf("watch ring %+v", s)
 	}
 	if got := ask(c, r, "answer"); got != "ok" {
 		t.Fatalf("answer: %s", got)
 	}
 	b.events <- Event{Class: "call", Type: "CALL_ESTABLISHED", ID: "c1"}
-	if s := readStatus(wr); s != (Status{State: stateInCall, Caller: "Haustür"}) {
+	if s := readStatus(wr); s != talking("Haustür") {
 		t.Fatalf("watch call %+v", s)
+	}
+	if got := ask(c, r, "state"); got != `{"state":"in_call","caller":"Haustür","number":"100","ring":true,"door":true}` {
+		t.Fatalf("state in a ring's call: %s", got)
 	}
 	if got := ask(c, r, "door"); got != "ok" {
 		t.Fatalf("door: %s", got)
@@ -329,7 +350,7 @@ func TestStateSaysWhenThereIsNoDoorCode(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := strings.TrimSpace(line); got != `{"state":"unregistered","caller":"","door":false}` {
+	if got := strings.TrimSpace(line); got != `{"state":"unregistered","caller":"","number":"","ring":false,"door":false}` {
 		t.Fatalf("state: %s", got)
 	}
 }
@@ -337,12 +358,12 @@ func TestStateSaysWhenThereIsNoDoorCode(t *testing.T) {
 // A call nobody hangs up ends by itself: the microphone is open while it
 // lasts, and the ring overlay goes after the same time.
 func TestAgentEndsACallThatGoesOnTooLong(t *testing.T) {
-	a, b := startAgent(t, Config{MaxCall: 50 * time.Millisecond})
+	a, b := startAgent(t, Config{MaxCall: 50 * time.Millisecond, DoorStation: doorStation})
 	b.events <- Event{Class: "register", Type: "REGISTER_OK"}
 	ring(b, "Haustür")
-	waitStatus(t, a, Status{State: stateRinging, Caller: "Haustür"})
+	waitStatus(t, a, rang("Haustür"))
 	b.events <- Event{Class: "call", Type: "CALL_ESTABLISHED", ID: "c1"}
-	waitStatus(t, a, Status{State: stateInCall, Caller: "Haustür"})
+	waitStatus(t, a, talking("Haustür"))
 	deadline := time.Now().Add(2 * time.Second)
 	for !slices.Contains(b.commands(), "hangup") && time.Now().Before(deadline) {
 		time.Sleep(5 * time.Millisecond)
@@ -355,9 +376,9 @@ func TestAgentEndsACallThatGoesOnTooLong(t *testing.T) {
 	// next one gets the whole time again.
 	b.events <- Event{Class: "call", Type: "CALL_CLOSED", ID: "c1"}
 	waitStatus(t, a, Status{State: stateIdle})
-	b.events <- Event{Class: "call", Type: "CALL_INCOMING", ID: "c2", PeerName: "Haustür"}
+	b.events <- Event{Class: "call", Type: "CALL_INCOMING", ID: "c2", PeerURI: "sip:100@fritz.box", PeerName: "Haustür"}
 	b.events <- Event{Class: "call", Type: "CALL_ESTABLISHED", ID: "c2"}
-	waitStatus(t, a, Status{State: stateInCall, Caller: "Haustür"})
+	waitStatus(t, a, talking("Haustür"))
 	b.events <- Event{Class: "call", Type: "CALL_CLOSED", ID: "c2"}
 	waitStatus(t, a, Status{State: stateIdle})
 	n := len(b.commands())
@@ -371,5 +392,63 @@ func TestAgentEndsACallThatGoesOnTooLong(t *testing.T) {
 func TestAgentHasACallLimitByDefault(t *testing.T) {
 	if a := NewAgent(Config{}, newFakeBaresip()); a.cfg.MaxCall != 15*time.Minute {
 		t.Fatalf("call limit %v, want 15m", a.cfg.MaxCall)
+	}
+}
+
+// A call from anyone but the door station is a call, not a ring: it is
+// answered and hung up the same, but the door code never goes to it.
+func TestAgentCallFromAnyoneElseNeverOpensTheDoor(t *testing.T) {
+	a, b := startAgent(t, Config{DoorCode: "1234#", DoorStation: doorStation})
+	b.events <- Event{Class: "register", Type: "REGISTER_OK"}
+	call(b, "Handy")
+	waitStatus(t, a, Status{State: stateRinging, Caller: "Handy", Number: "21"})
+	if err := a.Answer(); err != nil {
+		t.Fatal(err)
+	}
+	b.events <- Event{Class: "call", Type: "CALL_ESTABLISHED", ID: "c1"}
+	waitStatus(t, a, Status{State: stateInCall, Caller: "Handy", Number: "21"})
+	if err := a.Door(); err == nil || !strings.Contains(err.Error(), "not from the door station") {
+		t.Fatalf("door in a call from someone else: %v", err)
+	}
+	if err := a.Hangup(); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range b.commands() {
+		if strings.HasPrefix(c, "sndcode") {
+			t.Fatalf("sent the door code to someone else: %q", c)
+		}
+	}
+}
+
+// Without a door station set, nobody's call is a ring, and the door code goes
+// nowhere: the door station cannot be told from anyone else.
+func TestAgentWithoutADoorStationHasNoRings(t *testing.T) {
+	a, b := startAgent(t, Config{DoorCode: "1234#"})
+	b.events <- Event{Class: "register", Type: "REGISTER_OK"}
+	ring(b, "Haustür")
+	waitStatus(t, a, Status{State: stateRinging, Caller: "Haustür", Number: doorStation})
+	b.events <- Event{Class: "call", Type: "CALL_ESTABLISHED", ID: "c1"}
+	waitStatus(t, a, Status{State: stateInCall, Caller: "Haustür", Number: doorStation})
+	if err := a.Door(); err == nil {
+		t.Fatal("opened the door without a door station set")
+	}
+}
+
+// The number is the user part of the caller's SIP address, however the
+// registrar writes it.
+func TestCallerNumber(t *testing.T) {
+	for uri, want := range map[string]string{
+		"sip:100@fritz.box":                      "100",
+		"sips:100@fritz.box":                     "100",
+		"<sip:**620@192.168.178.1:5060>":         "**620",
+		"sip:21@fritz.box;user=phone":            "21",
+		"sip:door@192.168.178.219;transport=udp": "door",
+		"tel:+4930123456":                        "+4930123456",
+		"sip:fritz.box":                          "",
+		"":                                       "",
+	} {
+		if got := callerNumber(uri); got != want {
+			t.Errorf("callerNumber(%q) = %q, want %q", uri, got, want)
+		}
 	}
 }

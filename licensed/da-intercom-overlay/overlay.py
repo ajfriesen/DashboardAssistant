@@ -9,8 +9,10 @@ the keyboard whatever page is open. It watches the agent's state over the
 control socket (licensed/da-intercom-agent, ServeControl) and is unmapped
 unless a call rings or is under way, so taps reach the dashboard.
 
-- ringing: which door station rings, Answer and Decline
-- in a call: how long it has lasted, Open door (only with a door code) and
+- ringing: which door station rings, Answer and Decline. A call from anyone
+  but the door station says it is a call, with its caller
+- in a call: how long it has lasted, Open door (only with a door code, and
+  only in a call from the door station) and
   Hang up. A tap on Open door says what came of it for a few seconds, in place
   of the duration: the door code was sent (and the button turns green and
   takes no second tap meanwhile), or the door could not be opened
@@ -43,6 +45,7 @@ LABELS = {
     "en": {
         "at_the_door": "Someone is at the door",
         "door_station": "Door",
+        "incoming_call": "Incoming call",
         "answer": "Answer",
         "decline": "Decline",
         "door": "Open door",
@@ -53,6 +56,7 @@ LABELS = {
     "de": {
         "at_the_door": "Jemand ist an der Tür",
         "door_station": "Tür",
+        "incoming_call": "Eingehender Anruf",
         "answer": "Annehmen",
         "decline": "Ablehnen",
         "door": "Tür öffnen",
@@ -93,7 +97,7 @@ class Overlay(Gtk.Window):
     def __init__(self, control):
         super().__init__()
         self.control = control
-        self.status = {"state": "idle", "caller": "", "door": False}
+        self.status = {"state": "idle", "caller": "", "ring": False, "door": False}
         self.since = time.monotonic()
         self.dismissed = False
         self.last_tap = 0.0
@@ -186,6 +190,9 @@ class Overlay(Gtk.Window):
         status = {
             "state": status.get("state", "idle"),
             "caller": str(status.get("caller") or ""),
+            # A ring is a call from the door station; any other call is
+            # answered the same, but never opens the door.
+            "ring": status.get("ring") is True,
             "door": status.get("door") is True,
         }
         if status != self.status:
@@ -288,13 +295,20 @@ class Overlay(Gtk.Window):
             self.hide()
             return
         ringing = self.status["state"] == "ringing"
-        # The caller is the door station, by the name the registrar gives it.
-        self.caller.set_text(self.status["caller"] or WORDS["door_station"])
-        self.sub.set_text(WORDS["at_the_door"] if ringing else self.call_text())
+        ring = self.status["ring"]
+        # The caller by the name the registrar gives it: the door station, or
+        # whoever else calls.
+        self.caller.set_text(self.status["caller"] or WORDS["door_station" if ring else "incoming_call"])
+        if ringing:
+            self.sub.set_text(WORDS["at_the_door" if ring else "incoming_call"])
+        else:
+            self.sub.set_text(self.call_text())
         self.buttons["answer"].set_label(WORDS["answer"])
         self.buttons["answer"].set_visible(ringing)
         self.buttons["door"].set_label(WORDS["door"])
-        self.buttons["door"].set_visible(not ringing and self.status["door"])
+        # The door code goes only to the door station: the agent says when the
+        # door can be opened, and the screen never offers it to anyone else.
+        self.buttons["door"].set_visible(not ringing and ring and self.status["door"])
         sent = self.notice is not None and self.notice[2]
         door_style = self.buttons["door"].get_style_context()
         if sent:

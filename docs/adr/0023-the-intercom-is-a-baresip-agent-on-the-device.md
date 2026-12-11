@@ -25,13 +25,15 @@ baresip and its libraries add about 5.5 MiB to an image that already has PipeWir
 
 **3. Home Assistant still dials the device.** The device registers with its registrar, which is the device talking to the Fritz!Box, not to Home Assistant. Sendspin streams out of band the same way. Home Assistant reaches the intercom through the device API, as every other app does.
 
-**4. Set from Home Assistant, over TLS only.** The integration sets the registrar, user name, password and door code with `POST /api/ha/intercom`. It is refused on the cleartext listener, as the voice settings are, because whoever could set them there could listen in. The daemon keeps them in `intercom.json`. The agent gets them from `intercom.env`, which systemd reads before the sandbox applies, as `voice.env` today. Both hold the password, so both are 0600 and the daemon's alone. The values in `intercom.env` are single-quoted, and a value with a quote, a backslash, a space or one of baresip's separators (`;`, `,`, `<`, `>`) is refused rather than escaped: baresip has no quoting for them. The password and the door code never appear in a snapshot.
+**4. Set from Home Assistant, over TLS only.** The integration sets the registrar, user name, password, door code and door station with `POST /api/ha/intercom`. It is refused on the cleartext listener, as the voice settings are, because whoever could set them there could listen in. The daemon keeps them in `intercom.json`. The agent gets them from `intercom.env`, which systemd reads before the sandbox applies, as `voice.env` today. Both hold the password, so both are 0600 and the daemon's alone. The values in `intercom.env` are single-quoted, and a value with a quote, a backslash, a space or one of baresip's separators (`;`, `,`, `<`, `>`) is refused rather than escaped: baresip has no quoting for them. The password and the door code never appear in a snapshot.
 
-**5. The ring screen is a layer-shell overlay.** `da-intercom-overlay` is drawn above the dashboard, the bar and the keyboard whatever page is open, for the reasons in [0019](0019-the-voice-overlay-is-a-layer-shell-surface.md). It is mapped only while a call rings or is under way: Answer and Decline while it rings, Open door and Hang up during the call. A tap on Open door says what came of it for 3 seconds, in place of the call's duration: "Door code sent", with the button turned green and taking no second tap meanwhile, or "Could not open the door" when the agent refused, with the button ready for another try. A surface that swallows every tap must never get stuck, so it leaves when the agent's control socket closes or sends something it cannot read.
+**5. Only the door station's calls are rings, and only they get the door code.** The registrar puts any phone through to the device, not only the door station: another indoor station, a phone on the same Fritz!Box. Treated as the door, such a call would show Open door and send the door code to whoever placed it. So the door station is named by its number, as the registrar presents it (on a Fritz!Box, its internal number), and the agent compares the user part of each caller's SIP address with it. Only the registrar can put a number there, because the device takes calls from nobody else (`filter_registrar`). A call from that number is a ring. Any other call is answered, talked to and hung up the same way, but the agent refuses `door` in it, the ring screen never offers Open door, and Home Assistant counts and announces it apart from the rings. Without a door station set, every call is such a call and nobody can open the door from the device.
 
-A ring also turns the display on and stops the screen saver, as a voice request does. The saver does not come back while a call rings or is under way.
+**6. The ring screen is a layer-shell overlay.** `da-intercom-overlay` is drawn above the dashboard, the bar and the keyboard whatever page is open, for the reasons in [0019](0019-the-voice-overlay-is-a-layer-shell-surface.md). It is mapped only while a call rings or is under way: Answer and Decline while it rings, Open door and Hang up during the call. A call from anyone but the door station says "Incoming call" instead of "Someone is at the door", and never shows Open door. A tap on Open door says what came of it for 3 seconds, in place of the call's duration: "Door code sent", with the button turned green and taking no second tap meanwhile, or "Could not open the door" when the agent refused, with the button ready for another try. A surface that swallows every tap must never get stuck, so it leaves when the agent's control socket closes or sends something it cannot read.
 
-**6. Found by name through the system resolver.** baresip resolves names with its own DNS client by default, which knows neither `/etc/hosts` nor mDNS. The agent sets `dns_getaddrinfo yes`, so the registrar may be `fritz.box`, a `.local` name or an address. The account names port 5060 unless the registrar gives one. Without a port, baresip first asks DNS for NAPTR and SRV records (RFC 3263), and those still go to the resolver rather than `getaddrinfo`: a home resolver may take seconds to refuse each one, or sit outside the LAN the agent is kept to. A registrar on the LAN needs neither. SIP is on UDP 5060 and RTP on UDP 10000–10099, and the device's firewall opens both.
+A ring, or anyone else's call, also turns the display on and stops the screen saver, as a voice request does. The saver does not come back while a call rings or is under way.
+
+**7. Found by name through the system resolver.** baresip resolves names with its own DNS client by default, which knows neither `/etc/hosts` nor mDNS. The agent sets `dns_getaddrinfo yes`, so the registrar may be `fritz.box`, a `.local` name or an address. The account names port 5060 unless the registrar gives one. Without a port, baresip first asks DNS for NAPTR and SRV records (RFC 3263), and those still go to the resolver rather than `getaddrinfo`: a home resolver may take seconds to refuse each one, or sit outside the LAN the agent is kept to. A registrar on the LAN needs neither. SIP is on UDP 5060 and RTP on UDP 10000–10099, and the device's firewall opens both.
 
 ## The wire
 
@@ -43,8 +45,12 @@ The snapshot gains an `intercom` section, omitted on builds without the app, and
   "state": "ringing",
   "registrar": "fritz.box",
   "username": "dashboard-kitchen",
+  "door_station": "11",
   "caller": "Haustür",
+  "number": "11",
+  "ring": true,
   "rings": 12,
+  "calls": 3,
   "door_code_set": true,
   "licensed": true
 }
@@ -55,18 +61,18 @@ The snapshot gains an `intercom` section, omitted on builds without the app, and
 - `unregistered`, `idle`, `ringing`, `in_call` and `error` are the agent's live state.
 - It is also `error` when the agent's unit has failed.
 
-**`caller`** is the display name of the station that rings, or its SIP address, and is empty unless a call rings or is under way.
+**`door_station`** is the door station's number. **`caller`** is the display name of whoever calls, or else its number, and **`number`** is the user part of its SIP address. **`ring`** says the call is from the door station. All three are empty or false unless a call rings or is under way.
 
-**`rings`** counts every ring since the device was set up and survives a reboot. Home Assistant fires its doorbell event when the count changes rather than when `state` becomes `ringing`. A ring that comes and goes between two snapshots is not lost that way, and a stream reconnecting mid-ring does not fire the event twice.
+**`rings`** counts every ring since the device was set up and survives a reboot, and **`calls`** counts the calls from anyone else the same way. Home Assistant fires its doorbell event when the count changes rather than when `state` becomes `ringing`. A ring that comes and goes between two snapshots is not lost that way, and a stream reconnecting mid-ring does not fire the event twice. A call from anyone else fires a separate call event, which is no doorbell, off `calls`.
 
-**Commands.** `POST /api/ha/intercom` takes any of `{"on"}`, `{"registrar"}`, `{"username"}`, `{"password"}` and `{"door_code"}`. `POST /api/ha/intercom/call` takes `{"action": "answer"|"hangup"|"door"}`. `door` sends the door code as DTMF and is only valid during a call. Both answer with the snapshot, like every other command, and both are TLS only.
+**Commands.** `POST /api/ha/intercom` takes any of `{"on"}`, `{"registrar"}`, `{"username"}`, `{"password"}`, `{"door_code"}` and `{"door_station"}`. `POST /api/ha/intercom/call` takes `{"action": "answer"|"hangup"|"door"}`. `door` sends the door code as DTMF and is only valid during an answered ring. Both answer with the snapshot, like every other command, and both are TLS only.
 
 **The agent's control socket** is `/run/da-intercom/control.sock`, 0660 `intercom:intercom-control`, for the daemon and the kiosk user's overlay. It takes one command per line:
 - `answer`, `hangup` and `door` answer `ok` or `error <why>`.
 - `state` answers with the state.
 - `watch` answers with the state, then one more line on each change.
 
-Each state line is a JSON object (`{"state": …, "caller": …, "door": …}`), because the state now carries a caller. `door` says whether a door code is set, so the overlay offers to open the door only when it can.
+Each state line is a JSON object (`{"state": …, "caller": …, "number": …, "ring": …, "door": …}`), because the state now carries a caller. `door` says whether the door can be opened from this call (a door code is set and the call is a ring), so the overlay offers it only when it can.
 
 ## Considered Options
 
@@ -87,4 +93,4 @@ Each state line is a JSON object (`{"state": …, "caller": …, "door": …}`),
 - **Left for later:**
   - **The door camera.** Video is the next step. Most door stations offer RTSP besides SIP, and showing RTSP (GStreamer inside the overlay, or go2rtc) is more reliable than SIP video. Not decided yet.
   - Do Not Disturb, quick replies, a snapshot on each ring, calls between devices, and TLS/SRTP to the registrar.
-- `tests/intercom.nix` runs the journey against Asterisk as registrar and door station: registration, a ring with its caller, answering, the door code arriving at the door, and hanging up.
+- `tests/intercom.nix` runs the journey against Asterisk as registrar and door station: registration, a ring with its caller, answering, the door code arriving at the door, and hanging up. A call from another number on the same registrar is answered too, and the door code never reaches it.

@@ -2,8 +2,9 @@
 // Not covered by the PolyForm Noncommercial license: see licensed/LICENSE.md.
 
 // Package intercom is the intercom app (licensed/intercom.nix, docs/adr/0023)
-// as the daemon serves it to Home Assistant: a switch, the SIP account and the
-// door code, the agent's live state, a count of rings, and the call actions.
+// as the daemon serves it to Home Assistant: a switch, the SIP account, the
+// door code and the door station, the agent's live state, counts of rings and
+// other calls, and the call actions.
 package intercom
 
 import (
@@ -36,13 +37,21 @@ var (
 
 // State is the snapshot's intercom section. The password and the door code
 // never leave the device: only whether a door code is set.
+//
+// A call from the door station is a ring (Ring), and the only kind the door
+// is opened to; a call from anyone else is just a call. Rings and Calls count
+// each kind since the device was set up, so Home Assistant announces each.
 type State struct {
 	On          bool   `json:"on"`
 	State       string `json:"state"`
 	Registrar   string `json:"registrar"`
 	Username    string `json:"username"`
+	DoorStation string `json:"door_station"`
 	Caller      string `json:"caller"`
+	Number      string `json:"number"`
+	Ring        bool   `json:"ring"`
 	Rings       int    `json:"rings"`
+	Calls       int    `json:"calls"`
 	DoorCodeSet bool   `json:"door_code_set"`
 	Licensed    bool   `json:"licensed"`
 }
@@ -71,7 +80,10 @@ type settings struct {
 	Username  string `json:"username"`
 	Password  string `json:"password"`
 	DoorCode  string `json:"door_code"`
-	Rings     int    `json:"rings"`
+	// The door station's number, as the registrar presents it.
+	DoorStation string `json:"door_station"`
+	Rings       int    `json:"rings"`
+	Calls       int    `json:"calls"`
 }
 
 func (s settings) configured() bool { return s.Registrar != "" && s.Username != "" }
@@ -83,16 +95,21 @@ type Change struct {
 	Username  *string `json:"username"`
 	Password  *string `json:"password"`
 	DoorCode  *string `json:"door_code"`
+	// DoorStation is the door station's number.
+	DoorStation *string `json:"door_station"`
 }
 
 func (c Change) empty() bool {
-	return c.On == nil && c.Registrar == nil && c.Username == nil && c.Password == nil && c.DoorCode == nil
+	return c.On == nil && c.Registrar == nil && c.Username == nil && c.Password == nil && c.DoorCode == nil &&
+		c.DoorStation == nil
 }
 
 // agentStatus is one line of the agent's watch.
 type agentStatus struct {
 	State  string `json:"state"`
 	Caller string `json:"caller"`
+	Number string `json:"number"`
+	Ring   bool   `json:"ring"`
 }
 
 // Intercom holds the settings and follows the agent.
@@ -114,7 +131,7 @@ type Intercom struct {
 	stopFailed bool        // systemd refused the last stop, so the agent may still be running
 	forgotten  bool        // a factory reset is under way: nothing is kept any more
 	observer   func()
-	onRing     func()
+	onIncoming func()
 }
 
 // New reads the settings kept from before. Everything is off on a fresh
@@ -139,10 +156,11 @@ func (ic *Intercom) SetObserver(f func()) {
 	ic.mu.Unlock()
 }
 
-// SetOnRing registers a callback fired when a door station starts ringing.
-func (ic *Intercom) SetOnRing(f func()) {
+// SetOnIncoming registers a callback fired when a call comes in, a ring or
+// anyone else's.
+func (ic *Intercom) SetOnIncoming(f func()) {
 	ic.mu.Lock()
-	ic.onRing = f
+	ic.onIncoming = f
 	ic.mu.Unlock()
 }
 
@@ -195,11 +213,15 @@ func (ic *Intercom) Snapshot() State {
 		On:          s.On,
 		Registrar:   s.Registrar,
 		Username:    s.Username,
+		DoorStation: s.DoorStation,
 		Rings:       s.Rings,
+		Calls:       s.Calls,
 		DoorCodeSet: s.DoorCode != "",
 		Licensed:    ic.licensed(),
 		State:       agent.State,
 		Caller:      agent.Caller,
+		Number:      agent.Number,
+		Ring:        agent.Ring,
 	}
 	switch {
 	case !s.On && stopFailed:
@@ -220,7 +242,7 @@ func (ic *Intercom) Snapshot() State {
 		}
 	}
 	if st.State != "ringing" && st.State != "in_call" {
-		st.Caller = ""
+		st.Caller, st.Number, st.Ring = "", "", false
 	}
 	return st
 }
@@ -232,7 +254,7 @@ func (ic *Intercom) Apply(c Change) error {
 		return ErrUnavailable
 	}
 	if c.empty() {
-		return fmt.Errorf("%w: nothing to set: send on, registrar, username, password or door_code", ErrBadRequest)
+		return fmt.Errorf("%w: nothing to set: send on, registrar, username, password, door_code or door_station", ErrBadRequest)
 	}
 	ic.applyMu.Lock()
 	defer ic.applyMu.Unlock()
@@ -251,6 +273,9 @@ func (ic *Intercom) Apply(c Change) error {
 	if c.DoorCode != nil {
 		next.DoorCode = strings.TrimSpace(*c.DoorCode)
 	}
+	if c.DoorStation != nil {
+		next.DoorStation = strings.TrimSpace(*c.DoorStation)
+	}
 	if err := validate(next); err != nil {
 		return fmt.Errorf("%w: %v", ErrBadRequest, err)
 	}
@@ -263,11 +288,11 @@ func (ic *Intercom) Apply(c Change) error {
 
 	ic.mu.Lock()
 	prev := ic.s
-	// A ring counted while this was checked stays counted: Home Assistant
-	// announces a ring when the count changes.
-	next.Rings = prev.Rings
+	// A ring or call counted while this was checked stays counted: Home
+	// Assistant announces each when its count changes.
+	next.Rings, next.Calls = prev.Rings, prev.Calls
 	accountChanged := next.Registrar != prev.Registrar || next.Username != prev.Username ||
-		next.Password != prev.Password || next.DoorCode != prev.DoorCode
+		next.Password != prev.Password || next.DoorCode != prev.DoorCode || next.DoorStation != prev.DoorStation
 	ic.s = next
 	ic.mu.Unlock()
 	ic.save()
@@ -362,8 +387,8 @@ func (ic *Intercom) save() {
 	}
 	// Single-quoted, so systemd takes every character literally; validate
 	// keeps quotes and backslashes out.
-	env := fmt.Sprintf("DA_INTERCOM_REGISTRAR='%s'\nDA_INTERCOM_USERNAME='%s'\nDA_INTERCOM_PASSWORD='%s'\nDA_INTERCOM_DOOR_CODE='%s'\n",
-		s.Registrar, s.Username, s.Password, s.DoorCode)
+	env := fmt.Sprintf("DA_INTERCOM_REGISTRAR='%s'\nDA_INTERCOM_USERNAME='%s'\nDA_INTERCOM_PASSWORD='%s'\nDA_INTERCOM_DOOR_CODE='%s'\nDA_INTERCOM_DOOR_STATION='%s'\n",
+		s.Registrar, s.Username, s.Password, s.DoorCode, s.DoorStation)
 	if err := ic.cfg.WriteFile(ic.cfg.EnvFile, []byte(env), 0o600); err != nil {
 		log.Printf("intercom: save: %v", err)
 	}
@@ -398,17 +423,20 @@ func (ic *Intercom) watchOnce() {
 		}
 		ic.mu.Lock()
 		changed := ic.agent != st
-		rang := st.State == "ringing" && ic.agent.State != "ringing"
+		incoming := st.State == "ringing" && ic.agent.State != "ringing"
 		ic.agent = st
-		if rang {
+		switch {
+		case incoming && st.Ring:
 			ic.s.Rings++
+		case incoming:
+			ic.s.Calls++
 		}
-		ring := ic.onRing
+		onIncoming := ic.onIncoming
 		ic.mu.Unlock()
-		if rang {
+		if incoming {
 			ic.save()
-			if ring != nil {
-				ring()
+			if onIncoming != nil {
+				onIncoming()
 			}
 		}
 		if changed {

@@ -201,7 +201,8 @@ in
           "--control=/run/da-intercom/control.sock"
           "--control-group=intercom-control"
         ];
-        # DA_INTERCOM_REGISTRAR, _USERNAME, _PASSWORD and _DOOR_CODE. Read by
+        # DA_INTERCOM_REGISTRAR, _USERNAME, _PASSWORD, _DOOR_CODE and
+        # _DOOR_STATION. Read by
         # systemd before the sandbox below applies, so the agent needs no
         # access to the daemon's state directory.
         EnvironmentFile = "-${settingsFile}";

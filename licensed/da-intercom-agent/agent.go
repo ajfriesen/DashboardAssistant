@@ -21,15 +21,20 @@ import (
 const (
 	stateUnregistered = "unregistered" // the registrar has not taken the account (yet)
 	stateIdle         = "idle"         // registered, no call
-	stateRinging      = "ringing"      // a door station rings
+	stateRinging      = "ringing"      // a call comes in: a ring, or anyone else's call
 	stateInCall       = "in_call"      // answered: the microphone is open
 	stateError        = "error"        // baresip is gone
 )
 
 // Status is what the agent publishes: the state, and who rings or talks.
+// Number is the caller's number, the user part of its SIP address. Ring says
+// the call is from the door station; any other call is answered and hung up
+// the same, but the door is never opened to it.
 type Status struct {
 	State  string `json:"state"`
 	Caller string `json:"caller"`
+	Number string `json:"number"`
+	Ring   bool   `json:"ring"`
 }
 
 // Baresip is the agent's view of baresip: its events, and its commands. A Ctrl
@@ -42,6 +47,9 @@ type Baresip interface {
 // Config is everything the agent needs from outside.
 type Config struct {
 	DoorCode string
+	// The door station's number, as the registrar presents it: its calls are
+	// rings, and the only ones the door code goes to. Empty, nobody's are.
+	DoorStation string
 	// The registration interval asked for, in seconds, and how often to ask
 	// again while the registrar has not taken the account.
 	RegInterval int
@@ -61,6 +69,7 @@ var (
 	errNoCall     = errors.New("there is no call")
 	errNotInCall  = errors.New("the call has not been answered")
 	errNoDoorCode = errors.New("no door code is set")
+	errNotARing   = errors.New("the call is not from the door station")
 )
 
 // Agent follows baresip and turns its events into one state. One goroutine
@@ -161,14 +170,24 @@ func (a *Agent) onEvent(ev Event) {
 			return // baresip turns it away: one call at a time
 		}
 		a.call = ev.ID
+		number := callerNumber(ev.PeerURI)
 		caller := ev.PeerName
+		if caller == "" {
+			caller = number
+		}
 		if caller == "" {
 			caller = ev.PeerURI
 		}
-		a.set(Status{State: stateRinging, Caller: caller})
+		// Every call comes through the registrar (filter_registrar), which
+		// puts the caller's number in its address: the door station cannot
+		// be posed as by anyone but the registrar.
+		ring := a.cfg.DoorStation != "" && number == a.cfg.DoorStation
+		a.set(Status{State: stateRinging, Caller: caller, Number: number, Ring: ring})
 	case "CALL_ESTABLISHED":
 		if ev.ID == a.call {
-			a.set(Status{State: stateInCall, Caller: a.status.Caller})
+			s := a.status
+			s.State = stateInCall
+			a.set(s)
 			time.AfterFunc(a.cfg.MaxCall, func() { a.do(func() { a.endLongCall(ev.ID) }) })
 		}
 	case "CALL_CLOSED":
@@ -269,7 +288,8 @@ func (a *Agent) Hangup() error {
 	})
 }
 
-// Door sends the door code to the door station during a call.
+// Door sends the door code to the door station during a call from it, and
+// never to anyone else: the code opens the door.
 func (a *Agent) Door() error {
 	return a.command(func() (string, string, error) {
 		switch {
@@ -277,6 +297,8 @@ func (a *Agent) Door() error {
 			return "", "", errNoDoorCode
 		case a.status.State != stateInCall:
 			return "", "", errNotInCall
+		case !a.status.Ring:
+			return "", "", errNotARing
 		}
 		return "sndcode", a.cfg.DoorCode, nil
 	})
@@ -303,7 +325,7 @@ func (a *Agent) unwatch(ch chan Status) {
 //	answer   → ok | error <why>
 //	hangup   → ok | error <why>
 //	door     → ok | error <why>
-//	state    → {"state": …, "caller": …}
+//	state    → {"state": …, "caller": …, "number": …, "ring": …, "door": …}
 //	watch    → the state as above, then a line per change until the client goes
 func (a *Agent) ServeControl(conn net.Conn) {
 	defer conn.Close()
@@ -360,14 +382,14 @@ func (a *Agent) serveWatch(conn net.Conn, r *bufio.Reader) {
 	}
 }
 
-// statusLine is one line of state and watch: the state, and whether there is
-// a door code to send, so the ring overlay offers to open the door only when
-// it can.
+// statusLine is one line of state and watch: the state, and whether the door
+// can be opened from this call (a door code is set and the call is a ring), so
+// the ring overlay offers it only when it can.
 func (a *Agent) statusLine(s Status) string {
 	b, _ := json.Marshal(struct {
 		Status
 		Door bool `json:"door"`
-	}{s, a.cfg.DoorCode != ""})
+	}{s, a.cfg.DoorCode != "" && s.Ring})
 	return string(b)
 }
 
@@ -376,4 +398,29 @@ func okOr(err error) string {
 		return "error " + err.Error()
 	}
 	return "ok"
+}
+
+// callerNumber is the user part of a SIP address, the number a registrar
+// gives each phone and door station: "21" of "sip:21@fritz.box;user=phone".
+// A tel: URI is all number. An address without a user part has none.
+func callerNumber(uri string) string {
+	uri = strings.Trim(strings.TrimSpace(uri), "<>")
+	scheme, rest, ok := strings.Cut(uri, ":")
+	if !ok {
+		return ""
+	}
+	switch strings.ToLower(scheme) {
+	case "tel":
+		number, _, _ := strings.Cut(rest, ";")
+		return number
+	case "sip", "sips":
+		user, _, ok := strings.Cut(rest, "@")
+		if !ok {
+			return ""
+		}
+		// A user part may carry a password (user:password@host).
+		user, _, _ = strings.Cut(user, ":")
+		return user
+	}
+	return ""
 }

@@ -6,7 +6,9 @@
 # `door` is Asterisk, as registrar and door station at once, as a Fritz!Box
 # with a door station behind it would be: the device registers with it, and
 # its dialplan rings the device as "Haustür", reads the door code as DTMF once
-# answered, and writes what it read to /tmp/door-code. `stranger` is anyone
+# answered, and writes what it read to /tmp/door-code. It rings as "Garage"
+# too, someone else on the same registrar, whose call the device answers but
+# never sends the door code to. `stranger` is anyone
 # else on the LAN ringing the device directly (intercom/invite.py), which the
 # device must refuse.
 #
@@ -96,6 +98,15 @@ pkgs.testers.runNixOSTest {
           exten => listen,1,Answer()
            same => n,Read(code,,4,,,30)
            same => n,System(echo "''${code}" > /tmp/door-code)
+           same => n,Wait(60)
+          ; Someone else on the same registrar: a phone in the garage.
+          [other-out]
+          exten => ring,1,Set(CALLERID(all)="Garage" <200>)
+           same => n,Dial(PJSIP/dashboard-kitchen,60)
+          [other-in]
+          exten => listen,1,Answer()
+           same => n,Read(code,,4,,,30)
+           same => n,System(echo "''${code}" > /tmp/other-code)
            same => n,Wait(60)
           [from-device]
         '';
@@ -229,9 +240,10 @@ pkgs.testers.runNixOSTest {
             "username": "dashboard-kitchen",
             "password": "s3cret!",
             "door_code": "1234",
+            "door_station": "100",
             "on": True,
         })
-        assert ic["on"] is True and ic["door_code_set"] is True, ic
+        assert ic["on"] is True and ic["door_code_set"] is True and ic["door_station"] == "100", ic
         device.wait_for_unit("da-intercom.service")
         ic = wait_state("idle", timeout=120)
         door.succeed("asterisk -rx 'pjsip show contacts' | grep -q dashboard-kitchen")
@@ -282,7 +294,8 @@ pkgs.testers.runNixOSTest {
     with subtest("the door station rings the device"):
         door.succeed("asterisk -rx 'channel originate Local/ring@door-out extension listen@door-in'")
         ic = wait_state("ringing", timeout=30)
-        assert ic["caller"] == "Haustür" and ic["rings"] == 1, ic
+        assert ic["caller"] == "Haustür" and ic["number"] == "100" and ic["ring"] is True, ic
+        assert ic["rings"] == 1 and ic["calls"] == 0, ic
 
     with subtest("the microphone is closed while it rings"):
         device.sleep(2)
@@ -305,6 +318,23 @@ pkgs.testers.runNixOSTest {
         retry(lambda _: capturing() == 0, timeout_seconds=10)
         code, out = post("/api/ha/intercom/call", {"action": "door"})
         assert code == "409", (code, out)
+
+    with subtest("a call from anyone else is a call, and the door code never goes to it"):
+        door.succeed("asterisk -rx 'channel originate Local/ring@other-out extension listen@other-in'")
+        ic = wait_state("ringing", timeout=30)
+        assert ic["caller"] == "Garage" and ic["number"] == "200" and ic["ring"] is False, ic
+        assert ic["rings"] == 1 and ic["calls"] == 1, ic
+        call("answer")
+        wait_state("in_call", timeout=15)
+        code, out = post("/api/ha/intercom/call", {"action": "door"})
+        assert code == "409" and "not from the door station" in out, (code, out)
+        # The other end listens for 30 s; whatever it heard, it writes down
+        # when the call ends.
+        call("hangup")
+        wait_state("idle", timeout=15)
+        door.sleep(2)
+        heard = door.succeed("cat /tmp/other-code 2>/dev/null || true").strip()
+        assert heard == "", f"the door code went to a call from someone else: {heard!r}"
 
     with subtest("nobody but the registrar can ring the device"):
         # By address: the device names itself (modules/core), not after its node.

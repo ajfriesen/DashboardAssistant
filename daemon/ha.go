@@ -143,12 +143,12 @@ func (h *HAHub) SetVoice(v *Voice) {
 }
 
 // SetIntercom gives the hub the intercom, set after construction like
-// SetVoice. A ring wakes the display and stops the screen saver: someone is at
-// the door.
+// SetVoice. A call coming in, a ring or anyone else's, wakes the display and
+// stops the screen saver: someone wants an answer.
 func (h *HAHub) SetIntercom(ic *Intercom) {
 	h.intercom = ic
 	ic.SetObserver(func() { h.broadcast() })
-	ic.SetOnRing(func() {
+	ic.SetOnIncoming(func() {
 		if h.disp != nil {
 			if err := h.disp.Set(true); err != nil {
 				log.Printf("intercom: wake display: %v", err)

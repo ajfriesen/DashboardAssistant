@@ -345,16 +345,23 @@ andere IP-Telefon. Sonst muss nichts laufen, nicht einmal Home Assistant.
    Wähl einen Benutzernamen und ein Kennwort dafür, zum Beispiel
    `dashboard-kitchen`. Das machst du einmal für jedes Gerät.
 2. Richte auch die Türstation in der Fritz!Box ein, und lass ihre Klingeltaste
-   die Geräte klingeln, die klingeln sollen.
+   die Geräte klingeln, die klingeln sollen. Merk dir ihre interne Nummer.
 3. Öffne in Home Assistant auf der Karte des Geräts **Konfigurieren** und wähle
    **Gegensprechanlage**. Gib die Registrierungsstelle ein (`fritz.box` oder ihre
-   Adresse), Benutzername und Kennwort aus Schritt 1 und den Türcode.
+   Adresse), Benutzername und Kennwort aus Schritt 1, die Nummer der Türstation
+   aus Schritt 2 und den Türcode.
 4. Schalte **Gegensprechanlage** ein.
 
 Der **Türcode** ist das, was das Gerät während des Gesprächs als Tastentöne an
 die Türstation schickt, um die Tür zu öffnen. Du legst ihn in der Türstation
 fest: bei einer 2N IP Verso zum Beispiel ist es der Code des Schalters, der den
 Türöffner steuert.
+
+Die **Nummer der Türstation** unterscheidet ihre Anrufe von allen anderen. Nur
+ein Anruf von dieser Nummer klingelt als Tür, und nur er bekommt den Türcode.
+Weißt du nicht, welche Nummer die Registrierungsstelle für sie zeigt, klingel an
+der Tür und schau dir das Ereignis **Anruf** des Geräts in Home Assistant an: Es
+zeigt die Nummer, von der der Anruf kam.
 
 ### Benutzung {#intercom-using-it}
 
@@ -364,6 +371,12 @@ beendet es. Home Assistant kann all das auch und löst bei jedem Klingeln ein
 Türklingel-Ereignis aus, für Automationen wie eine Nachricht aufs Handy oder
 Licht im Flur.
 
+Auch andere können das Gerät über die Registrierungsstelle anrufen, etwa von
+einem anderen Telefon an der Fritz!Box. Es klingelt genauso, aber der Bildschirm
+zeigt **Eingehender Anruf**, und **Tür öffnen** gibt es nicht. In Home Assistant
+löst so ein Anruf das Ereignis **Anruf** des Geräts aus statt des
+Türklingel-Ereignisses.
+
 ### Gut zu wissen {#intercom-good-to-know}
 
 - Das Mikrofon ist nur während eines Gesprächs an, nie während es klingelt oder
@@ -371,6 +384,9 @@ Licht im Flur.
 - Nur die Registrierungsstelle kann das Gerät anrufen. Ein Anruf von irgendwo
   sonst im Netz wird abgewiesen, und nichts außerhalb deines Netzes ist dafür
   erreichbar.
+- Nur die Türstation bekommt den Türcode. Niemand sonst, der das Gerät anruft,
+  kann darüber die Tür öffnen, auch nicht, wenn während seines Anrufs jemand in
+  Home Assistant auf **Tür öffnen** tippt.
 - Kennwort und Türcode bleiben auf dem Gerät. Home Assistant zeigt sie nie
   wieder an, und ein Werksreset entfernt sie.
 - Vorerst nur Ton: Die Türkamera ist der nächste Schritt.

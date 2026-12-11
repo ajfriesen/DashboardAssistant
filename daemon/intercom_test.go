@@ -78,10 +78,25 @@ func (a *fakeIntercomAgent) stop() {
 	}
 }
 
+// send streams a state of a call from the door station: a ring.
 func (a *fakeIntercomAgent) send(state, caller string) {
+	ring := state == "ringing" || state == "in_call"
+	number := ""
+	if ring {
+		number = "100"
+	}
+	a.sendLine(map[string]any{"state": state, "caller": caller, "number": number, "ring": ring})
+}
+
+// sendCall streams a state of a call from anyone but the door station.
+func (a *fakeIntercomAgent) sendCall(state, caller, number string) {
+	a.sendLine(map[string]any{"state": state, "caller": caller, "number": number, "ring": false})
+}
+
+func (a *fakeIntercomAgent) sendLine(line map[string]any) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	b, _ := json.Marshal(map[string]string{"state": state, "caller": caller})
+	b, _ := json.Marshal(line)
 	for _, c := range a.watchers {
 		fmt.Fprintf(c, "%s\n", b)
 	}
@@ -153,7 +168,7 @@ func intercomSection(t *testing.T, rec *httptest.ResponseRecorder) map[string]an
 	return s
 }
 
-const testAccountJSON = `{"registrar": "fritz.box", "username": "dashboard-kitchen", "password": "s3cret!", "door_code": "1234#"}`
+const testAccountJSON = `{"registrar": "fritz.box", "username": "dashboard-kitchen", "password": "s3cret!", "door_code": "1234#", "door_station": "**11"}`
 
 func TestIntercomIsOffByDefault(t *testing.T) {
 	ic, u, _ := newTestIntercom(t, licensed)
@@ -266,7 +281,7 @@ func TestIntercomSettingsAreKeptAndPrivate(t *testing.T) {
 	intercomPost(h, "/api/ha/intercom", testAccountJSON, true)
 
 	again := NewIntercom(licensed).Snapshot()
-	if !again.On || again.Registrar != "fritz.box" || again.Username != "dashboard-kitchen" || !again.DoorCodeSet {
+	if !again.On || again.Registrar != "fritz.box" || again.Username != "dashboard-kitchen" || !again.DoorCodeSet || again.DoorStation != "**11" {
 		t.Fatalf("after a restart: %+v", again)
 	}
 	for _, f := range []string{intercomFile, intercomEnvFile} {
@@ -284,6 +299,7 @@ func TestIntercomSettingsAreKeptAndPrivate(t *testing.T) {
 		"DA_INTERCOM_USERNAME='dashboard-kitchen'",
 		"DA_INTERCOM_PASSWORD='s3cret!'",
 		"DA_INTERCOM_DOOR_CODE='1234#'",
+		"DA_INTERCOM_DOOR_STATION='**11'",
 	} {
 		if !strings.Contains(string(env), want+"\n") {
 			t.Errorf("the agent's environment lacks %s:\n%s", want, env)
@@ -306,6 +322,9 @@ func TestIntercomRefusesABrokenAccount(t *testing.T) {
 		`{"registrar": "x@fritz.box"}`,
 		`{"password": "it's"}`,
 		`{"door_code": "12 34"}`,
+		`{"door_station": "1 1"}`,
+		`{"door_station": "11@fritz.box"}`,
+		`{"door_station": "it's"}`,
 		`{"door_code": "1234", "registrar": "a;b"}`,
 		`{}`,
 	} {
@@ -313,7 +332,7 @@ func TestIntercomRefusesABrokenAccount(t *testing.T) {
 			t.Errorf("%s = %d, want 400", body, rec.Code)
 		}
 	}
-	if s := ic.Snapshot(); s.Registrar != "" || s.DoorCodeSet || len(u.calls) != 0 {
+	if s := ic.Snapshot(); s.Registrar != "" || s.DoorCodeSet || s.DoorStation != "" || len(u.calls) != 0 {
 		t.Fatalf("a refused request changed something: %+v, unit calls %v", s, u.calls)
 	}
 }
@@ -328,6 +347,11 @@ func TestIntercomRestartsTheAgentForANewAccount(t *testing.T) {
 	intercomPost(h, "/api/ha/intercom", `{"password": "new"}`, true)
 	if got := u.calls[n:]; len(got) != 2 || got[0] || !got[1] {
 		t.Fatalf("unit calls for a new password %v, want stop then start", got)
+	}
+	n = len(u.calls)
+	intercomPost(h, "/api/ha/intercom", `{"door_station": "12"}`, true)
+	if got := u.calls[n:]; len(got) != 2 || got[0] || !got[1] {
+		t.Fatalf("unit calls for a new door station %v, want stop then start", got)
 	}
 	// While off, nothing starts.
 	intercomPost(h, "/api/ha/intercom", `{"on": false}`, true)
@@ -357,7 +381,7 @@ func TestIntercomFollowsTheAgentAndCountsRings(t *testing.T) {
 
 	agent.send("ringing", "Haustür")
 	waitFor(t, "ringing", func() bool { return ic.Snapshot().State == "ringing" })
-	if s := ic.Snapshot(); s.Caller != "Haustür" || s.Rings != 1 {
+	if s := ic.Snapshot(); s.Caller != "Haustür" || s.Number != "100" || !s.Ring || s.Rings != 1 || s.Calls != 0 {
 		t.Fatalf("ringing: %+v", s)
 	}
 	expectCmd(t, displayCmds, "on")
@@ -376,6 +400,44 @@ func TestIntercomFollowsTheAgentAndCountsRings(t *testing.T) {
 	// The count survives a restart, so Home Assistant never sees it go back.
 	if got := NewIntercom(licensed).Snapshot().Rings; got != 2 {
 		t.Fatalf("rings after a restart: %d", got)
+	}
+}
+
+// A call from anyone but the door station is counted apart from the rings,
+// so Home Assistant tells the two apart, and it wakes the screen as a ring
+// does.
+func TestIntercomCountsCallsApartFromRings(t *testing.T) {
+	ic, _, dir := newTestIntercom(t, licensed)
+	disp, displayCmds := newTestDisplay(t)
+	h := intercomHub(ic)
+	h.disp = disp
+	intercomPost(h, "/api/ha/intercom", testAccountJSON, true)
+	intercomPost(h, "/api/ha/intercom", `{"on": true}`, true)
+	agent := startFakeIntercomAgent(t, dir)
+	go ic.Watch()
+	waitFor(t, "the daemon to watch the agent", agent.watching)
+
+	agent.send("idle", "")
+	waitFor(t, "idle", func() bool { return ic.Snapshot().State == "idle" })
+	agent.sendCall("ringing", "Handy", "21")
+	waitFor(t, "a call", func() bool { return ic.Snapshot().State == "ringing" })
+	if s := ic.Snapshot(); s.Caller != "Handy" || s.Number != "21" || s.Ring || s.Calls != 1 || s.Rings != 0 {
+		t.Fatalf("a call from someone else: %+v", s)
+	}
+	expectCmd(t, displayCmds, "on")
+	if !ic.Busy() {
+		t.Fatal("not busy while a call rings")
+	}
+	agent.sendCall("in_call", "Handy", "21")
+	waitFor(t, "in_call", func() bool { return ic.Snapshot().State == "in_call" })
+	agent.send("idle", "")
+	waitFor(t, "idle again", func() bool { return ic.Snapshot().State == "idle" })
+	if s := ic.Snapshot(); s.Caller != "" || s.Number != "" || s.Ring {
+		t.Fatalf("idle still shows the call: %+v", s)
+	}
+
+	if got := NewIntercom(licensed).Snapshot(); got.Calls != 1 || got.Rings != 0 {
+		t.Fatalf("after a restart: %d calls, %d rings", got.Calls, got.Rings)
 	}
 }
 
