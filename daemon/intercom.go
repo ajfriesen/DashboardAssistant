@@ -13,12 +13,9 @@ import (
 // serves it on the device API (docs/adr/0023).
 type Intercom = intercom.Intercom
 
-// intercomFeature is what a license grant names for it.
-const intercomFeature = intercom.Feature
-
 // NewIntercom reads whether the build ships the intercom from the environment
 // intercom.nix sets on the daemon. licensed is the license check
-// (licensed/license): whether the device's license covers the intercom.
+// (licensed/license): whether the device is licensed.
 func NewIntercom(licensed func() bool) *Intercom {
 	return newIntercom(
 		func(on bool) error { return setUnitActive(intercom.Unit, on) },

@@ -51,7 +51,7 @@ type Screensaver struct {
 }
 
 // extraSaver is a saver that does not ship in web/screensavers: one from
-// licensed/, offered only while the license grants it.
+// licensed/, offered only while the device is licensed.
 type extraSaver struct {
 	page      []byte
 	available func() bool

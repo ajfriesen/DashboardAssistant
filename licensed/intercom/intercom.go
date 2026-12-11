@@ -23,9 +23,6 @@ import (
 // its polkit rule.
 const Unit = "da-intercom.service"
 
-// Feature is what a license grant names for the intercom.
-const Feature = "intercom"
-
 var (
 	ErrUnavailable = errors.New("the intercom is not part of this build")
 	ErrBadRequest  = errors.New("bad request")
@@ -62,8 +59,8 @@ type Config struct {
 	UnitState func() (string, error)
 	WriteFile func(path string, data []byte, mode os.FileMode) error
 
-	// Licensed reports whether the device's license covers the intercom
-	// (licensed/license). nil is never licensed.
+	// Licensed reports whether the device is licensed (licensed/license).
+	// nil is never licensed.
 	Licensed func() bool
 }
 
@@ -102,7 +99,7 @@ type agentStatus struct {
 //
 // Like voice, on/off is StartUnit/StopUnit of a unit no target wants, and the
 // choice is kept here and applied by Reconcile at daemon start. The agent runs
-// while the switch is on, the license covers it and an account is set. It
+// while the switch is on, the device is licensed and an account is set. It
 // reads the account from EnvFile when it starts, so a new account restarts it.
 type Intercom struct {
 	cfg Config
@@ -309,7 +306,7 @@ func (ic *Intercom) Reconcile() {
 }
 
 // LicenseChanged is called when the license changes: the agent runs while the
-// switch is on, an account is set and the license covers it. The switch stays
+// switch is on, an account is set and the device is licensed. The switch stays
 // as it is, so the agent comes back with the license.
 func (ic *Intercom) LicenseChanged() {
 	if !ic.cfg.Available || !ic.On() {

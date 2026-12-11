@@ -82,7 +82,7 @@ func saverOptions(snap map[string]any) []string {
 func immichHub(t *testing.T) *HAHub {
 	t.Helper()
 	h, _ := licensedHub(t)
-	h.SetImmich(NewImmich(func() bool { return h.lic.Has("immich") }))
+	h.SetImmich(NewImmich(func() bool { return h.lic.Valid() }))
 	return h
 }
 

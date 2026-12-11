@@ -136,7 +136,6 @@ pkgs.testers.runNixOSTest {
           "${pkgs.openssl}/bin/openssl"
           "${./voice/license-test-ed25519.pem}"
           "${./voice/license-test-mldsa65.pem}"
-          "intercom"
         ];
       };
       systemd.services.greetd.enable = lib.mkForce false;
@@ -224,7 +223,7 @@ pkgs.testers.runNixOSTest {
     with subtest("Home Assistant sets a license and the account, and the device registers"):
         code, out = post("/api/ha/license", {"key": "DA-TEST"})
         assert code == "200", (code, out)
-        assert json.loads(out)["license"]["features"] == ["intercom"], out
+        assert json.loads(out)["license"]["licensed"] is True, out
         ic = intercom({
             "registrar": "door",
             "username": "dashboard-kitchen",

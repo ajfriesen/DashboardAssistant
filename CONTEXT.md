@@ -43,15 +43,15 @@ A feature that needs a license key on the device, such as the voice assistant. I
 _Avoid_: premium, pro, paid feature, enterprise
 
 **License key**:
-What the owner buys and Home Assistant sets on a device to unlock licensed features.
+What the owner buys and Home Assistant sets on a device to license it: every licensed feature at once.
 _Avoid_: bare "key", license file, sponsor token
 
 **License server**:
-The service a device with a license key asks, once a day, which features the key unlocks on it.
+The service a device with a license key asks, once a day, whether the key licenses it.
 _Avoid_: activation server, licensing backend
 
 **Grant**:
-The license server's signed answer: the features a license key unlocks on one device, and until when. Kept on the device, so it outlasts a few weeks without the license server.
+The license server's signed answer: that a license key licenses one device, and until when. Kept on the device, so it outlasts a few weeks without the license server.
 _Avoid_: license (for the answer), token, entitlement
 
 **Trial**:

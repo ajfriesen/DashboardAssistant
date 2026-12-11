@@ -116,15 +116,15 @@ func main() {
 	hub.SetRegion(region)
 	hub.SetBar(NewBar())
 	hub.SetAudio(NewAudio())
-	// The license check: what licensed/ features this device may use. It asks
-	// the license server only once a key is set.
+	// The license check: whether this device may use the apps in licensed/.
+	// It asks the license server only once a key is set.
 	lic := NewLicense()
-	voice := NewVoice(func() bool { return lic.Has("voice") })
+	voice := NewVoice(lic.Valid)
 	hub.SetVoice(voice)
-	ic := NewIntercom(func() bool { return lic.Has(intercomFeature) })
+	ic := NewIntercom(lic.Valid)
 	hub.SetIntercom(ic)
 	hub.SetLicense(lic)
-	im := NewImmich(func() bool { return lic.Has(immichFeature) })
+	im := NewImmich(lic.Valid)
 	hub.SetImmich(im)
 	go lic.Run(context.Background())
 	// Its unit has no install target either: apply the kept on/off, then

@@ -4,7 +4,7 @@ status: proposed
 
 # The intercom is a baresip agent on the device
 
-The intercom is an app: the device is the indoor station of a SIP door intercom. The door station rings, the screen wakes, and whoever is at the device answers, talks to the visitor and opens the door. Home Assistant sees each ring and the call, and can answer, hang up and open the door too. It is a licensed feature (`intercom`, [0021](0021-licensed-features-live-in-licensed-and-are-checked-online.md)), so everything below lives in `licensed/`.
+The intercom is an app: the device is the indoor station of a SIP door intercom. The door station rings, the screen wakes, and whoever is at the device answers, talks to the visitor and opens the door. Home Assistant sees each ring and the call, and can answer, hang up and open the door too. It is a licensed feature ([0021](0021-licensed-features-live-in-licensed-and-are-checked-online.md)), so everything below lives in `licensed/`.
 
 The first version is audio only. Several devices ringing together needs nothing from us: the registrar rings a group of devices at once and cancels the others when one answers, as a Fritz!Box does with a group of internal numbers.
 

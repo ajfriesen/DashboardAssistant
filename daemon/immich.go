@@ -14,16 +14,13 @@ import (
 // and to the screen saver (docs/adr/0021, 0022).
 type Immich = immich.Immich
 
-// immichFeature is what a license grant names for it.
-const immichFeature = immich.Feature
-
 // NewImmich reads the settings kept from before.
 func NewImmich(licensed func() bool) *Immich {
 	return immich.New(immich.Config{StateFile: immichFile, Licensed: licensed})
 }
 
 // SetImmich gives the hub the Immich saver, set after SetScreensaver, and
-// offers it among the savers while the license grants it.
+// offers it among the savers while the device is licensed.
 func (h *HAHub) SetImmich(i *Immich) {
 	h.immich = i
 	h.scr.AddSaver("immich", immich.Page(), func() bool { return i.Status().Licensed })
