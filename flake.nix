@@ -340,6 +340,33 @@
         };
         intercom-overlay = import ./tests/intercom-overlay.nix { inherit pkgs version; };
 
+        # The overlays are Rust and GTK4 (docs/adr/0024): neither brings a
+        # Python of its own into the image. GTK4 itself reaches a Python
+        # through nixpkgs' GStreamer, which the image carries either way.
+        overlays-bring-no-python =
+          let
+            c = self.nixosConfigurations.dashboard-assistant-x86-disk.config.dashboardAssistant;
+          in
+          pkgs.runCommand "overlays-bring-no-python"
+            {
+              exportReferencesGraph = [
+                "voice"
+                c.voice.overlay
+                "intercom"
+                c.intercom.overlay
+                "gtk"
+                pkgs.gtk4
+              ];
+            }
+            ''
+              python() { grep -h '^/nix/store/[a-z0-9]*-python3-[0-9]' "$@" | sort -u; }
+              if comm -23 <(python voice intercom) <(python gtk) | grep .; then
+                echo "FAIL: an overlay brings a Python of its own (above)" >&2
+                exit 1
+              fi
+              touch "$out"
+            '';
+
         # Every check here runs on a pull request: vm-tests.yml lists them by
         # hand, and one left out is never run.
         ci-runs-every-check =
