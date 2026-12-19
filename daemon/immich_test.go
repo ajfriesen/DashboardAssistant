@@ -159,6 +159,15 @@ func TestImmichIsSetUpFromHomeAssistant(t *testing.T) {
 	if st["configured"] != true || st["album_name"] != "family" || st["licensed"] != true {
 		t.Errorf("immich section: %v", st)
 	}
+
+	// Once kept, the key is not sent again to change the album.
+	noKey := fmt.Sprintf(`{"url":%q}`, im.URL)
+	if rec := haPost(h, "/api/ha/immich/albums", noKey, true); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"name":"family"`) {
+		t.Errorf("albums with the kept key: %d %s", rec.Code, rec.Body)
+	}
+	if rec := haPost(h, "/api/ha/immich", fmt.Sprintf(`{"url":%q,"album":""}`, im.URL), true); rec.Code != http.StatusOK {
+		t.Errorf("all photos with the kept key: %d %s", rec.Code, rec.Body)
+	}
 }
 
 func TestTheSaverPageGetsPhotos(t *testing.T) {

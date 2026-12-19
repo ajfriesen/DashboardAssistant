@@ -123,6 +123,11 @@ Das Gerät holt die Fotos selbst, in der Größe, die Immich für Bildschirme
 erzeugt. Immich muss also vom Gerät aus erreichbar sein. Der Schlüssel bleibt auf
 dem Gerät: Home Assistant zeigt ihn nie wieder an, und ein Werksreset entfernt ihn.
 
+Für ein anderes Album öffne **Immich-Bildschirmschoner** erneut. Es öffnet sich
+mit der Liste der Alben und fragt nicht nach dem Schlüssel. Um die Adresse oder
+den Schlüssel zu ändern, hak dort **Immich-Adresse oder API-Schlüssel ändern**
+an.
+
 ## Updates {#updates}
 
 OS-Updates sind atomar und erscheinen in Home Assistant als `update`-Entität: Sie

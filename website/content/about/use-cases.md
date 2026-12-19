@@ -118,6 +118,10 @@ The device fetches the photos itself, in the size Immich makes for screens, so
 Immich must be reachable from the device. The key stays on the device: Home
 Assistant never shows it again, and a factory reset removes it.
 
+To show another album, open **Immich screen saver** again. It opens on the
+album list and doesn't ask for the key. To change the address or the key, tick
+**Change the Immich address or API key** there.
+
 ## Updates
 
 OS updates are atomic and surface in Home Assistant as an `update` entity: it

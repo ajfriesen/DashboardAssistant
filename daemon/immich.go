@@ -55,7 +55,7 @@ func (h *HAHub) immichRequestFrom(w http.ResponseWriter, r *http.Request) (*immi
 
 // handleImmich: POST {"url", "api_key", "album"} checks the settings with
 // Immich and keeps them; an empty url removes them. An empty album is the
-// whole library.
+// whole library, and an empty api_key the one the device keeps for that url.
 func (h *HAHub) handleImmich(w http.ResponseWriter, r *http.Request) {
 	req, ok := h.immichRequestFrom(w, r)
 	if !ok {
@@ -77,7 +77,9 @@ func (h *HAHub) handleImmich(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleImmichAlbums: POST {"url", "api_key"} lists the albums the key can
-// read, for Home Assistant to offer before it sets anything.
+// read, for Home Assistant to offer before it sets anything. An empty api_key
+// is the one the device keeps for that url, so the album can change without
+// the key.
 func (h *HAHub) handleImmichAlbums(w http.ResponseWriter, r *http.Request) {
 	req, ok := h.immichRequestFrom(w, r)
 	if !ok {

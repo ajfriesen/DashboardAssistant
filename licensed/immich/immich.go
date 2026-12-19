@@ -32,6 +32,7 @@ const (
 var (
 	ErrNotLicensed   = errors.New("the Immich screen saver needs a license for this device")
 	ErrNotConfigured = errors.New("Immich is not set up: set it in Home Assistant, Configure → Immich screen saver")
+	ErrKeyNeeded     = errors.New("enter the API key: the device keeps one only for the Immich address it was set with")
 )
 
 //go:embed immich.html
@@ -111,9 +112,32 @@ func (i *Immich) Status() Status {
 	return Status{Licensed: i.licensed(), Configured: s.URL != "", URL: s.URL, Album: s.Album, AlbumName: s.AlbumName}
 }
 
+// withKey fills an empty API key with the one the device keeps, so Home
+// Assistant can change the album without sending the key again. Only for the
+// server the key was kept for: it never goes to another one.
+func (i *Immich) withKey(server, key string) (string, error) {
+	if key != "" {
+		return key, nil
+	}
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	if i.settings.URL == "" || i.settings.URL != server {
+		return "", ErrKeyNeeded
+	}
+	return i.settings.APIKey, nil
+}
+
+func trimURL(server string) string { return strings.TrimRight(strings.TrimSpace(server), "/") }
+
 // Albums lists the albums an API key can read on an Immich server, for Home
-// Assistant to offer before anything is set.
+// Assistant to offer before anything is set. An empty key is the one the
+// device keeps for that server.
 func (i *Immich) Albums(ctx context.Context, server, key string) ([]Album, error) {
+	server = trimURL(server)
+	key, err := i.withKey(server, key)
+	if err != nil {
+		return nil, err
+	}
 	var raw []struct {
 		ID         string `json:"id"`
 		AlbumName  string `json:"albumName"`
@@ -131,9 +155,10 @@ func (i *Immich) Albums(ctx context.Context, server, key string) ([]Album, error
 
 // Set checks the settings with Immich and keeps them. An empty URL removes
 // them, with or without a license: the API key must not stay on the device
-// because the license went.
+// because the license went. An empty key keeps the one the device has for
+// the same server.
 func (i *Immich) Set(ctx context.Context, s Settings) error {
-	s.URL = strings.TrimRight(strings.TrimSpace(s.URL), "/")
+	s.URL = trimURL(s.URL)
 	if s.URL != "" && !i.licensed() {
 		return ErrNotLicensed
 	}
@@ -149,6 +174,10 @@ func (i *Immich) Set(ctx context.Context, s Settings) error {
 	}
 	if u, err := url.Parse(s.URL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		return fmt.Errorf("%q is not an Immich address: want http(s)://host[:port]", s.URL)
+	}
+	var err error
+	if s.APIKey, err = i.withKey(s.URL, s.APIKey); err != nil {
+		return err
 	}
 	albums, err := i.Albums(ctx, s.URL, s.APIKey)
 	if err != nil {

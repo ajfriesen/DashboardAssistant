@@ -17,7 +17,10 @@ import (
 	"testing"
 )
 
-const goodKey = "the-api-key"
+const (
+	goodKey = "the-api-key"
+	newKey  = "a-new-api-key" // Immich takes it too, for replacing the kept key
+)
 
 // stand-in Immich: two albums, eight photos, of which the album "family"
 // holds the even ones. Random search returns photos in a fixed rotation so
@@ -41,7 +44,7 @@ func newImmichNamed(t *testing.T, prefix string) *immichServer {
 	s := &immichServer{prefix: prefix}
 	mux := http.NewServeMux()
 	auth := func(w http.ResponseWriter, r *http.Request) bool {
-		if r.Header.Get("x-api-key") != goodKey {
+		if k := r.Header.Get("x-api-key"); k != goodKey && k != newKey {
 			http.Error(w, `{"message":"Invalid API key"}`, http.StatusUnauthorized)
 			return false
 		}
@@ -196,6 +199,69 @@ func TestSettingsAreCheckedKeptAndNeverShowTheKey(t *testing.T) {
 	}
 	if _, err := os.Stat(file); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("settings file still there: %v", err)
+	}
+}
+
+func TestTheKeptKeyChangesTheAlbumOnItsOwnServerOnly(t *testing.T) {
+	im := newImmich(t)
+	other := newImmichNamed(t, "other-")
+	i, file := newTest(t, true)
+	if _, err := i.Albums(ctx, im.srv.URL, ""); err == nil {
+		t.Error("albums without a key, before one is kept: no error")
+	}
+	if err := i.Set(ctx, Settings{URL: im.srv.URL, APIKey: goodKey, Album: "fam"}); err != nil {
+		t.Fatal(err)
+	}
+
+	albums, err := i.Albums(ctx, im.srv.URL+"/", "")
+	if err != nil || len(albums) != 2 {
+		t.Fatalf("albums with the kept key: %v %v", albums, err)
+	}
+	if err := i.Set(ctx, Settings{URL: im.srv.URL, Album: "hol"}); err != nil {
+		t.Fatalf("a new album with the kept key: %v", err)
+	}
+	if st := i.Status(); st.Album != "hol" || st.AlbumName != "holidays" {
+		t.Errorf("status %+v", st)
+	}
+	if b, _ := os.ReadFile(file); !strings.Contains(string(b), goodKey) {
+		t.Errorf("the key was not kept: %s", b)
+	}
+
+	// The other server would take the key: it must never be sent there.
+	if _, err := i.Albums(ctx, other.srv.URL, ""); err == nil {
+		t.Error("the kept key listed another server's albums")
+	}
+	if err := i.Set(ctx, Settings{URL: other.srv.URL}); err == nil {
+		t.Error("the kept key was taken for another server")
+	}
+	if st := i.Status(); st.URL != im.srv.URL || st.Album != "hol" {
+		t.Errorf("a refused change changed the settings: %+v", st)
+	}
+}
+
+func TestANewKeyReplacesTheKeptOneOnlyIfImmichTakesIt(t *testing.T) {
+	im := newImmich(t)
+	i, file := newTest(t, true)
+	if err := i.Set(ctx, Settings{URL: im.srv.URL, APIKey: goodKey, Album: "fam"}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := i.Set(ctx, Settings{URL: im.srv.URL, APIKey: "wrong", Album: "fam"}); err == nil {
+		t.Fatal("a key Immich refuses replaced the kept one")
+	}
+	if b, _ := os.ReadFile(file); !strings.Contains(string(b), goodKey) {
+		t.Errorf("a refused key lost the kept one: %s", b)
+	}
+
+	if err := i.Set(ctx, Settings{URL: im.srv.URL, APIKey: newKey, Album: "hol"}); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(file)
+	if !strings.Contains(string(b), newKey) || strings.Contains(string(b), goodKey) {
+		t.Errorf("the new key did not replace the kept one: %s", b)
+	}
+	if k, err := i.withKey(im.srv.URL, ""); err != nil || k != newKey {
+		t.Errorf("an empty key is %q (%v), want the new one", k, err)
 	}
 }
 
