@@ -1,0 +1,47 @@
+name: try nixos-26.11
+
+# Throwaway, for the try/nixos-26.11 branch only: does every board build from
+# nixos-26.11 instead of the pinned nixos-unstable (docs/adr/0008)? Each
+# board's system closure is built on a runner of its own architecture, so
+# nothing is cross-compiled. It only builds: nothing is pushed to Attic and no
+# image is published, unlike boards.yml.
+
+on:
+  push:
+    branches: [try/nixos-26.11]
+
+permissions:
+  contents: read
+
+jobs:
+  closure:
+    name: ${{ matrix.attr }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - attr: dashboard-assistant-rpi4
+            runner: ubuntu-24.04-arm
+          - attr: dashboard-assistant-rpi5
+            runner: ubuntu-24.04-arm
+          - attr: dashboard-assistant-rpi5-dev
+            runner: ubuntu-24.04-arm
+          - attr: dashboard-assistant-x86-disk
+            runner: ubuntu-24.04
+          - attr: dashboard-assistant-x86-disk-dev
+            runner: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      # Pull from the public Attic cache like board.yml; nothing is pushed.
+      - uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+            extra-substituters = https://nix-cache.dashboardassistant.org/dashboardassistant
+            extra-trusted-public-keys = dashboardassistant:qyNbqk1+S/2a2dqe7XcDfCGnSGT6ACBXgPr5/4BNLYU=
+      - name: Build the system closure
+        run: |
+          nix build --print-build-logs --accept-flake-config --no-link \
+            ".#nixosConfigurations.${{ matrix.attr }}.config.system.build.toplevel"

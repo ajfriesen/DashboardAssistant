@@ -18,7 +18,7 @@
     # The one nixpkgs every board builds from: nixos-unstable, pinned by
     # flake.lock and bumped on purpose about once a month with
     # `nix flake update nixpkgs-unstable` (docs/adr/0008, docs/README.md).
-    nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
+    nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-26.11";
 
     # Wired for the future on-disk install path (tmpfs root + ext4 /persist).
     # Scaffolding only so far — see the commented block in modules/core/default.nix.
