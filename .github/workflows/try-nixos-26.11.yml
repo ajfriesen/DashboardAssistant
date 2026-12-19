@@ -3,8 +3,9 @@ name: try nixos-26.11
 # Throwaway, for the try/nixos-26.11 branch only: does every board build from
 # nixos-26.11 instead of the pinned nixos-unstable (docs/adr/0008)? Each
 # board's system closure is built on a runner of its own architecture, so
-# nothing is cross-compiled. It only builds: nothing is pushed to Attic and no
-# image is published, unlike boards.yml.
+# nothing is cross-compiled. No image is published, unlike boards.yml. Only the
+# rpi5-dev closure goes to Attic, so `just hw-test` can assemble the bench image
+# locally from the cache instead of compiling the kernel under emulation.
 
 on:
   push:
@@ -28,6 +29,7 @@ jobs:
             runner: ubuntu-24.04-arm
           - attr: dashboard-assistant-rpi5-dev
             runner: ubuntu-24.04-arm
+            push: true
           - attr: dashboard-assistant-x86-disk
             runner: ubuntu-24.04
           - attr: dashboard-assistant-x86-disk-dev
@@ -43,5 +45,14 @@ jobs:
             extra-trusted-public-keys = dashboardassistant:qyNbqk1+S/2a2dqe7XcDfCGnSGT6ACBXgPr5/4BNLYU=
       - name: Build the system closure
         run: |
-          nix build --print-build-logs --accept-flake-config --no-link \
+          nix build --print-build-logs --accept-flake-config --out-link result-toplevel \
             ".#nixosConfigurations.${{ matrix.attr }}.config.system.build.toplevel"
+      - name: Push the closure to Attic
+        if: ${{ matrix.push && github.repository == 'ajfriesen/DashboardAssistant' }}
+        env:
+          ATTIC_TOKEN: ${{ secrets.ATTIC_TOKEN }}
+        run: |
+          set -euo pipefail
+          nix profile install github:NixOS/nixpkgs/nixos-26.05#attic-client
+          attic login ci https://nix-cache.dashboardassistant.org "$ATTIC_TOKEN"
+          attic push ci:dashboardassistant result-toplevel
