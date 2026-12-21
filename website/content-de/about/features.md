@@ -14,6 +14,8 @@ weight: 1
 - Bildschirmtastatur für Textfelder auf Geräten, die nur einen Touchscreen haben. (Experimentell)
 - Automatische Anmeldung mit einem langlebigen HA-Token – kein Durchtippen durch den Anmeldebildschirm.
 
+**Bluetooth-Proxy** – das Gerät bringt das Bluetooth von Home Assistant in seinen Raum. Siehe [Bluetooth-Proxy](use-cases.md#bluetooth).
+
 **Multiroom-Audio** – siehe [Multiroom-Audio](use-cases.md#audio).
 
 - Das Dashboard ist auch ein Lautsprecher: Ein eingebauter [Sendspin](https://www.sendspin-audio.com/)-Player
@@ -91,6 +93,7 @@ Gerät zu drücken. Es erscheint als ein einzelnes Gerät mit diesen Entitäten:
 | Seite neu laden | `button` | Die aktuelle Seite neu laden, zum Beispiel nachdem du ein Dashboard bearbeitet hast. Passiert von selbst, wenn der Home-Assistant-Benutzer des Geräts Administrator wird oder es nicht mehr ist, damit die Admin-Bereiche erscheinen oder verschwinden |
 | Audioausgabe | `select` | Auf welcher Ausgabe das Gerät spielt (HDMI, Kopfhörerbuchse, ein USB-Lautsprecher): Sendspin und Ton vom Dashboard gleichermaßen. Nur bei Builds mit Audio-Stack |
 | Audioeingang | `select` | Von welchem Mikrofon das Gerät aufnimmt (ein USB-Mikrofon, eine Freisprecheinrichtung), für einen Sprachassistenten. Nicht verfügbar, bis eines eingesteckt ist. Nur bei Builds mit Audio-Stack |
+| Bluetooth-Proxy | `switch` | Das Gerät zu einem weiteren Bluetooth-Adapter von Home Assistant machen; trägt ein `adapter`-Attribut. Aus, bis er eingeschaltet wird – siehe [Bluetooth-Proxy](use-cases.md#bluetooth) |
 | Sendspin-Player | `switch` | Den Multiroom-Audio-Player des Geräts ein-/ausschalten; trägt ein `status`-Attribut. Nur bei Builds mit Audio-Stack |
 | Sprachassistent | `switch` | Den Sprachassistenten ein-/ausschalten. Aus, bis er eingeschaltet wird. Nur bei Builds mit Audio-Stack |
 | Assist satellite | `assist_satellite` | Das Gerät in Assist von Home Assistant: sein Zustand (wartet, hört zu, verarbeitet, antwortet) und das Aktivierungswort, auf das es hört (Okay Nabu, Hey Jarvis, Alexa) |

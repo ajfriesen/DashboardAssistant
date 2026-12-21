@@ -116,6 +116,15 @@ func main() {
 	hub.SetRegion(region)
 	hub.SetBar(NewBar())
 	hub.SetAudio(NewAudio())
+	bt := NewBluetooth()
+	hub.SetBluetooth(bt)
+	// The adapter forgets it was powered on a reboot, and bluetoothd may come
+	// up after the daemon: apply the kept choice now, and again a little later.
+	go func() {
+		bt.Reconcile()
+		time.Sleep(30 * time.Second)
+		bt.Reconcile()
+	}()
 	// The license check: what licensed/ features this device may use. It asks
 	// the license server only once a key is set.
 	lic := NewLicense()
