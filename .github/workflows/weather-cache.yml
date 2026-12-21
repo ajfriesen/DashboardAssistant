@@ -1,0 +1,16 @@
+name: Weather Pi 5 cache
+on:
+  push:
+    branches: [tmp/weather-pi5-43fa064]
+permissions:
+  contents: read
+jobs:
+  pi5:
+    uses: ./.github/workflows/board.yml
+    with:
+      board: rpi5
+      attr: dashboard-assistant-rpi5-dev
+      image: rpi5-image-dev
+      runner: ubuntu-24.04-arm
+      arch: aarch64
+    secrets: inherit

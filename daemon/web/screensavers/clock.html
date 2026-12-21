@@ -1,7 +1,4 @@
 <!doctype html>
-<!-- Clock screen saver. Shown in a window of its own by the kiosk's screen
-     saver agent (ADR 0022); /screensaver.js handles touch on it. The clock drifts a little every minute (less sideways, where portrait panels have no room) to spare OLED/LCD panels from
-     burn-in. -->
 <html>
 <head>
 <meta charset="utf-8">
@@ -9,30 +6,84 @@
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
   body {
     color: #e8ecf2;
-    font-family: system-ui, sans-serif;
-    display: flex; align-items: center; justify-content: center;
+    font: 300 min(5vmin, 4vw) system-ui, sans-serif;
+    display: grid; place-items: center;
   }
-  #clock { text-align: center; transition: transform 2s ease; }
+  #clock { text-align: center; transition: transform 2s ease; max-width: 90vw; }
   #time { font-size: min(22vmin, 15vw); font-weight: 200; letter-spacing: -0.02em; line-height: 1; font-variant-numeric: tabular-nums; }
-  #date { font-size: min(5vmin, 4vw); font-weight: 300; opacity: 0.6; margin-top: 2vmin; }
+  #date { color: #9199a5; margin-top: 2vmin; }
+  #weather:not([hidden]) {
+    display: flex; align-items: center; justify-content: center;
+    gap: 2vmin; margin-top: 6vmin;
+  }
+  svg { width: 1.65em; color: #aad6fa; flex: none; }
+  #temperature { font-size: 1.35em; white-space: nowrap; }
+  #condition { color: #b6c3d4; text-align: left; }
 </style>
+<script src="/i18n.js"></script>
 <script src="/screensaver.js"></script>
 </head>
 <body>
-<div id="clock"><div id="time"></div><div id="date"></div></div>
+<main id="clock">
+  <div id="time"></div>
+  <div id="date"></div>
+  <div id="weather" hidden>
+    <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <defs>
+        <g id="sun" stroke="#ffd28a">
+          <circle cx="24" cy="24" r="11"/>
+          <path d="M24 3v4m0 34v4M3 24h4m34 0h4M9 9l3 3m24 24 3 3M9 39l3-3m24-24 3-3"/>
+        </g>
+        <path id="cloud" fill="black" d="M12 32a9 9 0 0 1 0-18 12 12 0 0 1 23 3 7.5 7.5 0 0 1 1 15Z"/>
+        <path id="moon" d="M39 31A18 18 0 0 1 17 8a18 18 0 1 0 22 23Z"/>
+        <g id="partial"><use href="#sun" transform="translate(16 0) scale(.66)"/><use href="#cloud" y="9"/></g>
+        <g id="rain"><use href="#cloud"/><path d="M16 37l-3 6m12-6-3 6m12-6-3 6"/></g>
+        <g id="snow"><use href="#cloud"/><path stroke-width="4" d="M14 39h0m10 4h0m10-4h0"/></g>
+        <g id="storm"><use href="#cloud"/><path stroke="#ffd28a" fill="black" d="M26 23l-9 12h8l-3 10 11-14h-9Z"/></g>
+        <path id="wind" d="M5 17h20a6 6 0 1 0-6-6M3 24h35a5 5 0 1 0-5-5M8 31h19a5 5 0 1 1-5 5"/>
+        <path id="fog" d="M9 15h30M4 24h40M9 33h30"/>
+      </defs>
+      <use id="icon"/>
+    </svg>
+    <span id="temperature"></span><span id="condition"></span>
+  </div>
+</main>
 <script>
-  var t = document.getElementById("time"), d = document.getElementById("date"),
-      c = document.getElementById("clock"), lastMin = -1;
-  function tick() {
-    var now = new Date();
-    t.textContent = now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-    d.textContent = now.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
-    if (now.getMinutes() !== lastMin) {
-      lastMin = now.getMinutes();
-      var x = (Math.random() - 0.5) * 8, y = (Math.random() - 0.5) * 16;
-      c.style.transform = "translate(" + x + "vw," + y + "vh)";
+  const byId = id => document.getElementById(id);
+  const icons = new Map(Object.entries({
+    sunny: "sun", "clear-night": "moon", cloudy: "cloud", partlycloudy: "partial",
+    rainy: "rain", pouring: "rain", lightning: "storm", "lightning-rainy": "storm",
+    snowy: "snow", "snowy-rainy": "snow", hail: "snow", fog: "fog",
+    windy: "wind", "windy-variant": "wind", exceptional: "storm"
+  }));
+
+  async function refreshWeather() {
+    const row = byId("weather");
+    try {
+      const response = await fetch("/api/screensaver/weather", { signal: AbortSignal.timeout(5000) });
+      const data = response.ok && await response.json();
+      row.hidden = !data;
+      if (data) {
+        const icon = icons.get(data.condition);
+        byId("icon").setAttribute("href", "#" + (icon || "cloud"));
+        byId("temperature").textContent = data.temperature.toLocaleString([], { maximumFractionDigits: 1 }) + data.unit;
+        byId("condition").textContent = icon ? t("weather." + data.condition) : "";
+      }
+    } catch {
+      row.hidden = true;
     }
-    setTimeout(tick, 1000 - now.getMilliseconds());
+    setTimeout(refreshWeather, 15000);
+  }
+  if (location.pathname === "/screensaver/weather") refreshWeather();
+
+  // Move the entire group once a minute to limit burn-in on idle displays.
+  function tick() {
+    const now = new Date();
+    byId("time").textContent = now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    byId("date").textContent = now.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
+    const x = (Math.random() - 0.5) * 8, y = (Math.random() - 0.5) * 16;
+    byId("clock").style.transform = "translate(" + x + "vw," + y + "vh)";
+    setTimeout(tick, 60000 - now.getSeconds() * 1000 - now.getMilliseconds());
   }
   tick();
 </script>
