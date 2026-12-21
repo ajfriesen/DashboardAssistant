@@ -29,7 +29,10 @@ What the image must change: nothing beyond `hardware.bluetooth.enable`. Don't sw
 
 Confirm on a board (the bench has no Pi 4): that the adapter comes up with a real address and not as "unconfigured", and how well scanning holds up while Wi-Fi is busy.
 
-### Raspberry Pi 5: works with the image as it stands, can be confirmed on the bench Pi 5
+### Raspberry Pi 5: works with `8250.nr_uarts=1`, confirmed on the bench
+
+**Correction from the bench (2026-12-21).** The verdict below, "works with the image as it stands", was wrong. The Bluetooth UART is an 8250 port, and the Pi kernel is built with `CONFIG_SERIAL_8250_RUNTIME_UARTS=0`, so `serial8250_init` returns before it registers the 8250 driver (`8250_platform.c`, `if (nr_uarts == 0) return -ENODEV`). The UART's probe then fails in `serial_core_add_one_port` (`line >= drv->nr`): `bcm7271-uart 107d50c000.serial: error -EINVAL: unable to register 8250 port`, and there is no `hci0`. Raspberry Pi OS doesn't hit this because the firmware puts `8250.nr_uarts=1` on its command line, which never reaches a kernel booted through U-Boot and systemd-boot. `modules/hardware/rpi5.nix` now passes it. With it the bench Pi 5 brings up a configured `BCM4345C0` under its public address, and `labgrid/test_bluetooth.py` heard about 1,350 advertisements from 31 to 32 devices in 20 s over Ethernet. The Pi 4's Bluetooth is on its PL011, which isn't an 8250 port, so it shouldn't need the parameter, but no Pi 4 has been tried. What this missed: checking that a driver is built in is not checking that it can register.
+
 
 It has the same kernel configuration and the same firmware set as the Pi 4. Its Bluetooth UART is a separate controller (`serial@7d50c000`, the `brcm,bcm7271-uart` 8250 driver, built in). That controller isn't the debug UART `ttyAMA10` this repo puts the console on, so they don't conflict. The "stripped" `linux-rpi` kernel does not drop any Bluetooth module: every module the Pi 4 kernel has is there.
 
