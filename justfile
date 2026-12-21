@@ -20,6 +20,7 @@ help:
   @echo "  cdp-eval EXPR          Evaluate arbitrary JS in the kiosk page over CDP"
   @echo
   @echo "Hardware bench (labgrid — see labgrid/README.md):"
+  @echo "  test-weather           Run the x86 weather clock VM and save its screenshot"
   @echo "  hw-status              Show the place, its resources and who holds it"
   @echo "  hw-seed --wifi-ssid S  Provision the bench board from a real seed file"
   @echo "  hw-preflight           Check the bench is healthy before trusting a run"
@@ -506,3 +507,7 @@ options:
     sort_by(.name)[] |
     "\(.name)   (\(.type), default: \(.default))\n    \((.description // "") | gsub("[[:space:]]+";" ") | ltrimstr(" ") | if length>180 then .[0:180]+"…" else . end)\n"
   '
+
+# Exercise the weather clock in Chromium without flashing a device.
+test-weather:
+  nix build -L .#checks.x86_64-linux.screensaver-weather --out-link result-weather
