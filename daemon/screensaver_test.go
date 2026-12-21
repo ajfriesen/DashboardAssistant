@@ -290,9 +290,9 @@ func TestTheSaverPageStopsTheSaver(t *testing.T) {
 // on it would do nothing: the daemon no longer stops a saver on a touch.
 func TestEverySaverLoadsTheTouchScript(t *testing.T) {
 	for _, name := range screensaverNames() {
-		b, err := webFS.ReadFile(screensaverDir + "/" + name + ".html")
-		if err != nil {
-			t.Fatal(err)
+		b, ok := (&Screensaver{}).Page(name)
+		if !ok {
+			t.Fatalf("no page for %s", name)
 		}
 		if !strings.Contains(string(b), `<script src="/screensaver.js"></script>`) {
 			t.Errorf("%s does not load /screensaver.js", name)
@@ -365,4 +365,34 @@ func TestTheSaverPageClosesAWindowLeftBehind(t *testing.T) {
 		t.Fatalf("status %d, want 204", rec.Code)
 	}
 	expectCmd(t, sc, "stop")
+}
+
+func TestWeatherClock(t *testing.T) {
+	s := NewScreensaver()
+	if !slices.Contains(s.Options(), "weather") {
+		t.Fatal("missing weather style")
+	}
+	page, ok := s.Page("weather")
+	clock, _ := s.Page("clock")
+	if !ok || len(page) == 0 || string(page) != string(clock) {
+		t.Fatal("weather should use clock page")
+	}
+	check := func(want string) {
+		t.Helper()
+		r := httptest.NewRecorder()
+		s.handleWeather(r, httptest.NewRequest("GET", "/api/screensaver/weather", nil))
+		if got := strings.TrimSpace(r.Body.String()); got != want {
+			t.Fatalf("got %s want %s", got, want)
+		}
+	}
+	check("null")
+	zero := 0.0
+	reading := &Weather{Condition: "snowy", Temperature: &zero, Unit: "°C"}
+	s.setWeather(reading)
+	check(`{"condition":"snowy","temperature":0,"unit":"°C"}`)
+	s.weatherAt = time.Now().Add(-4 * time.Minute)
+	check("null")
+	s.setWeather(reading)
+	s.setWeather(&Weather{})
+	check("null")
 }

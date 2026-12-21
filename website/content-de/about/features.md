@@ -9,10 +9,15 @@ weight: 1
 - Mehrere Dashboard-URLs oder beliebige Websites einrichten und zwischen ihnen wechseln (von HA aus oder am Bildschirm).
 - Das Display per Berührung aufwecken.
 - Bildschirmschoner nach einer Weile ohne Berührung (standardmäßig 10 Minuten):
-  eine wandernde Uhr, das hüpfende Logo oder, mit einer Lizenz, Fotos aus
+  eine wandernde Uhr mit oder ohne Wetter, das hüpfende Logo oder, mit einer Lizenz, Fotos aus
   [Immich](use-cases.md#immich). Tippen oder vom unteren Rand nach oben wischen
   beendet ihn.
   Er kann das Panel dimmen, solange er läuft.
+  Wähle unter **Bildschirmschoner-Stil** den Eintrag `weather`, um die aktuelle
+  Temperatur und die Wetterlage zu sehen. Die Integration nutzt `weather.forecast_home`
+  oder die erste verfügbare Wetterentität in alphabetischer Reihenfolge der
+  Entitäts-IDs. Bleiben die Daten drei Minuten lang aus, siehst du nur noch
+  Uhrzeit und Datum.
 - Bildschirmtastatur für Textfelder auf Geräten, die nur einen Touchscreen haben. (Experimentell)
 - Automatische Anmeldung mit einem langlebigen HA-Token – kein Durchtippen durch den Anmeldebildschirm.
 
@@ -92,7 +97,7 @@ Gerät zu drücken. Es erscheint als ein einzelnes Gerät mit diesen Entitäten:
 | Drehung | `select` | Das Display um 0 / 90 / 180 / 270° drehen |
 | Tastenleiste | `switch` | Die untere Leiste ein- oder ausblenden. Ausgeblendet bekommt das Dashboard den ganzen Bildschirm, und die Bildschirmtastatur lässt sich nicht öffnen |
 | Bildschirmschoner | `switch` | Den Bildschirmschoner jetzt zeigen oder beenden. Schaltet sich nach der Leerlaufzeit auch von selbst ein und beim Tippen wieder aus |
-| Bildschirmschoner-Stil | `select` | Welcher Bildschirmschoner gezeigt wird (Uhr, Logo) |
+| Bildschirmschoner-Stil | `select` | Welcher Bildschirmschoner gezeigt wird (Uhr, Wetter, Logo) |
 | Bildschirmschoner-Wartezeit | `number` | Minuten ohne Berührung, bis der Bildschirmschoner startet, 0–240; 0 schaltet den Leerlauf-Auslöser ab |
 | Bildschirmschoner-Helligkeit | `number` | Helligkeit des Panels, solange der Bildschirmschoner läuft, 0–100 %; 0 (der Standard) lässt die Helligkeit, wie sie ist |
 | Screenshot | `button` + `image` | Die aktuelle Webansicht auf Abruf aufnehmen; die neueste Aufnahme erscheint als Bild, das du zum Vergrößern anklicken kannst |

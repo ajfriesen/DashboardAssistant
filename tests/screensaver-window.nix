@@ -18,6 +18,7 @@
 {
   pkgs,
   version,
+  weatherOnly ? false,
   ...
 }:
 let
@@ -109,7 +110,7 @@ let
   '';
 in
 pkgs.testers.runNixOSTest {
-  name = "screensaver-window";
+  name = if weatherOnly then "screensaver-weather" else "screensaver-window";
 
   node.specialArgs = {
     inherit version;
@@ -242,6 +243,46 @@ pkgs.testers.runNixOSTest {
     dashboard_red = red()
     assert dashboard_red > 0.8 * ${toString W} * ${toString H}, f"the dashboard does not show: {dashboard_red} red pixels"
 
+  '' + (if weatherOnly then ''
+    endpoint = "/api/ha/screensaver"
+    weather_page = "/screensaver/weather"
+    clock_visible = "Boolean(document.querySelector('#time')?.innerText && document.querySelector('#date')?.innerText)"
+    row_visible = "Boolean(document.querySelector('#weather')?.getClientRects().length)"
+
+    with subtest("the weather style starts as a clock without a reading"):
+        assert "weather" in device("/api/ha/state")["screensaver"]["options"]
+        device(endpoint, {"name": "weather"})
+        start_saver()
+        retry(lambda _: cdp(weather_page, clock_visible), timeout_seconds=30)
+        assert cdp(weather_page, row_visible) is False
+        opened = cdp(weather_page, "performance.timeOrigin")
+
+    with subtest("Home Assistant sends freezing conditions to the open clock"):
+        device(endpoint, {"weather": {"condition": "snowy", "temperature": 0, "unit": "°C"}})
+        retry(lambda _: cdp(weather_page, row_visible), timeout_seconds=40)
+        assert cdp(weather_page, "document.querySelector('#temperature').innerText") == "0°C"
+        assert cdp(weather_page, "document.querySelector('#condition').innerText") in ("Snow", "Schnee")
+        assert cdp(weather_page, "document.querySelector('#icon').getAttribute('href')") == "#snow"
+        sway("grim /tmp/weather.png")
+        machine.copy_from_machine("/tmp/weather.png", "")
+
+    with subtest("an unavailable source hides the reading without reloading"):
+        device(endpoint, {"weather": {}})
+        retry(lambda _: cdp(weather_page, row_visible) is False, timeout_seconds=40)
+        assert cdp(weather_page, clock_visible)
+        assert cdp(weather_page, "performance.timeOrigin") == opened
+        touch(640, 400)
+        retry(lambda _: stopped(), timeout_seconds=15)
+
+    with subtest("the plain clock ignores available weather"):
+        device(endpoint, {"name": "clock", "weather": {"condition": "sunny", "temperature": 71, "unit": "°F"}})
+        start_saver()
+        retry(lambda _: cdp("/screensaver/clock", clock_visible), timeout_seconds=30)
+        assert cdp("/screensaver/clock", row_visible) is False
+        touch(640, 400)
+        retry(lambda _: stopped(), timeout_seconds=15)
+        assert cdp("8000", "window.loadedAt") == loaded_at
+  '' else ''
     with subtest("the saver opens as its own window and covers the whole screen"):
         start_saver()
         wins = saver_windows()
@@ -322,5 +363,5 @@ pkgs.testers.runNixOSTest {
         assert stopped(), f"a saver showed: {windows()}, on {focused_workspace()}"
         touch(640, 400)
         assert cdp("8000", "window.taps") == taps + 1, "the tap did not reach the dashboard"
-  '';
+  '');
 }
