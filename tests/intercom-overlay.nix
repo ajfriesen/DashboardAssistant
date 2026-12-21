@@ -60,6 +60,12 @@ let
         f = conn.makefile("rw")
         for line in f:
             cmd = line.strip()
+            if cmd == "video":
+                with conn:
+                    while os.path.exists("/run/fake-agent/video"):
+                        conn.sendall(bytes([28, 173, 235]) * (640 * 360))
+                        time.sleep(0.1)
+                return
             if cmd == "watch":
                 last = None
                 while True:
@@ -102,6 +108,7 @@ let
         "answer": (0x2E, 0x9E, 0x5B),
         "hangup": (0xC8, 0x42, 0x3A),
         "door": (0xE8, 0xA3, 0x3D),
+        "video": (28, 173, 235),
         "sent": (0x1F, 0x7A, 0x47),
     }
 
@@ -322,6 +329,22 @@ pkgs.testers.runNixOSTest {
         tap_at(960, 540)
         machine.sleep(1)
         assert taps_seen() == 0, f"the overlay caught a tap while idle:\n{overlay_log()}"
+
+    with subtest("live door preview and audio-only fallback"):
+        machine.succeed("touch /run/fake-agent/video")
+        set_raw(json.dumps({"state": "ringing", "ring": True, "video": True, "door": True}))
+        until(lambda v: has(v, "video") and buttons("answer", "hangup")(v), "no preview on ring")
+        keep("video-ring")
+        set_raw(json.dumps({"state": "in_call", "ring": True, "video": True, "door": True}))
+        until(lambda v: has(v, "video") and buttons("door", "hangup")(v), "no preview after answer")
+        machine.succeed("rm /run/fake-agent/video")
+        until(lambda v: not has(v, "video") and buttons("door", "hangup")(v), "stale preview")
+        machine.succeed("touch /run/fake-agent/video")
+        until(lambda v: has(v, "video"), "camera did not reconnect")
+        set_raw(json.dumps({"state": "ringing", "ring": False, "video": True}))
+        until(lambda v: not has(v, "video") and buttons("answer", "hangup")(v), "camera on a phone call")
+        set_state("idle")
+        until(hidden, "the preview kept the overlay up")
 
     with subtest("a ring: Answer and Decline over the whole screen"):
         set_state("ringing")

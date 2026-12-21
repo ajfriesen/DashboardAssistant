@@ -6,7 +6,7 @@ status: proposed
 
 The intercom is an app: the device is the indoor station of a SIP door intercom. The door station rings, the screen wakes, and whoever is at the device answers, talks to the visitor and opens the door. Home Assistant sees each ring and the call, and can answer, hang up and open the door too. It is a licensed feature ([0021](0021-licensed-features-live-in-licensed-and-are-checked-online.md)), so everything below lives in `licensed/`.
 
-The first version is audio only. Several devices ringing together needs nothing from us: the registrar rings a group of devices at once and cancels the others when one answers, as a Fritz!Box does with a group of internal numbers.
+SIP carries audio. A separate, optional RTSP stream supplies door video. Several devices ringing together needs nothing from us: the registrar rings a group of devices at once and cancels the others when one answers, as a Fritz!Box does with a group of internal numbers.
 
 **1. baresip, run by an agent of our own.** `da-intercom-agent` is Go without cgo, like the voice agent ([0018](0018-voice-assistant-speaks-wyoming-through-the-daemon.md)). It writes baresip's configuration into its runtime directory, starts baresip as its child, and drives it over baresip's `ctrl_tcp` module (JSON in netstrings). baresip comes from nixpkgs, built with only the modules an intercom needs:
 - `account`, `menu`, `ctrl_tcp` and `netroam`
@@ -35,6 +35,10 @@ A ring, or anyone else's call, also turns the display on and stops the screen sa
 
 **7. Found by name through the system resolver.** baresip resolves names with its own DNS client by default, which knows neither `/etc/hosts` nor mDNS. The agent sets `dns_getaddrinfo yes`, so the registrar may be `fritz.box`, a `.local` name or an address. The account names port 5060 unless the registrar gives one. Without a port, baresip first asks DNS for NAPTR and SRV records (RFC 3263), and those still go to the resolver rather than `getaddrinfo`: a home resolver may take seconds to refuse each one, or sit outside the LAN the agent is kept to. A registrar on the LAN needs neither. SIP is on UDP 5060 and RTP on UDP 10000–10099, and the device's firewall opens both.
 
+**8. The door camera runs only for a ring.** The agent checks the caller before it starts a decoder. The overlay asks for video on a separate socket, so a slow camera cannot block the buttons. The decoder runs inside the agent’s LAN restrictions and reads the RTSP address from stdin. Only the device stores that address, which can include credentials. The snapshot reports `camera_set`. Setting `camera` to an empty string removes it.
+
+`licensed/door-camera.c` uses the FFmpeg libraries already in the kiosk image. It requests video over TCP, scales it to fit 640 × 360 and sends at most ten frames a second. If frames stop arriving, the decoder exits, the overlay clears the picture and retries while the call is visible. The agent stops the decoder on hangup or disconnect.
+
 ## The wire
 
 The snapshot gains an `intercom` section, omitted on builds without the app, and `info` gains `has_intercom`:
@@ -52,6 +56,7 @@ The snapshot gains an `intercom` section, omitted on builds without the app, and
   "rings": 12,
   "calls": 3,
   "door_code_set": true,
+  "camera_set": true,
   "licensed": true
 }
 ```
@@ -65,11 +70,12 @@ The snapshot gains an `intercom` section, omitted on builds without the app, and
 
 **`rings`** counts every ring since the device was set up and survives a reboot, and **`calls`** counts the calls from anyone else the same way. Home Assistant fires its doorbell event when the count changes rather than when `state` becomes `ringing`. A ring that comes and goes between two snapshots is not lost that way, and a stream reconnecting mid-ring does not fire the event twice. A call from anyone else fires a separate call event, which is no doorbell, off `calls`.
 
-**Commands.** `POST /api/ha/intercom` takes any of `{"on"}`, `{"registrar"}`, `{"username"}`, `{"password"}`, `{"door_code"}` and `{"door_station"}`. `POST /api/ha/intercom/call` takes `{"action": "answer"|"hangup"|"door"}`. `door` sends the door code as DTMF and is only valid during an answered ring. Both answer with the snapshot, like every other command, and both are TLS only.
+**Commands.** `POST /api/ha/intercom` takes any of `{"on"}`, `{"registrar"}`, `{"username"}`, `{"password"}`, `{"door_code"}`, `{"camera"}` and `{"door_station"}`. `POST /api/ha/intercom/call` takes `{"action": "answer"|"hangup"|"door"}`. `door` sends the door code as DTMF and is only valid during an answered ring. Both answer with the snapshot, like every other command, and both are TLS only.
 
 **The agent's control socket** is `/run/da-intercom/control.sock`, 0660 `intercom:intercom-control`, for the daemon and the kiosk user's overlay. It takes one command per line:
 - `answer`, `hangup` and `door` answer `ok` or `error <why>`.
 - `state` answers with the state.
+- `video` returns successive 640 × 360 RGB24 frames when the state advertises `video: true`, otherwise the agent closes the connection.
 - `watch` answers with the state, then one more line on each change.
 
 Each state line is a JSON object (`{"state": …, "caller": …, "number": …, "ring": …, "door": …}`), because the state now carries a caller. `door` says whether the door can be opened from this call (a door code is set and the call is a ring), so the overlay offers it only when it can.
@@ -91,6 +97,5 @@ Each state line is a JSON object (`{"state": …, "caller": …, "number": …, 
 - **Echo cancellation.** The agent plays to and records from its own pair of PipeWire nodes, made by `libpipewire-module-echo-cancel` with WebRTC's canceller, so the device's other audio keeps its defaults. How well it cancels on a Pi's speaker and microphone has still to be measured. A USB speakerphone with its own canceller is the safe choice, and the website says so.
 - **Registration needs the network.** baresip started before the network is up fails its first registration and retries only after the registration interval. `netroam` picks up the network when it comes, and the agent asks for a new registration when the network changes.
 - **Left for later:**
-  - **The door camera.** Video is the next step. Most door stations offer RTSP besides SIP, and showing RTSP (GStreamer inside the overlay, or go2rtc) is more reliable than SIP video. Not decided yet.
   - Do Not Disturb, quick replies, a snapshot on each ring, calls between devices, and TLS/SRTP to the registrar.
 - `tests/intercom.nix` runs the journey against Asterisk as registrar and door station: registration, a ring with its caller, answering, the door code arriving at the door, and hanging up. A call from another number on the same registrar is answered too, and the door code never reaches it.

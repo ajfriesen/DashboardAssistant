@@ -29,7 +29,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use da_overlay::gtk::{self, glib, prelude::*};
+use da_overlay::gtk::{self, gdk, gio, glib, prelude::*};
 
 struct Words {
     at_the_door: &'static str,
@@ -116,6 +116,7 @@ struct Status {
     /// same, but never opens the door.
     ring: bool,
     door: bool,
+    video: bool,
 }
 
 /// One line of the agent's `watch`: a JSON object with a state, or nothing
@@ -135,6 +136,7 @@ fn parse(line: &str) -> Result<Status, String> {
             .unwrap_or("")
             .to_string(),
         ring: v.get("ring") == Some(&serde_json::Value::Bool(true)),
+        video: v.get("video") == Some(&serde_json::Value::Bool(true)),
         door: v.get("door") == Some(&serde_json::Value::Bool(true)),
     })
 }
@@ -157,6 +159,8 @@ struct Overlay {
     control: String,
     words: &'static Words,
     window: gtk::Window,
+    camera: gtk::Picture,
+    preview: RefCell<Option<glib::JoinHandle<()>>>,
     caller: gtk::Label,
     sub: gtk::Label,
     answer: gtk::Button,
@@ -203,12 +207,40 @@ impl Overlay {
         content.append(&caller);
         content.append(&sub);
         content.append(&row);
-        window.set_child(Some(&content));
+        // The picture can shrink to zero. A missing feed never displaces the
+        // controls, and a large frame cannot change the window's minimum size.
+        let camera = gtk::Picture::new();
+        camera.set_can_shrink(true);
+        camera.set_vexpand(true);
+        camera.set_visible(false);
+        let panel = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        panel.set_valign(gtk::Align::Center);
+        panel.append(&camera);
+        panel.append(&content);
+        window.set_child(Some(&panel));
+        let panel = panel.downgrade();
+        let controls = content;
+        let subtitle = sub.clone();
+        camera.connect_visible_notify(move |picture| {
+            let video = picture.is_visible();
+            subtitle.set_margin_top(if video { 4 } else { 48 });
+            subtitle.set_margin_bottom(if video { 8 } else { 48 });
+            controls.set_spacing(if video { 4 } else { 24 });
+            controls.set_margin_bottom(if video { 16 } else { 0 });
+            let Some(panel) = panel.upgrade() else { return };
+            panel.set_valign(if video {
+                gtk::Align::Fill
+            } else {
+                gtk::Align::Center
+            });
+        });
 
         let overlay = Rc::new(Overlay {
             control,
             words: da_overlay::words(&LABELS),
             window,
+            camera,
+            preview: RefCell::new(None),
             caller,
             sub,
             answer,
@@ -367,14 +399,37 @@ impl Overlay {
         format!("{}:{:02}", s / 60, s % 60)
     }
 
+    fn show_camera(&self, wanted: bool) {
+        let mut preview = self.preview.borrow_mut();
+        if !wanted {
+            if let Some(task) = preview.take() {
+                task.abort();
+                self.camera.set_visible(false);
+                self.camera.set_paintable(None::<&gdk::Paintable>);
+            }
+        } else if preview.is_none() {
+            let control = self.control.clone();
+            let picture = self.camera.clone();
+            *preview = Some(glib::spawn_future_local(async move {
+                loop {
+                    let _ = stream(&control, &picture).await;
+                    picture.set_visible(false);
+                    picture.set_paintable(None::<&gdk::Paintable>);
+                    glib::timeout_future(Duration::from_secs(2)).await;
+                }
+            }));
+        }
+    }
+
     fn update(&self) {
+        let status = self.status.borrow().clone();
+        self.show_camera(self.wanted() && status.ring && status.video);
         if !self.wanted() {
             // Unmapped, so taps reach the dashboard again.
             self.window.set_visible(false);
             return;
         }
         let w = self.words;
-        let status = self.status.borrow().clone();
         let ringing = status.state == "ringing";
         // The caller by the name the registrar gives it: the door station, or
         // whoever else calls.
@@ -413,6 +468,41 @@ impl Overlay {
         self.hangup
             .set_label(if ringing { w.decline } else { w.hangup });
         self.window.set_visible(true);
+    }
+}
+
+// One connection per preview, separate from watch and button commands.
+// The agent supplies fixed-size RGB frames, never the camera URL or audio.
+async fn stream(control: &str, picture: &gtk::Picture) -> Result<(), glib::Error> {
+    let client = gio::SocketClient::new();
+    client.set_timeout(5);
+    let address = gio::UnixSocketAddress::new(std::path::Path::new(control));
+    let conn = client.connect_future(&address).await?;
+    conn.output_stream()
+        .write_all_future(b"video\n", glib::Priority::DEFAULT)
+        .await
+        .map_err(|(_, e)| e)?;
+    let input = conn.input_stream();
+    const WIDTH: usize = 640;
+    const HEIGHT: usize = 360;
+    const STRIDE: usize = WIDTH * 3;
+    loop {
+        let (frame, n, error) = input
+            .read_all_future(vec![0u8; STRIDE * HEIGHT], glib::Priority::DEFAULT)
+            .await
+            .map_err(|(_, e)| e)?;
+        if n != frame.len() || error.is_some() {
+            return Ok(());
+        }
+        let texture = gdk::MemoryTexture::new(
+            WIDTH as i32,
+            HEIGHT as i32,
+            gdk::MemoryFormat::R8g8b8,
+            &glib::Bytes::from_owned(frame),
+            STRIDE,
+        );
+        picture.set_paintable(Some(&texture));
+        picture.set_visible(true);
     }
 }
 

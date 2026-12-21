@@ -5,11 +5,13 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
 	"log"
 	"net"
+	"os/exec"
 	"strconv"
 	"strings"
 	"sync"
@@ -46,7 +48,8 @@ type Baresip interface {
 
 // Config is everything the agent needs from outside.
 type Config struct {
-	DoorCode string
+	Camera, Decoder string
+	DoorCode        string
 	// The door station's number, as the registrar presents it: its calls are
 	// rings, and the only ones the door code goes to. Empty, nobody's are.
 	DoorStation string
@@ -83,6 +86,7 @@ type Agent struct {
 	once  sync.Once
 
 	// Owned by Run.
+	videoMu    sync.Mutex
 	registered bool
 	call       string // the id of the call shown, "" when there is none
 	status     Status
@@ -345,6 +349,9 @@ func (a *Agent) ServeControl(conn net.Conn) {
 			reply = okOr(a.Door())
 		case "state":
 			reply = a.statusLine(a.Status())
+		case "video":
+			a.video(conn, r)
+			return
 		case "watch":
 			a.serveWatch(conn, r)
 			return
@@ -388,8 +395,9 @@ func (a *Agent) serveWatch(conn net.Conn, r *bufio.Reader) {
 func (a *Agent) statusLine(s Status) string {
 	b, _ := json.Marshal(struct {
 		Status
-		Door bool `json:"door"`
-	}{s, a.cfg.DoorCode != "" && s.Ring})
+		Video bool `json:"video,omitempty"`
+		Door  bool `json:"door"`
+	}{s, a.cfg.Camera != "" && s.Ring, a.cfg.DoorCode != "" && s.Ring})
 	return string(b)
 }
 
@@ -423,4 +431,47 @@ func callerNumber(uri string) string {
 		return user
 	}
 	return ""
+}
+
+// video streams one preview over its own control connection. Never hold the
+// call loop up behind a camera or a slow reader. End the decoder on hangup,
+// disconnect or agent shutdown, even if it is waiting for its first packet.
+func (a *Agent) video(conn net.Conn, r *bufio.Reader) {
+	if a.cfg.Camera == "" || a.cfg.Decoder == "" || !a.videoMu.TryLock() {
+		return
+	}
+	defer a.videoMu.Unlock()
+	changes, current := a.watch()
+	defer a.unwatch(changes)
+	if !current.Ring {
+		return
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	cmd := exec.CommandContext(ctx, a.cfg.Decoder)
+	cmd.Env = []string{}
+	cmd.Stdin = strings.NewReader(a.cfg.Camera)
+	cmd.Stdout = conn
+	if cmd.Start() != nil {
+		return
+	}
+	done := make(chan struct{})
+	go func() { _ = cmd.Wait(); close(done) }()
+	go func() { _, _ = r.ReadByte(); cancel() }()
+	for {
+		select {
+		case s := <-changes:
+			if s.Ring {
+				continue
+			}
+		case <-a.stop:
+		case <-ctx.Done():
+		case <-done:
+			return
+		}
+		cancel()
+		conn.Close()
+		<-done
+		return
+	}
 }

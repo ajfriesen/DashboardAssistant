@@ -26,6 +26,15 @@
 let
   cfg = config.dashboardAssistant.intercom;
 
+  camera = pkgs.runCommandCC "da-door-camera" {
+    nativeBuildInputs = [ pkgs.pkg-config ];
+    buildInputs = [ pkgs.ffmpeg ];
+  } ''
+    mkdir -p "$out/bin"
+    $CC -O2 -Wall -Werror ${./door-camera.c} -o "$out/bin/da-door-camera" \
+      $(pkg-config --cflags --libs libavformat libavcodec libavutil libswscale)
+  '';
+
   baresip = pkgs.callPackage ./da-intercom-agent/baresip.nix {
     pipewire = config.services.pipewire.package;
   };
@@ -190,6 +199,7 @@ in
       # The system PipeWire's socket is /run/pipewire/pipewire-0; libpipewire
       # looks for it under XDG_RUNTIME_DIR.
       environment.XDG_RUNTIME_DIR = "/run/pipewire";
+      environment.DA_INTERCOM_DECODER = "${camera}/bin/da-door-camera";
 
       serviceConfig = {
         ExecStart = lib.escapeShellArgs [

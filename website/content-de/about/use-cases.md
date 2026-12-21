@@ -345,11 +345,6 @@ jemand an der Tür, wacht der Bildschirm auf und zeigt, wer klingelt, mit große
 Tasten zum Annehmen, Sprechen, Tür öffnen und Auflegen. Alle Geräte, die du
 einrichtest, klingeln zugleich, und das erste, das annimmt, bekommt den Anruf.
 
-> [!NOTE] Noch nicht veröffentlicht
-> Die Gegensprechanlage ist im Betriebssystem, aber die Home-Assistant-Integration
-> bietet sie noch nicht an. Dieser Abschnitt beschreibt, wie sie funktionieren
-> wird.
-
 Sie funktioniert mit jeder Türstation, die SIP über eine Registrierungsstelle in
 deinem Netz spricht. Eine Fritz!Box ist eine: die Telefonanlage, die die meisten
 Haushalte in Deutschland schon haben. Das Gerät meldet sich dort an wie jedes
@@ -389,6 +384,24 @@ Weißt du nicht, welche Nummer die Registrierungsstelle für sie zeigt, klingel 
 der Tür und schau dir das Ereignis **Anruf** des Geräts in Home Assistant an: Es
 zeigt die Nummer, von der der Anruf kam.
 
+### Türkamera {#door-camera}
+
+Trage unter **Konfigurieren → Gegensprechanlage** die RTSP-URL der **Türkamera**
+ein, zum Beispiel `rtsp://kamera:8554/eingang`. Nutze einen lokalen Stream,
+der RTSP über TCP unterstützt. Ein H.264-Stream mit 640 × 360 Pixeln eignet
+sich für den Einstieg. Das Gerät dekodiert das Video in Software und zeigt
+bis zu zehn Bilder pro Sekunde.
+
+Das Kamerabild erscheint, wenn die eingerichtete Türstation anruft, und bleibt
+während des Gesprächs sichtbar. Bei anderen Anrufen bleibt die Kamera aus.
+Der Ton kommt über SIP. Du kannst auch bei einem Kameraausfall antworten und
+die Tür öffnen. Das Gerät versucht während des Anrufs, die Kamera wieder zu
+erreichen, und trennt die Verbindung beim Auflegen.
+
+Lass das Feld leer, um die Adresse beizubehalten. Mit **Türkamera entfernen**
+schaltest du auf reinen Ton zurück. Nutze ein vertrauenswürdiges lokales Netz,
+denn `rtsp://` ist unverschlüsselt.
+
 ### Benutzung {#intercom-using-it}
 
 Klingelt es, tipp auf **Annehmen**, um zu sprechen, oder auf **Ablehnen**.
@@ -415,7 +428,6 @@ Türklingel-Ereignisses.
   Home Assistant auf **Tür öffnen** tippt.
 - Kennwort und Türcode bleiben auf dem Gerät. Home Assistant zeigt sie nie
   wieder an, und ein Werksreset entfernt sie.
-- Vorerst nur Ton: Die Türkamera ist der nächste Schritt.
 
 ## Wiederherstellung {#recovery}
 

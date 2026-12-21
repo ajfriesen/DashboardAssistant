@@ -331,10 +331,6 @@ someone rings at the door, the screen wakes up and shows who is ringing, with
 big buttons to answer, talk, open the door and hang up. Every device you set up
 rings at once, and the first one answered takes the call.
 
-> [!NOTE] Not released yet
-> The intercom is in the operating system, but the Home Assistant integration
-> does not offer it yet. This section describes how it will work.
-
 It works with any door station that speaks SIP through a registrar on your
 network. A Fritz!Box is one: it is the telephone system most German homes
 already have. The device registers with it like any other IP telephone, so
@@ -374,6 +370,21 @@ code. If you're not sure which number the registrar shows for it, ring at the
 door and look at the device's **Call** event in Home Assistant: it shows the
 number the call came from.
 
+### Door camera {#door-camera}
+
+Under **Configure → Intercom**, enter the **Door camera** RTSP URL, for
+example `rtsp://camera:8554/front`. Use a local stream that supports RTSP over
+TCP. An H.264 substream at 640 × 360 is a good starting point. The device
+decodes video in software and shows up to ten frames per second.
+
+The preview appears when the configured door station calls and stays while
+you talk. Other callers never show the camera. Audio still comes from SIP, so
+you can answer and open the door even when the camera is offline. The device
+retries the stream during the call and disconnects when the call ends.
+
+Leave the address blank to keep it. Select **Remove door camera** to return
+to audio only. Use a trusted local network because `rtsp://` is unencrypted.
+
 ### Using it {#intercom-using-it}
 
 When it rings, tap **Answer** to talk, or **Decline**. During the call, tap
@@ -397,7 +408,6 @@ fires the device's **Call** event instead of the doorbell event.
   Home Assistant during their call.
 - The password and the door code stay on the device. Home Assistant never shows
   them again, and a factory reset removes them.
-- Sound only for now: the door camera is the next step.
 
 ## Recovery {#recovery}
 

@@ -52,6 +52,7 @@ type State struct {
 	Ring        bool   `json:"ring"`
 	Rings       int    `json:"rings"`
 	Calls       int    `json:"calls"`
+	CameraSet   bool   `json:"camera_set"`
 	DoorCodeSet bool   `json:"door_code_set"`
 	Licensed    bool   `json:"licensed"`
 }
@@ -79,6 +80,7 @@ type settings struct {
 	Registrar string `json:"registrar"`
 	Username  string `json:"username"`
 	Password  string `json:"password"`
+	Camera    string `json:"camera"`
 	DoorCode  string `json:"door_code"`
 	// The door station's number, as the registrar presents it.
 	DoorStation string `json:"door_station"`
@@ -94,6 +96,7 @@ type Change struct {
 	Registrar *string `json:"registrar"`
 	Username  *string `json:"username"`
 	Password  *string `json:"password"`
+	Camera    *string `json:"camera"`
 	DoorCode  *string `json:"door_code"`
 	// DoorStation is the door station's number.
 	DoorStation *string `json:"door_station"`
@@ -101,7 +104,7 @@ type Change struct {
 
 func (c Change) empty() bool {
 	return c.On == nil && c.Registrar == nil && c.Username == nil && c.Password == nil && c.DoorCode == nil &&
-		c.DoorStation == nil
+		c.DoorStation == nil && c.Camera == nil
 }
 
 // agentStatus is one line of the agent's watch.
@@ -216,6 +219,7 @@ func (ic *Intercom) Snapshot() State {
 		DoorStation: s.DoorStation,
 		Rings:       s.Rings,
 		Calls:       s.Calls,
+		CameraSet:   s.Camera != "",
 		DoorCodeSet: s.DoorCode != "",
 		Licensed:    ic.licensed(),
 		State:       agent.State,
@@ -254,7 +258,7 @@ func (ic *Intercom) Apply(c Change) error {
 		return ErrUnavailable
 	}
 	if c.empty() {
-		return fmt.Errorf("%w: nothing to set: send on, registrar, username, password, door_code or door_station", ErrBadRequest)
+		return fmt.Errorf("%w: nothing to set: send on, registrar, username, password, door_code, camera or door_station", ErrBadRequest)
 	}
 	ic.applyMu.Lock()
 	defer ic.applyMu.Unlock()
@@ -269,6 +273,9 @@ func (ic *Intercom) Apply(c Change) error {
 	}
 	if c.Password != nil {
 		next.Password = *c.Password
+	}
+	if c.Camera != nil {
+		next.Camera = strings.TrimSpace(*c.Camera)
 	}
 	if c.DoorCode != nil {
 		next.DoorCode = strings.TrimSpace(*c.DoorCode)
@@ -292,7 +299,7 @@ func (ic *Intercom) Apply(c Change) error {
 	// Assistant announces each when its count changes.
 	next.Rings, next.Calls = prev.Rings, prev.Calls
 	accountChanged := next.Registrar != prev.Registrar || next.Username != prev.Username ||
-		next.Password != prev.Password || next.DoorCode != prev.DoorCode || next.DoorStation != prev.DoorStation
+		next.Camera != prev.Camera || next.Password != prev.Password || next.DoorCode != prev.DoorCode || next.DoorStation != prev.DoorStation
 	ic.s = next
 	ic.mu.Unlock()
 	ic.save()
@@ -389,6 +396,9 @@ func (ic *Intercom) save() {
 	// keeps quotes and backslashes out.
 	env := fmt.Sprintf("DA_INTERCOM_REGISTRAR='%s'\nDA_INTERCOM_USERNAME='%s'\nDA_INTERCOM_PASSWORD='%s'\nDA_INTERCOM_DOOR_CODE='%s'\nDA_INTERCOM_DOOR_STATION='%s'\n",
 		s.Registrar, s.Username, s.Password, s.DoorCode, s.DoorStation)
+	if s.Camera != "" {
+		env += "DA_INTERCOM_CAMERA='" + s.Camera + "'\n"
+	}
 	if err := ic.cfg.WriteFile(ic.cfg.EnvFile, []byte(env), 0o600); err != nil {
 		log.Printf("intercom: save: %v", err)
 	}

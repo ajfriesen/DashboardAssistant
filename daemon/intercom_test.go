@@ -623,6 +623,35 @@ func TestAFactoryResetForgetsTheIntercomAtOnce(t *testing.T) {
 	}
 }
 
+func TestDoorCamera(t *testing.T) {
+	ic, _, _ := newTestIntercom(t, licensed)
+	h := intercomHub(ic)
+	const path = "/api/ha/intercom"
+	for _, bad := range []string{"file:///etc/hosts", "https://camera/front", "rtsp:///front", "rtsp://door/path'", "rtsp://door/\nBAD=1"} {
+		body, _ := json.Marshal(map[string]string{"camera": bad})
+		if rec := intercomPost(h, path, string(body), true); rec.Code != http.StatusBadRequest {
+			t.Fatalf("invalid camera %q accepted: %d", bad, rec.Code)
+		}
+	}
+	const url = "rtsp://visitor:secret@door:8554/front"
+	body := `{"camera":"` + url + `"}`
+	if rec := intercomPost(h, path, body, false); rec.Code != http.StatusForbidden {
+		t.Fatal("camera changed over HTTP")
+	}
+	rec := intercomPost(h, path, body, true)
+	if rec.Code != 200 || intercomSection(t, rec)["camera_set"] != true || strings.Contains(rec.Body.String(), "secret") {
+		t.Fatal("camera should be set but not disclosed")
+	}
+	env, err := os.ReadFile(intercomEnvFile)
+	if err != nil || !strings.Contains(string(env), "DA_INTERCOM_CAMERA='"+url+"'") {
+		t.Fatal("missing camera setting")
+	}
+	rec = intercomPost(h, path, `{"camera":""}`, true)
+	if rec.Code != 200 || intercomSection(t, rec)["camera_set"] != false {
+		t.Fatal("camera not removed")
+	}
+}
+
 func TestDoorbellPreviewYieldsToCalls(t *testing.T) {
 	ic, _, dir := newTestIntercom(t, licensed)
 	h := intercomHub(ic)

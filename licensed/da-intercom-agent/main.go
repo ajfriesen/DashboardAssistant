@@ -46,6 +46,8 @@ func main() {
 		Password:    os.Getenv("DA_INTERCOM_PASSWORD"),
 		RegInterval: *regInterval,
 	}
+	camera := os.Getenv("DA_INTERCOM_CAMERA")
+	os.Unsetenv("DA_INTERCOM_CAMERA")
 	doorCode := os.Getenv("DA_INTERCOM_DOOR_CODE")
 	if err := ValidDoorCode(doorCode); err != nil {
 		log.Printf("%v; no door code", err)
@@ -72,6 +74,7 @@ func main() {
 	}
 
 	agent := NewAgent(Config{
+		Camera: camera, Decoder: os.Getenv("DA_INTERCOM_DECODER"),
 		DoorCode:    doorCode,
 		DoorStation: os.Getenv("DA_INTERCOM_DOOR_STATION"),
 		RegInterval: *regInterval,

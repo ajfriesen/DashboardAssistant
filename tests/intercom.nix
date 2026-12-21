@@ -61,6 +61,22 @@ pkgs.testers.runNixOSTest {
   };
 
   nodes.door = {
+    # A local H.264 RTSP door camera, independent of the SIP audio call.
+    systemd.services.camera = {
+      wantedBy = [ "multi-user.target" ];
+      serviceConfig.ExecStart = "${pkgs.mediamtx}/bin/mediamtx ${pkgs.writeText "door.yml" ''
+        paths:
+          front: {}
+      ''}";
+    };
+    systemd.services.publish = {
+      wantedBy = [ "multi-user.target" ];
+      after = [ "camera.service" ];
+      serviceConfig = {
+        Restart = "always";
+        ExecStart = "${pkgs.ffmpeg}/bin/ffmpeg -re -f lavfi -i color=red:size=320x180:rate=5 -c:v libx264 -threads 1 -g 5 -tune zerolatency -f rtsp -rtsp_transport tcp rtsp://127.0.0.1:8554/front";
+      };
+    };
     networking.firewall.enable = false;
     services.asterisk = {
       enable = true;
@@ -241,6 +257,7 @@ pkgs.testers.runNixOSTest {
             "password": "s3cret!",
             "door_code": "1234",
             "door_station": "100",
+            "camera": "rtsp://door:8554/front",
             "on": True,
         })
         assert ic["on"] is True and ic["door_code_set"] is True and ic["door_station"] == "100", ic
@@ -252,6 +269,7 @@ pkgs.testers.runNixOSTest {
         snapshot = device.succeed(
             f"curl -fsSk -H 'Authorization: Bearer {token}' https://localhost:8443/api/ha/state"
         )
+        assert "rtsp://" not in snapshot
         assert "s3cret!" not in snapshot, "the password is in the snapshot"
         # The door code is digits, which the rest of the snapshot is full of
         # (the host name ends in 123456): only the intercom section could leak it.
@@ -297,6 +315,20 @@ pkgs.testers.runNixOSTest {
         assert ic["caller"] == "Haustür" and ic["number"] == "100" and ic["ring"] is True, ic
         assert ic["rings"] == 1 and ic["calls"] == 0, ic
 
+    def preview():
+        # Read exactly one RGB frame, the same request as the overlay.
+        return device.succeed(
+            "runuser -u kiosk -- ${pkgs.python3}/bin/python3 -c '"
+            "import socket; s=socket.socket(socket.AF_UNIX); s.settimeout(12); "
+            's.connect("/run/da-intercom/control.sock"); s.sendall(b"video\\n"); '
+            'frame=s.makefile("rb").read(640*360*3); print(len(frame), list(frame[:3]))'
+            "'"
+        ).strip()
+
+    with subtest("the camera sends a red frame before the door is answered"):
+        frame = preview()
+        assert frame.startswith("691200 [25"), frame
+
     with subtest("the microphone is closed while it rings"):
         device.sleep(2)
         assert capturing() == 0, "the device records while it rings"
@@ -324,6 +356,7 @@ pkgs.testers.runNixOSTest {
         ic = wait_state("ringing", timeout=30)
         assert ic["caller"] == "Garage" and ic["number"] == "200" and ic["ring"] is False, ic
         assert ic["rings"] == 1 and ic["calls"] == 1, ic
+        assert preview() == "0 []", "a phone call got the door camera"
         call("answer")
         wait_state("in_call", timeout=15)
         code, out = post("/api/ha/intercom/call", {"action": "door"})

@@ -6,6 +6,7 @@ package intercom
 import (
 	"errors"
 	"fmt"
+	"net/url"
 	"strings"
 )
 
@@ -44,6 +45,12 @@ func validate(s settings) error {
 		}
 		if err := checkField(name, v); err != nil {
 			return err
+		}
+	}
+	if s.Camera != "" {
+		u, err := url.Parse(s.Camera)
+		if err != nil || len(s.Camera) > 2048 || !strings.HasPrefix(s.Camera, "rtsp://") || u.Hostname() == "" || u.Fragment != "" || checkField("camera", s.Camera) != nil {
+			return errors.New("use an rtsp:// camera URL with a host and percent-encoded credentials")
 		}
 	}
 	if strings.ContainsAny(s.Registrar, "@/?#") {

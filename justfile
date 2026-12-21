@@ -21,6 +21,7 @@ help:
   @echo
   @echo "Hardware bench (labgrid — see labgrid/README.md):"
   @echo "  test-doorbell-ha       Run the x86 Home Assistant camera preview VM"
+  @echo "  test-doorbell          Run the x86 SIP, camera and overlay VMs"
   @echo "  test-weather           Run the x86 weather clock VM and save its screenshot"
   @echo "  hw-status              Show the place, its resources and who holds it"
   @echo "  hw-seed --wifi-ssid S  Provision the bench board from a real seed file"
@@ -512,6 +513,10 @@ options:
 # Exercise the weather clock in Chromium without flashing a device.
 test-weather:
   nix build -L .#checks.x86_64-linux.screensaver-weather --out-link result-weather
+
+# Test a SIP call with a live RTSP stream and capture the overlay in Sway.
+test-doorbell:
+  nix build -L .#checks.x86_64-linux.intercom-overlay .#checks.x86_64-linux.intercom --out-link result-doorbell
 
 test-doorbell-ha:
   nix build -L .#checks.x86_64-linux.doorbell --out-link result-doorbell-ha
