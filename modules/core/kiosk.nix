@@ -284,6 +284,11 @@ let
     # metadata that came to 100–120 MiB an hour on a Pi 5 sitting on one
     # dashboard, against about 12 with them in RAM. Mesa's shader cache, in RAM
     # with the rest, still spares the recompile while the session lives.
+    #
+    # --hide-scrollbars: Chromium on Linux draws a classic scrollbar that stays
+    # on screen whenever a page is taller than the display, which a dashboard
+    # with a navigation bar card is on every view. The page still scrolls by
+    # touch, wheel and keyboard; only the bar is gone.
 
     exec ${lib.getExe pkgs.chromium} \
       --app="$URL" \
@@ -294,6 +299,7 @@ let
       --disk-cache-size=67108864 \
       --disable-gpu-shader-disk-cache \
       --overscroll-history-navigation=0 \
+      --hide-scrollbars \
       --touch-events=enabled \
       --ozone-platform=wayland \
       --enable-features=UseOzonePlatform \
