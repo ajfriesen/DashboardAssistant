@@ -19,6 +19,7 @@
   pkgs,
   version,
   weatherOnly ? false,
+  doorbellOnly ? false,
   ...
 }:
 let
@@ -110,7 +111,7 @@ let
   '';
 in
 pkgs.testers.runNixOSTest {
-  name = if weatherOnly then "screensaver-weather" else "screensaver-window";
+  name = if doorbellOnly then "doorbell" else if weatherOnly then "screensaver-weather" else "screensaver-window";
 
   node.specialArgs = {
     inherit version;
@@ -243,7 +244,41 @@ pkgs.testers.runNixOSTest {
     dashboard_red = red()
     assert dashboard_red > 0.8 * ${toString W} * ${toString H}, f"the dashboard does not show: {dashboard_red} red pixels"
 
-  '' + (if weatherOnly then ''
+  '' + (if doorbellOnly then ''
+    def ring(session=None):
+        path = "/api/ha/doorbell"
+        args = ""
+        if session:
+            path += "?session=" + session
+            args = "--data-binary @/tmp/front.jpg"
+        return json.loads(machine.succeed(
+            f"curl -kfsS -X POST -H 'Authorization: Bearer {api}' {args} https://localhost:8443{path}"
+        ))["session"]
+
+    with subtest("an automation can interrupt the clock without a SIP account"):
+        sway("grim -t jpeg /tmp/front.jpg")
+        start_saver()
+        session = ring()
+        assert session and ring(session) == session
+        retry(lambda _: cdp("/screensaver/doorbell", "document.querySelector('img')?.naturalWidth") == ${toString W}, timeout_seconds=20)
+        retry(lambda _: red() > dashboard_red * 0.5, timeout_seconds=10)
+        assert device("/api/ha/state")["screensaver"]["current"] == "clock"
+        sway("grim /tmp/doorbell.png")
+        machine.copy_from_machine("/tmp/doorbell.png", "")
+
+    with subtest("dismissal discards the frame and late updates cannot reopen it"):
+        touch(640, 400)
+        retry(lambda _: stopped(), timeout_seconds=10)
+        assert not ring(session)
+        assert cdp("8000", "window.loadedAt") == loaded_at
+        assert machine.succeed("curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/api/doorbell/frame") == "204"
+
+    with subtest("a lost camera or Home Assistant cannot leave the preview up"):
+        session = ring()
+        retry(lambda _: cdp("/screensaver/doorbell", "document.querySelector('img')?.hidden"), timeout_seconds=15)
+        retry(lambda _: stopped(), timeout_seconds=40)
+        assert not ring(session)
+  '' else if weatherOnly then ''
     endpoint = "/api/ha/screensaver"
     weather_page = "/screensaver/weather"
     clock_visible = "Boolean(document.querySelector('#time')?.innerText && document.querySelector('#date')?.innerText)"

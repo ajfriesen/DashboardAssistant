@@ -615,6 +615,7 @@ func (h *HAHub) routes() http.Handler {
 	mux.HandleFunc("/api/ha/rotation", h.auth(h.handleRotation))
 	mux.HandleFunc("/api/ha/bar", h.auth(h.handleBar))
 	mux.HandleFunc("/api/ha/battery", h.auth(h.handleBattery))
+	mux.HandleFunc("/api/ha/doorbell", h.auth(h.handleDoorbell))
 	mux.HandleFunc("/api/ha/screensaver", h.auth(h.handleScreensaver))
 	mux.HandleFunc("/api/ha/sendspin", h.auth(h.handleSendspin))
 	mux.HandleFunc("/api/ha/audio", h.auth(h.handleAudio))

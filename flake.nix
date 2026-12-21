@@ -305,6 +305,10 @@
         touch-rotation = import ./tests/touch-rotation.nix { inherit pkgs version; };
         kiosk-reload = import ./tests/kiosk-reload.nix { inherit pkgs version; };
         kiosk-zoom = import ./tests/kiosk-zoom.nix { inherit pkgs version; };
+        doorbell = import ./tests/screensaver-window.nix {
+          inherit pkgs version;
+          doorbellOnly = true;
+        };
         screensaver-weather = import ./tests/screensaver-window.nix {
           inherit pkgs version;
           weatherOnly = true;

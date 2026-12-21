@@ -317,6 +317,27 @@ zu Sitzung gleich, die App fragt also erst nach einem Werksreset wieder.
 - Wenn du gar keinen Fernzugriff willst, lass den Schalter aus. Solange er aus ist,
   lauscht nichts auf VNC-Verbindungen.
 
+## Türklingel ohne SIP {#doorbell}
+
+Wenn Home Assistant das Klingeln erkennt und eine Kameraentität hat, kann es
+den Besuch auf deinem Gerät anzeigen. Klingeltaster und Kamera können
+getrennte Geräte sein.
+
+1. Erstelle in Home Assistant eine Automation, die beim Klingeln auslöst.
+2. Füge **Dashboard Assistant → Türkamera anzeigen** hinzu
+   (`dashboard_assistant.show_doorbell`).
+3. Wähle das Gerät und die Kameraentität aus. Speichere die Automation und
+   führe die Aktionen zum Testen aus.
+
+Das Gerät wacht auf und zeigt bis zu 30 Sekunden lang aktuelle Kamerabilder.
+Tippe zum Schließen auf das Bild. Die Kamera muss JPEG-, PNG- oder WebP-Bilder
+mit höchstens 2 MiB pro Bild liefern. Home Assistant fordert bis zu zwei Bilder
+pro Sekunde an. Nach fünf Sekunden ohne neues Bild verschwindet das letzte.
+
+Die Vorschau hat kein Mikrofon und keinen Türöffner. Für RTSP-Livevideo mit
+Gegensprechen und Türöffner nutze die [Gegensprechanlage](#intercom). Ein
+eingehender SIP-Anruf hat Vorrang vor der Vorschau.
+
 ## Gegensprechanlage {#intercom}
 
 Mit einer Lizenz ist das Gerät die Innenstation deiner Türsprechanlage. Klingelt

@@ -622,3 +622,46 @@ func TestAFactoryResetForgetsTheIntercomAtOnce(t *testing.T) {
 		t.Errorf("after a factory reset: %+v", s)
 	}
 }
+
+func TestDoorbellPreviewYieldsToCalls(t *testing.T) {
+	ic, _, dir := newTestIntercom(t, licensed)
+	h := intercomHub(ic)
+	s, commands := newTestScreensaver(t)
+	h.SetScreensaver(s)
+	h.disp, _ = newTestDisplay(t)
+	const path = "/api/ha/doorbell"
+	if rec := intercomPost(h, path, "{}", false); rec.Code != http.StatusForbidden {
+		t.Fatal("doorbell allowed without TLS")
+	}
+	ring := func() string {
+		t.Helper()
+		rec := intercomPost(h, path, "{}", true)
+		var reply map[string]string
+		if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &reply) != nil {
+			t.Fatalf("doorbell: %s", rec.Body)
+		}
+		return reply["session"]
+	}
+	first := ring()
+	expectCmd(t, commands, "start doorbell")
+	second := ring()
+	if first == "" || second == "" || first == second {
+		t.Fatal("missing or reused session")
+	}
+	if err := s.stop(first); err != nil || !s.Active() {
+		t.Fatal("old timer closed newer ring")
+	}
+	if rec := intercomPost(h, path+"?session="+second, "bad", true); rec.Code != http.StatusUnsupportedMediaType {
+		t.Fatal("expected an image")
+	}
+	intercomPost(h, "/api/ha/intercom", testAccountJSON, true)
+	intercomPost(h, "/api/ha/intercom", `{"on":true}`, true)
+	agent := startFakeIntercomAgent(t, dir)
+	go ic.Watch()
+	waitFor(t, "agent attached", agent.watching)
+	agent.send("ringing", "Front door")
+	expectCmd(t, commands, "stop")
+	if ring() != "" || s.Active() {
+		t.Fatal("preview over an incoming SIP call")
+	}
+}

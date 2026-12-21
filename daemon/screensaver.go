@@ -39,6 +39,7 @@ const (
 // "saver off" on start.
 type Screensaver struct {
 	mu         sync.Mutex
+	preview    *doorbellPreview
 	weather    *Weather
 	weatherAt  time.Time
 	active     bool
@@ -205,6 +206,7 @@ func (s *Screensaver) Start() error {
 		s.mu.Unlock()
 		return err
 	}
+	s.clearDoorbell()
 	s.active = true
 	if s.brightness > 0 {
 		s.dim(s.brightness)
@@ -219,8 +221,14 @@ func (s *Screensaver) Start() error {
 
 // Stop hides the screen saver. A no-op when none is showing, so it is safe to
 // call on every touch.
-func (s *Screensaver) Stop() error {
+func (s *Screensaver) Stop() error { return s.stop("") }
+
+func (s *Screensaver) stop(session string) error {
 	s.mu.Lock()
+	if session != "" && (s.preview == nil || s.preview.id != session) {
+		s.mu.Unlock()
+		return nil
+	}
 	if !s.active {
 		s.mu.Unlock()
 		return nil
@@ -229,6 +237,7 @@ func (s *Screensaver) Stop() error {
 		s.mu.Unlock()
 		return err
 	}
+	s.clearDoorbell()
 	s.active = false
 	s.armed = time.Now()
 	s.undim()
@@ -255,6 +264,7 @@ func (s *Screensaver) Reset() {
 func (s *Screensaver) ReportOff() {
 	s.mu.Lock()
 	changed := s.active
+	s.clearDoorbell()
 	s.active = false
 	s.armed = time.Now()
 	// Unconditional: the agent reports this on every session start, and a
@@ -307,7 +317,7 @@ func (s *Screensaver) SetBrightness(pct int) {
 	pct = clampPct(pct)
 	s.mu.Lock()
 	s.brightness = pct
-	if s.active {
+	if s.active && s.preview == nil {
 		if pct > 0 {
 			s.dim(pct)
 		} else {
@@ -397,6 +407,12 @@ func screensaverNames() []string {
 // handleScreensaverPage serves /screensaver/<name>: the saver's HTML, fetched by
 // the in-session agent (and handy for previewing one in a browser).
 func (s *server) handleScreensaverPage(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path == "/screensaver/doorbell" {
+		page, _ := webFS.ReadFile("web/doorbell.html")
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write(page)
+		return
+	}
 	page, ok := s.ha.scr.Page(path.Base(r.URL.Path))
 	if !ok {
 		http.NotFound(w, r)

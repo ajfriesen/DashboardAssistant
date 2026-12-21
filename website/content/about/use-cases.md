@@ -304,6 +304,26 @@ next, so the app only asks again after a factory reset.
 - If you don't want remote access at all, leave the switch off. Nothing listens
   for VNC connections while it is off.
 
+## Doorbell without SIP {#doorbell}
+
+If Home Assistant can detect a ring and has a camera entity, it can show
+the visitor on your device. You can use a separate doorbell button and camera.
+
+1. Create a Home Assistant automation with your doorbell press as the trigger.
+2. Add **Dashboard Assistant → Show doorbell camera**
+   (`dashboard_assistant.show_doorbell`).
+3. Select the device and the camera entity. Save the automation and run its
+   actions to test the preview.
+
+The device wakes up and shows refreshed camera images for up to 30 seconds.
+Tap anywhere to dismiss. The camera must provide JPEG, PNG or WebP images
+up to 2 MiB each. Home Assistant requests up to two images per second.
+If updates stop, the device hides the last image after five seconds.
+
+This preview has no microphone or door controls. For live RTSP video with
+two-way audio and door release, use the [intercom](#intercom). An incoming
+SIP call takes priority over an automation preview.
+
 ## Intercom {#intercom}
 
 With a license, the device is the indoor station of your door intercom. When
