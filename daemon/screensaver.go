@@ -39,6 +39,7 @@ const (
 // "saver off" on start.
 type Screensaver struct {
 	mu         sync.Mutex
+	preview    *doorbellPreview
 	weather    *Weather
 	weatherAt  time.Time
 	active     bool
@@ -53,7 +54,7 @@ type Screensaver struct {
 }
 
 // extraSaver is a saver that does not ship in web/screensavers: one from
-// licensed/, offered only while the license grants it.
+// licensed/, offered only while the device is licensed.
 type extraSaver struct {
 	page      []byte
 	available func() bool
@@ -80,10 +81,15 @@ func (s *Screensaver) names() []string {
 	return out
 }
 
-// Page is a saver's HTML, if it is on offer.
+// Page is a saver's HTML. A licensed saver whose license went is the default
+// saver: the agent opens its page again while a saver shows, and it must get
+// one that can be tapped away.
 func (s *Screensaver) Page(name string) ([]byte, bool) {
 	if e, ok := s.extras[name]; ok {
-		return e.page, e.available()
+		if e.available() {
+			return e.page, true
+		}
+		name = screensaverDefault
 	}
 	if !slices.Contains(screensaverNames(), name) {
 		return nil, false
@@ -162,9 +168,14 @@ func (s *Screensaver) Active() bool {
 	return s.active
 }
 
+// Name is the chosen saver. One this build does not have is the default; a
+// licensed one is kept while its license is away (see Start).
 func (s *Screensaver) Name() string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if _, extra := s.extras[s.name]; !extra && !slices.Contains(screensaverNames(), s.name) {
+		return screensaverDefault
+	}
 	return s.name
 }
 
@@ -185,7 +196,8 @@ func (s *Screensaver) Brightness() int {
 func (s *Screensaver) Start() error {
 	s.mu.Lock()
 	// A licensed saver whose license went shows the default instead, and comes
-	// back with the license: the choice stays.
+	// back with the license: the choice stays. So does a saver that is gone
+	// from this build, until another is chosen.
 	name := s.name
 	if !slices.Contains(s.names(), name) {
 		name = screensaverDefault
@@ -194,6 +206,7 @@ func (s *Screensaver) Start() error {
 		s.mu.Unlock()
 		return err
 	}
+	s.clearDoorbell()
 	s.active = true
 	if s.brightness > 0 {
 		s.dim(s.brightness)
@@ -208,8 +221,14 @@ func (s *Screensaver) Start() error {
 
 // Stop hides the screen saver. A no-op when none is showing, so it is safe to
 // call on every touch.
-func (s *Screensaver) Stop() error {
+func (s *Screensaver) Stop() error { return s.stop("") }
+
+func (s *Screensaver) stop(session string) error {
 	s.mu.Lock()
+	if session != "" && (s.preview == nil || s.preview.id != session) {
+		s.mu.Unlock()
+		return nil
+	}
 	if !s.active {
 		s.mu.Unlock()
 		return nil
@@ -218,6 +237,7 @@ func (s *Screensaver) Stop() error {
 		s.mu.Unlock()
 		return err
 	}
+	s.clearDoorbell()
 	s.active = false
 	s.armed = time.Now()
 	s.undim()
@@ -244,6 +264,7 @@ func (s *Screensaver) Reset() {
 func (s *Screensaver) ReportOff() {
 	s.mu.Lock()
 	changed := s.active
+	s.clearDoorbell()
 	s.active = false
 	s.armed = time.Now()
 	// Unconditional: the agent reports this on every session start, and a
@@ -296,7 +317,7 @@ func (s *Screensaver) SetBrightness(pct int) {
 	pct = clampPct(pct)
 	s.mu.Lock()
 	s.brightness = pct
-	if s.active {
+	if s.active && s.preview == nil {
 		if pct > 0 {
 			s.dim(pct)
 		} else {
@@ -355,14 +376,16 @@ func (s *Screensaver) writeCmd(line string) error {
 }
 
 // loadScreensaverPrefs reads the persisted prefs, falling back to the default
-// saver and timeout on a missing or bad file, or a saver that no longer exists
-// in this build. A stored timeout of 0 is kept: that is the user turning it off.
+// saver and timeout on a missing or bad file. The saver's name is kept as it
+// is: the licensed savers are only added later (AddSaver), and Name and Start
+// fall back to the default for one that is not there. A stored timeout of 0 is
+// kept: that is the user turning it off.
 func loadScreensaverPrefs() screensaverPrefs {
 	p := screensaverPrefs{Name: screensaverDefault, Timeout: screensaverDefaultTimeout}
 	if b, err := os.ReadFile(screensaverFile); err == nil {
 		_ = json.Unmarshal(b, &p)
 	}
-	if !slices.Contains(screensaverNames(), p.Name) {
+	if p.Name == "" {
 		p.Name = screensaverDefault
 	}
 	p.Timeout = max(0, min(p.Timeout, screensaverMaxTimeout))
@@ -384,6 +407,12 @@ func screensaverNames() []string {
 // handleScreensaverPage serves /screensaver/<name>: the saver's HTML, fetched by
 // the in-session agent (and handy for previewing one in a browser).
 func (s *server) handleScreensaverPage(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path == "/screensaver/doorbell" {
+		page, _ := webFS.ReadFile("web/doorbell.html")
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write(page)
+		return
+	}
 	page, ok := s.ha.scr.Page(path.Base(r.URL.Path))
 	if !ok {
 		http.NotFound(w, r)
@@ -394,7 +423,9 @@ func (s *server) handleScreensaverPage(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleScreensaverStop serves POST /api/screensaver/stop: the saver page asks
-// to go away, on a tap or a swipe up from the bottom edge (ADR 0022).
+// to go away, on a tap or a swipe up from the bottom edge (ADR 0022). Its
+// window is there, so it goes even if the daemon has counted the saver off
+// already: a window left behind would otherwise cover the screen for good.
 func handleScreensaverStop(s *Screensaver) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
@@ -402,7 +433,9 @@ func handleScreensaverStop(s *Screensaver) http.Handler {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
-		if err := s.Stop(); err != nil {
+		if !s.Active() {
+			s.Reset()
+		} else if err := s.Stop(); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}

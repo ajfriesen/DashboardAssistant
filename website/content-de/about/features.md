@@ -41,6 +41,14 @@ weight: 1
   Verbindung des Geräts.
 - Aus, bis du ihn in Home Assistant einschaltest, und er braucht ein Mikrofon.
 
+**Gegensprechanlage** – siehe [Gegensprechanlage](use-cases.md#intercom). Noch nicht veröffentlicht.
+
+- Mit einer Lizenz ist das Gerät die Innenstation einer SIP-Türsprechanlage,
+  etwa einer Türstation an einer Fritz!Box: Ein Klingeln weckt den Bildschirm,
+  und du nimmst an, sprichst und öffnest die Tür, am Gerät oder aus Home Assistant.
+- Das Mikrofon ist nur während eines Gesprächs an, und nur deine
+  Registrierungsstelle kann das Gerät anrufen.
+
 **Remotedesktop** – siehe [Remotedesktop](use-cases.md#remote-access).
 
 - Schalte von Home Assistant aus den Remotedesktop ein, um das Dashboard von deinem

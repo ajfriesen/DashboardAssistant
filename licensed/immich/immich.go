@@ -24,9 +24,6 @@ import (
 	"time"
 )
 
-// Feature is what a license grant must name for the Immich saver.
-const Feature = "immich"
-
 const (
 	batch   = 10 // photos asked for per random search
 	history = 50 // photos kept for going back
@@ -76,7 +73,7 @@ type Photo struct {
 
 type Config struct {
 	StateFile string      // where the settings are kept, 0600: they hold the API key
-	Licensed  func() bool // whether the license grants Feature
+	Licensed  func() bool // whether the device is licensed
 	Client    *http.Client
 }
 

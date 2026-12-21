@@ -27,6 +27,7 @@ func tempState(t *testing.T) string {
 		&seedHashFile, &tlsCertFile, &tlsKeyFile, &screensaverFile, &regionFile,
 		&vncFile, &vncConfigFile, &vncRSAKeyFile, &vncTLSKeyFile, &vncTLSCertFile,
 		&chargeFile, &voiceFile, &voiceEnvFile, &licenseFile, &immichFile,
+		&intercomFile, &intercomEnvFile,
 	}
 	saved := make([]string, len(old))
 	for i, p := range old {

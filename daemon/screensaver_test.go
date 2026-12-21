@@ -39,8 +39,20 @@ func newTestScreensaver(t *testing.T) (*Screensaver, *bufio.Scanner) {
 
 func expectCmd(t *testing.T, sc *bufio.Scanner, want string) {
 	t.Helper()
-	if !sc.Scan() || sc.Text() != want {
-		t.Fatalf("command = %q, want %q", sc.Text(), want)
+	got := make(chan string, 1)
+	go func() {
+		if sc.Scan() {
+			got <- sc.Text()
+		}
+		close(got)
+	}()
+	select {
+	case line := <-got:
+		if line != want {
+			t.Fatalf("command = %q, want %q", line, want)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatalf("no command, want %q", want)
 	}
 }
 
@@ -294,6 +306,65 @@ func TestEverySaverLoadsTheTouchScript(t *testing.T) {
 	if !strings.Contains(rec.Body.String(), "/api/screensaver/stop") {
 		t.Error("the script does not stop the saver")
 	}
+}
+
+// A licensed saver is added after the prefs are read (main calls SetImmich
+// after NewScreensaver), so choosing it must survive a restart.
+func TestALicensedSaverChoiceSurvivesARestart(t *testing.T) {
+	s, sc := newTestScreensaver(t)
+	s.AddSaver("immich", []byte("<p>immich</p>"), func() bool { return true })
+	if err := s.SetName("immich"); err != nil {
+		t.Fatal(err)
+	}
+
+	again := NewScreensaver()
+	again.AddSaver("immich", []byte("<p>immich</p>"), func() bool { return true })
+	if again.Name() != "immich" {
+		t.Fatalf("after a restart the saver is %q, want immich", again.Name())
+	}
+	if err := again.Start(); err != nil {
+		t.Fatal(err)
+	}
+	expectCmd(t, sc, "start immich")
+}
+
+// A saver an older build had and this one does not is the default.
+func TestASaverThatIsGoneIsTheDefault(t *testing.T) {
+	newTestScreensaver(t)
+	if err := os.WriteFile(screensaverFile, []byte(`{"name":"gone","timeout":5}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if s := NewScreensaver(); s.Name() != "clock" || s.Timeout() != 5 {
+		t.Fatalf("saver %q, timeout %d; want clock and the kept 5", s.Name(), s.Timeout())
+	}
+}
+
+// The agent may open a licensed saver's page after the license went (it opens
+// the window again while a saver shows). It must get a saver that loads the
+// touch script, or nothing on screen could stop it.
+func TestALicensedSaverWithoutItsLicenseShowsTheDefault(t *testing.T) {
+	s, _ := newTestScreensaver(t)
+	s.AddSaver("immich", []byte("<p>immich</p>"), func() bool { return false })
+	page, ok := s.Page("immich")
+	clock, _ := s.Page("clock")
+	if !ok || string(page) != string(clock) {
+		t.Fatalf("page %q, %v; want the clock's", page, ok)
+	}
+	if _, ok := s.Page("nope"); ok {
+		t.Fatal("a saver that does not exist has a page")
+	}
+}
+
+// The page asks to stop only while its window shows. A window the daemon has
+// already counted off (one left behind) must still go.
+func TestTheSaverPageClosesAWindowLeftBehind(t *testing.T) {
+	s, sc := newTestScreensaver(t)
+	rec := httptest.NewRecorder()
+	handleScreensaverStop(s).ServeHTTP(rec, httptest.NewRequest("POST", "/api/screensaver/stop", nil))
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("status %d, want 204", rec.Code)
+	}
+	expectCmd(t, sc, "stop")
 }
 
 func TestWeatherClock(t *testing.T) {

@@ -22,8 +22,8 @@ import (
 
 var t0 = time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
 
-// server stands in for the license server: it grants the features of the keys
-// it knows, for 30 days, signed with both its private keys.
+// server stands in for the license server: it grants the keys it knows, for
+// 30 days, signed with both its private keys.
 type server struct {
 	t     *testing.T
 	priv  ed25519.PrivateKey
@@ -33,7 +33,7 @@ type server struct {
 	srv   *httptest.Server
 
 	mu       sync.Mutex
-	keys     map[string][]string // key -> features
+	keys     map[string]bool // the keys it grants
 	down     bool
 	requests []request
 	device   string // when set, the grant names this device instead
@@ -51,7 +51,7 @@ func newServer(t *testing.T) *server {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := &server{t: t, priv: priv, pub: pub, mpriv: mpriv, mpub: mpub, keys: map[string][]string{}, now: t0}
+	s := &server{t: t, priv: priv, pub: pub, mpriv: mpriv, mpub: mpub, keys: map[string]bool{}, now: t0}
 	s.srv = httptest.NewServer(http.HandlerFunc(s.serve))
 	t.Cleanup(s.srv.Close)
 	return s
@@ -70,8 +70,7 @@ func (s *server) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.requests = append(s.requests, req)
-	features, ok := s.keys[req.Key]
-	if !ok {
+	if !s.keys[req.Key] {
 		http.Error(w, "unknown license key", http.StatusNotFound)
 		return
 	}
@@ -79,7 +78,7 @@ func (s *server) serve(w http.ResponseWriter, r *http.Request) {
 	if s.device != "" {
 		device = s.device
 	}
-	g := Grant{Key: req.Key, Device: device, Features: features, Trial: s.trial, IssuedAt: s.now, ValidUntil: s.now.Add(30 * 24 * time.Hour)}
+	g := Grant{Key: req.Key, Device: device, Trial: s.trial, IssuedAt: s.now, ValidUntil: s.now.Add(30 * 24 * time.Hour)}
 	payload, _ := json.Marshal(g)
 	resp := response{
 		Grant:            base64.StdEncoding.EncodeToString(payload),
@@ -143,8 +142,8 @@ func newLicense(t *testing.T, s *server, dir string, c *clock) *License {
 func TestNothingIsLicensedWithoutAKey(t *testing.T) {
 	s := newServer(t)
 	l := newLicense(t, s, t.TempDir(), &clock{now: t0})
-	if l.Has("voice") {
-		t.Fatal("voice is licensed without a key")
+	if l.Valid() {
+		t.Fatal("the device is licensed without a key")
 	}
 	if err := l.Check(context.Background()); err != nil {
 		t.Fatalf("check without a key: %v", err)
@@ -154,24 +153,9 @@ func TestNothingIsLicensedWithoutAKey(t *testing.T) {
 	}
 }
 
-func TestAKeyTheServerGrantsLicensesItsFeatures(t *testing.T) {
-	s := newServer(t)
-	s.keys["DA-1234"] = []string{"voice"}
-	l := newLicense(t, s, t.TempDir(), &clock{now: t0})
-	if err := l.SetKey(context.Background(), "DA-1234"); err != nil {
-		t.Fatal(err)
-	}
-	if !l.Has("voice") {
-		t.Fatal("voice is not licensed with a key that grants it")
-	}
-	if l.Has("something-else") {
-		t.Fatal("a feature the grant does not name is licensed")
-	}
-}
-
 func TestTheGrantIsKeptAcrossARestart(t *testing.T) {
 	s := newServer(t)
-	s.keys["DA-1234"] = []string{"voice"}
+	s.keys["DA-1234"] = true
 	dir := t.TempDir()
 	c := &clock{now: t0}
 	if err := newLicense(t, s, dir, c).SetKey(context.Background(), "DA-1234"); err != nil {
@@ -179,14 +163,14 @@ func TestTheGrantIsKeptAcrossARestart(t *testing.T) {
 	}
 	s.set(func(s *server) { s.down = true })
 	l := newLicense(t, s, dir, c)
-	if !l.Has("voice") {
+	if !l.Valid() {
 		t.Fatal("the grant was lost across a restart")
 	}
 }
 
 func TestTheDeviceIsNotSentItsMachineID(t *testing.T) {
 	s := newServer(t)
-	s.keys["DA-1234"] = []string{"voice"}
+	s.keys["DA-1234"] = true
 	l := newLicense(t, s, t.TempDir(), &clock{now: t0})
 	if err := l.SetKey(context.Background(), "DA-1234"); err != nil {
 		t.Fatal(err)
@@ -204,41 +188,41 @@ func TestAnUnknownKeyIsRefusedWithTheServersReason(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "unknown license key") {
 		t.Fatalf("err = %v, want the server's reason", err)
 	}
-	if l.Has("voice") {
-		t.Fatal("voice is licensed with an unknown key")
+	if l.Valid() {
+		t.Fatal("the device is licensed with an unknown key")
 	}
 }
 
 func TestAGrantNotSignedByTheLicenseServerIsRefused(t *testing.T) {
 	s := newServer(t)
-	s.keys["DA-1234"] = []string{"voice"}
+	s.keys["DA-1234"] = true
 	_, other, _ := ed25519.GenerateKey(nil)
 	s.priv = other // someone else's server answering
 	l := newLicense(t, s, t.TempDir(), &clock{now: t0})
 	if err := l.SetKey(context.Background(), "DA-1234"); err == nil {
 		t.Fatal("a grant with the wrong signature was taken")
 	}
-	if l.Has("voice") {
-		t.Fatal("voice is licensed by a grant with the wrong signature")
+	if l.Valid() {
+		t.Fatal("the device is licensed by a grant with the wrong signature")
 	}
 }
 
 func TestAGrantForAnotherDeviceIsRefused(t *testing.T) {
 	s := newServer(t)
-	s.keys["DA-1234"] = []string{"voice"}
+	s.keys["DA-1234"] = true
 	s.device = "some-other-device"
 	l := newLicense(t, s, t.TempDir(), &clock{now: t0})
 	if err := l.SetKey(context.Background(), "DA-1234"); err == nil {
 		t.Fatal("a grant for another device was taken")
 	}
-	if l.Has("voice") {
-		t.Fatal("voice is licensed by a grant for another device")
+	if l.Valid() {
+		t.Fatal("the device is licensed by a grant for another device")
 	}
 }
 
 func TestAGrantCopiedFromAnotherDeviceIsRefused(t *testing.T) {
 	s := newServer(t)
-	s.keys["DA-1234"] = []string{"voice"}
+	s.keys["DA-1234"] = true
 	dir := t.TempDir()
 	c := &clock{now: t0}
 	if err := newLicense(t, s, dir, c).SetKey(context.Background(), "DA-1234"); err != nil {
@@ -248,14 +232,14 @@ func TestAGrantCopiedFromAnotherDeviceIsRefused(t *testing.T) {
 		Server: s.srv.URL, Ed25519Key: s.pub, MLDSA65Key: s.mpub, MachineID: "another-machine",
 		StateFile: filepath.Join(dir, "license.json"), Client: s.srv.Client(), Now: c.Now,
 	})
-	if l.Has("voice") {
+	if l.Valid() {
 		t.Fatal("a license file copied to another device licenses it")
 	}
 }
 
 func TestTheGrantHoldsWhileTheServerIsUnreachableUntilItRunsOut(t *testing.T) {
 	s := newServer(t)
-	s.keys["DA-1234"] = []string{"voice"}
+	s.keys["DA-1234"] = true
 	c := &clock{now: t0}
 	l := newLicense(t, s, t.TempDir(), c)
 	if err := l.SetKey(context.Background(), "DA-1234"); err != nil {
@@ -266,18 +250,18 @@ func TestTheGrantHoldsWhileTheServerIsUnreachableUntilItRunsOut(t *testing.T) {
 	if err := l.Check(context.Background()); err == nil {
 		t.Fatal("check against a server that is down did not fail")
 	}
-	if !l.Has("voice") {
-		t.Fatal("voice stopped while the grant is still valid, because the server was down")
+	if !l.Valid() {
+		t.Fatal("the license went while the grant is still valid, because the server was down")
 	}
 	c.add(2 * 24 * time.Hour)
-	if l.Has("voice") {
-		t.Fatal("voice is still licensed after the grant ran out")
+	if l.Valid() {
+		t.Fatal("the device is still licensed after the grant ran out")
 	}
 }
 
 func TestARenewedGrantExtendsTheLicense(t *testing.T) {
 	s := newServer(t)
-	s.keys["DA-1234"] = []string{"voice"}
+	s.keys["DA-1234"] = true
 	c := &clock{now: t0}
 	l := newLicense(t, s, t.TempDir(), c)
 	if err := l.SetKey(context.Background(), "DA-1234"); err != nil {
@@ -289,30 +273,14 @@ func TestARenewedGrantExtendsTheLicense(t *testing.T) {
 		t.Fatal(err)
 	}
 	c.add(20 * 24 * time.Hour)
-	if !l.Has("voice") {
+	if !l.Valid() {
 		t.Fatal("the renewed grant did not extend the license")
 	}
 }
 
-func TestARevokedKeyLosesItsFeaturesAtTheNextCheck(t *testing.T) {
+func TestAKeyTheServerNoLongerKnowsLosesTheLicense(t *testing.T) {
 	s := newServer(t)
-	s.keys["DA-1234"] = []string{"voice"}
-	l := newLicense(t, s, t.TempDir(), &clock{now: t0})
-	if err := l.SetKey(context.Background(), "DA-1234"); err != nil {
-		t.Fatal(err)
-	}
-	s.set(func(s *server) { s.keys["DA-1234"] = []string{} })
-	if err := l.Check(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	if l.Has("voice") {
-		t.Fatal("voice is still licensed after the server took it away")
-	}
-}
-
-func TestAKeyTheServerNoLongerKnowsLosesItsFeatures(t *testing.T) {
-	s := newServer(t)
-	s.keys["DA-1234"] = []string{"voice"}
+	s.keys["DA-1234"] = true
 	l := newLicense(t, s, t.TempDir(), &clock{now: t0})
 	if err := l.SetKey(context.Background(), "DA-1234"); err != nil {
 		t.Fatal(err)
@@ -321,14 +289,14 @@ func TestAKeyTheServerNoLongerKnowsLosesItsFeatures(t *testing.T) {
 	if err := l.Check(context.Background()); err == nil {
 		t.Fatal("check of a deleted key did not fail")
 	}
-	if l.Has("voice") {
-		t.Fatal("voice is still licensed after the server stopped knowing the key")
+	if l.Valid() {
+		t.Fatal("the device is still licensed after the server stopped knowing the key")
 	}
 }
 
 func TestRemovingTheKeyRemovesTheLicense(t *testing.T) {
 	s := newServer(t)
-	s.keys["DA-1234"] = []string{"voice"}
+	s.keys["DA-1234"] = true
 	dir := t.TempDir()
 	c := &clock{now: t0}
 	l := newLicense(t, s, dir, c)
@@ -338,14 +306,14 @@ func TestRemovingTheKeyRemovesTheLicense(t *testing.T) {
 	if err := l.SetKey(context.Background(), ""); err != nil {
 		t.Fatal(err)
 	}
-	if l.Has("voice") || newLicense(t, s, dir, c).Has("voice") {
-		t.Fatal("voice is still licensed after the key was removed")
+	if l.Valid() || newLicense(t, s, dir, c).Valid() {
+		t.Fatal("the device is still licensed after the key was removed")
 	}
 }
 
 func TestTheStatusNeverShowsTheWholeKey(t *testing.T) {
 	s := newServer(t)
-	s.keys["DA-1234-5678-9ABC"] = []string{"voice"}
+	s.keys["DA-1234-5678-9ABC"] = true
 	l := newLicense(t, s, t.TempDir(), &clock{now: t0})
 	if err := l.SetKey(context.Background(), "DA-1234-5678-9ABC"); err != nil {
 		t.Fatal(err)
@@ -355,14 +323,14 @@ func TestTheStatusNeverShowsTheWholeKey(t *testing.T) {
 	if strings.Contains(string(b), "DA-1234-5678-9ABC") {
 		t.Fatalf("status shows the whole key: %s", b)
 	}
-	if !st.KeySet || len(st.Features) != 1 || st.Features[0] != "voice" || !st.ValidUntil.Equal(t0.Add(30*24*time.Hour)) {
+	if !st.KeySet || !st.Licensed || !st.ValidUntil.Equal(t0.Add(30*24*time.Hour)) {
 		t.Fatalf("status = %+v", st)
 	}
 }
 
 func TestAChangeIsReported(t *testing.T) {
 	s := newServer(t)
-	s.keys["DA-1234"] = []string{"voice"}
+	s.keys["DA-1234"] = true
 	l := newLicense(t, s, t.TempDir(), &clock{now: t0})
 	changed := 0
 	l.SetObserver(func() { changed++ })
@@ -376,7 +344,7 @@ func TestAChangeIsReported(t *testing.T) {
 
 func TestTheStateFileIsNotReadableByOthers(t *testing.T) {
 	s := newServer(t)
-	s.keys["DA-1234"] = []string{"voice"}
+	s.keys["DA-1234"] = true
 	dir := t.TempDir()
 	l := newLicense(t, s, dir, &clock{now: t0})
 	if err := l.SetKey(context.Background(), "DA-1234"); err != nil {
@@ -393,46 +361,63 @@ func TestTheStateFileIsNotReadableByOthers(t *testing.T) {
 
 func TestAGrantWithoutTheMLDSASignatureIsRefused(t *testing.T) {
 	s := newServer(t)
-	s.keys["DA-1234"] = []string{"voice"}
+	s.keys["DA-1234"] = true
 	s.noMLDSA = true
 	l := newLicense(t, s, t.TempDir(), &clock{now: t0})
-	if err := l.SetKey(context.Background(), "DA-1234"); err == nil || l.Has("voice") {
+	if err := l.SetKey(context.Background(), "DA-1234"); err == nil || l.Valid() {
 		t.Fatalf("a grant with only the Ed25519 signature was taken (err %v)", err)
 	}
 }
 
 func TestAGrantWithSomeoneElsesMLDSASignatureIsRefused(t *testing.T) {
 	s := newServer(t)
-	s.keys["DA-1234"] = []string{"voice"}
+	s.keys["DA-1234"] = true
 	_, other, _ := mldsa65.GenerateKey(nil)
 	s.mpriv = other
 	l := newLicense(t, s, t.TempDir(), &clock{now: t0})
-	if err := l.SetKey(context.Background(), "DA-1234"); err == nil || l.Has("voice") {
+	if err := l.SetKey(context.Background(), "DA-1234"); err == nil || l.Valid() {
 		t.Fatalf("a grant with the wrong ML-DSA signature was taken (err %v)", err)
 	}
 }
 
 func TestADeviceWithoutBothPublicKeysLicensesNothing(t *testing.T) {
 	s := newServer(t)
-	s.keys["DA-1234"] = []string{"voice"}
+	s.keys["DA-1234"] = true
 	l := New(Config{
 		Server: s.srv.URL, Ed25519Key: s.pub, MachineID: machineID,
 		StateFile: filepath.Join(t.TempDir(), "license.json"), Client: s.srv.Client(), Now: (&clock{now: t0}).Now,
 	})
-	if err := l.SetKey(context.Background(), "DA-1234"); err == nil || l.Has("voice") {
+	if err := l.SetKey(context.Background(), "DA-1234"); err == nil || l.Valid() {
 		t.Fatalf("licensed with only the Ed25519 public key (err %v)", err)
 	}
 }
 
 func TestATrialIsShownAsOne(t *testing.T) {
 	s := newServer(t)
-	s.keys["DA-T1"] = []string{"voice"}
+	s.keys["DA-T1"] = true
 	s.trial = true
 	l := newLicense(t, s, t.TempDir(), &clock{now: t0})
 	if err := l.SetKey(context.Background(), "DA-T1"); err != nil {
 		t.Fatal(err)
 	}
-	if st := l.Status(); !st.Trial || !l.Has("voice") {
-		t.Fatalf("status %+v, licensed %v: want a licensed trial", st, l.Has("voice"))
+	if st := l.Status(); !st.Trial || !l.Valid() {
+		t.Fatalf("status %+v, licensed %v: want a licensed trial", st, l.Valid())
+	}
+}
+
+// A license is one thing: a key the license server grants licenses the
+// device, for every licensed app, whatever else the grant names.
+func TestAGrantLicensesTheDevice(t *testing.T) {
+	s := newServer(t)
+	s.keys["DA-1234"] = true
+	l := newLicense(t, s, t.TempDir(), &clock{now: t0})
+	if err := l.SetKey(context.Background(), "DA-1234"); err != nil {
+		t.Fatal(err)
+	}
+	if !l.Valid() {
+		t.Fatal("a granted key does not license the device")
+	}
+	if b, _ := json.Marshal(l.Status()); !strings.Contains(string(b), `"licensed":true`) {
+		t.Fatalf("status %s, want licensed", b)
 	}
 }

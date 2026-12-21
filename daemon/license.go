@@ -49,15 +49,23 @@ func NewLicense() *License {
 	})
 }
 
-// SetLicense gives the hub the license check, set after SetVoice. A change of
-// license starts or stops the voice assistant and goes to Home Assistant.
+// SetLicense gives the hub the license check, set after SetVoice and
+// SetIntercom. A change of license starts or stops the voice assistant and the
+// intercom, and goes to Home Assistant.
 func (h *HAHub) SetLicense(l *License) {
 	h.lic = l
 	l.SetObserver(func() {
+		// LicenseChanged broadcasts as any change of either app does.
+		changed := false
 		if h.voice != nil {
-			// LicenseChanged broadcasts as any voice change does.
 			h.voice.LicenseChanged()
-		} else {
+			changed = true
+		}
+		if h.intercom != nil {
+			h.intercom.LicenseChanged()
+			changed = true
+		}
+		if !changed {
 			h.broadcast()
 		}
 	})

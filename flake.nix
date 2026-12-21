@@ -260,6 +260,7 @@
         # models, likewise (`nix build .#da-wakeword`).
         da-wakeword = pkgs.callPackage ./licensed/da-wakeword/da-wakeword.nix { };
         da-voice-agent = pkgs.callPackage ./licensed/da-voice-agent/da-voice-agent.nix { };
+        da-intercom-agent = pkgs.callPackage ./licensed/da-intercom-agent/da-intercom-agent.nix { };
 
         # Raspberry Pi SD-card images, cross-built *from this x86 host*: the
         # aarch64 system compiles under binfmt while disko's image-builder VM
@@ -304,6 +305,10 @@
         touch-rotation = import ./tests/touch-rotation.nix { inherit pkgs version; };
         kiosk-reload = import ./tests/kiosk-reload.nix { inherit pkgs version; };
         kiosk-zoom = import ./tests/kiosk-zoom.nix { inherit pkgs version; };
+        doorbell = import ./tests/screensaver-window.nix {
+          inherit pkgs version;
+          doorbellOnly = true;
+        };
         screensaver-weather = import ./tests/screensaver-window.nix {
           inherit pkgs version;
           weatherOnly = true;
@@ -317,23 +322,84 @@
         wakeword = import ./tests/wakeword.nix { inherit pkgs; };
         voice-overlay = import ./tests/voice-overlay.nix { inherit pkgs version; };
 
-        # The Go tests of licensed/ (the license check and the voice
-        # assistant's state), which the daemon's build does not run.
+        # The Go tests of licensed/ (the license check, the voice assistant,
+        # the intercom, the Immich saver), which the daemon's build does not
+        # run. Every package, so a new one is tested without being listed
+        # here, but not the agents: they are modules of their own (a go.mod
+        # in their directory), tested in their own builds.
         licensed = pkgs.buildGoModule {
           pname = "licensed-tests";
           inherit version;
           src = lib.fileset.toSource {
             root = ./licensed;
-            fileset = lib.fileset.unions [
-              ./licensed/go.mod
-              ./licensed/go.sum
-              ./licensed/voice
-              ./licensed/license
-            ];
+            fileset =
+              let
+                agents = lib.filter (dir: builtins.pathExists (./licensed + "/${dir}/go.mod")) (
+                  lib.attrNames (lib.filterAttrs (_: type: type == "directory") (builtins.readDir ./licensed))
+                );
+              in
+              lib.fileset.difference (lib.fileset.fileFilter (
+                f: f.hasExt "go" || f.name == "go.mod" || f.name == "go.sum" || f.hasExt "html"
+              ) ./licensed) (lib.fileset.unions (map (dir: ./licensed + "/${dir}") agents));
           };
           # circl (ML-DSA). Recompute after changing licensed/go.mod.
           vendorHash = "sha256-SVRkYirpKYG6BbcRIDD8Xz9bwhJkLTkPROGUaMVH9cM=";
           installPhase = "touch $out";
+        };
+        intercom-overlay = import ./tests/intercom-overlay.nix { inherit pkgs version; };
+
+        # The overlays are Rust and GTK4 (docs/adr/0024): neither brings a
+        # Python of its own into the image. GTK4 itself reaches a Python
+        # through nixpkgs' GStreamer, which the image carries either way.
+        overlays-bring-no-python =
+          let
+            c = self.nixosConfigurations.dashboard-assistant-x86-disk.config.dashboardAssistant;
+          in
+          pkgs.runCommand "overlays-bring-no-python"
+            {
+              exportReferencesGraph = [
+                "voice"
+                c.voice.overlay
+                "intercom"
+                c.intercom.overlay
+                "gtk"
+                pkgs.gtk4
+              ];
+            }
+            ''
+              python() { grep -h '^/nix/store/[a-z0-9]*-python3-[0-9]' "$@" | sort -u; }
+              if comm -23 <(python voice intercom) <(python gtk) | grep .; then
+                echo "FAIL: an overlay brings a Python of its own (above)" >&2
+                exit 1
+              fi
+              touch "$out"
+            '';
+
+        # Every check here runs on a pull request: vm-tests.yml lists them by
+        # hand, and one left out is never run.
+        ci-runs-every-check =
+          let
+            workflow = builtins.readFile ./.github/workflows/vm-tests.yml;
+            matrix = builtins.match ".*[[:space:]]check: \\[([^]]*)].*" workflow;
+            listed = if matrix == null then [ ] else lib.splitString ", " (lib.head matrix);
+            missing = lib.filter (name: !lib.elem name listed) (lib.attrNames self.checks.${system});
+          in
+          pkgs.runCommand "ci-runs-every-check" { } (
+            if missing == [ ] then
+              "touch $out"
+            else
+              ''
+                echo "not in the matrix of .github/workflows/vm-tests.yml: ${lib.concatStringsSep ", " missing}" >&2
+                exit 1
+              ''
+          );
+        intercom = import ./tests/intercom.nix {
+          inherit pkgs version;
+          # The shipped x86 configuration with the intercom switched off.
+          withoutIntercom =
+            (self.nixosConfigurations.dashboard-assistant-x86-disk.extendModules {
+              modules = [ { dashboardAssistant.intercom.enable = false; } ];
+            }).config;
         };
         voice = import ./tests/voice.nix {
           inherit pkgs version;
@@ -1102,6 +1168,51 @@
               expect "install fails" "Installing v1.4.0 failed" env REBUILD_FAILS=1 bash "$script" v1.4.0
               expect "success" "" bash "$script" v1.4.0
               [ "$fail" = 0 ] || exit 1
+              touch "$out"
+            '';
+
+        # Every board with the audio stack ships the intercom, as it ships the
+        # voice assistant and for the same reason, and the intercom's baresip
+        # stays the slim build: nixpkgs' default brings ffmpeg, GTK and
+        # GStreamer (docs/adr/0023).
+        boards-ship-intercom =
+          let
+            budget = 10 * 1024 * 1024; # bytes the intercom may add to an image (about 9 MiB today)
+            problems = lib.concatLists (
+              lib.mapAttrsToList (
+                name: s:
+                let
+                  c = s.config.dashboardAssistant;
+                in
+                lib.optional (c.sendspin.enable && !c.intercom.enable) "${name} has the audio stack but not the intercom"
+              ) self.nixosConfigurations
+            );
+            x86 = self.nixosConfigurations.dashboard-assistant-x86-disk.config;
+          in
+          pkgs.runCommand "boards-ship-intercom"
+            {
+              boards = toString (lib.attrNames self.nixosConfigurations);
+              problems = lib.concatMapStrings (p: "FAIL: ${p}\n") problems;
+              exportReferencesGraph = [
+                "intercom"
+                x86.dashboardAssistant.intercom.baresip
+                "pipewire"
+                x86.services.pipewire.package
+              ];
+              intercomAgent = x86.dashboardAssistant.intercom.agent;
+              inherit budget;
+            }
+            ''
+              set -euo pipefail
+              if [ -n "$problems" ]; then printf '%s' "$problems" >&2; exit 1; fi
+              # What baresip brings that the image's PipeWire does not, plus
+              # the agent.
+              paths() { grep '^/nix/store/' "$1" | sort -u; }
+              size=$(comm -23 <(paths intercom) <(paths pipewire) | xargs du -sb --apparent-size | awk '{s += $1} END {print s}')
+              size=$((size + $(du -sb --apparent-size "$intercomAgent" | cut -f1)))
+              echo "the intercom adds $size bytes (budget $budget)"
+              if [ "$size" -gt "$budget" ]; then echo "FAIL: over budget" >&2; exit 1; fi
+              echo "checked: $boards"
               touch "$out"
             '';
 
