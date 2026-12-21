@@ -29,6 +29,7 @@ import (
 // kept. Reconcile applies it at daemon start.
 type Bluetooth struct {
 	mu        sync.Mutex
+	powerMu   sync.Mutex // one power() at a time, so the last choice is the one the adapter gets
 	available bool
 	on        bool
 	adapter   string // the address of the adapter it scans with, "" when none
@@ -188,7 +189,13 @@ func (b *Bluetooth) Reconcile() {
 // power gives the adapter the state the proxy wants, and remembers which
 // adapter that is. Errors only log: the rest of the device must not depend on
 // its radio.
+//
+// One at a time: Set, a stream and Reconcile all call it, and BlueZ can take
+// seconds to answer. Unserialized, a call that read "on" could land its power
+// on after a later off, leaving the radio on with the proxy off.
 func (b *Bluetooth) power() {
+	b.powerMu.Lock()
+	defer b.powerMu.Unlock()
 	address, err := b.radio.Adapter()
 	if err == nil {
 		err = b.radio.SetPowered(b.On())

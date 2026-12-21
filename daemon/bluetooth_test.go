@@ -363,3 +363,53 @@ func TestTheFirstAdapterThatCanScanIsUsed(t *testing.T) {
 		t.Fatalf("an adapter that cannot scan: %v", err)
 	}
 }
+
+// slowRadio holds every "power on" until it is let go, like BlueZ when it is
+// slow to answer, as it was on the bench right after a boot.
+type slowRadio struct {
+	*fakeRadio
+	held    chan struct{}
+	release chan struct{}
+}
+
+func (s *slowRadio) SetPowered(on bool) error {
+	if on {
+		s.held <- struct{}{}
+		<-s.release
+	}
+	return s.fakeRadio.SetPowered(on)
+}
+
+func TestAPowerOnStillOnItsWayDoesNotUndoAnOff(t *testing.T) {
+	old := bluetoothFile
+	bluetoothFile = t.TempDir() + "/bluetooth"
+	t.Cleanup(func() { bluetoothFile = old })
+	r := &slowRadio{fakeRadio: newFakeRadio(), held: make(chan struct{}), release: make(chan struct{})}
+	b := newBluetooth(true, r)
+
+	go func() { <-r.held; r.release <- struct{}{} }()
+	if err := b.Set(true); err != nil {
+		t.Fatal(err)
+	}
+
+	// The daemon's second look at the adapter, 30 s after it starts, decides
+	// "on" and is still talking to BlueZ when Home Assistant turns the proxy off.
+	reconciled := make(chan struct{})
+	go func() { b.Reconcile(); close(reconciled) }()
+	<-r.held
+	off := make(chan struct{})
+	go func() { _ = b.Set(false); close(off) }()
+	select {
+	case <-off:
+	case <-time.After(100 * time.Millisecond):
+	}
+	close(r.release)
+	<-reconciled
+	<-off
+
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if last := r.powered[len(r.powered)-1]; last {
+		t.Fatalf("the adapter ended up on after the proxy was turned off: %v", r.powered)
+	}
+}
