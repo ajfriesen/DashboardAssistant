@@ -116,19 +116,23 @@ func main() {
 	hub.SetRegion(region)
 	hub.SetBar(NewBar())
 	hub.SetAudio(NewAudio())
-	// The license check: what licensed/ features this device may use. It asks
-	// the license server only once a key is set.
+	// The license check: whether this device may use the apps in licensed/.
+	// It asks the license server only once a key is set.
 	lic := NewLicense()
-	voice := NewVoice(func() bool { return lic.Has("voice") })
+	voice := NewVoice(lic.Valid)
 	hub.SetVoice(voice)
+	ic := NewIntercom(lic.Valid)
+	hub.SetIntercom(ic)
 	hub.SetLicense(lic)
-	im := NewImmich(func() bool { return lic.Has(immichFeature) })
+	im := NewImmich(lic.Valid)
 	hub.SetImmich(im)
 	go lic.Run(context.Background())
 	// Its unit has no install target either: apply the kept on/off, then
 	// follow the agent's state for as long as the daemon runs.
 	go voice.Reconcile()
 	go voice.Watch()
+	go ic.Reconcile()
+	go ic.Watch()
 	charge := NewChargeControl("/sys/class/power_supply")
 	hub.SetCharge(charge)
 	// Some drivers forget the thresholds on every boot (asus-wmi), so the
@@ -179,10 +183,12 @@ func main() {
 	// Idle screen saver: only over a live dashboard with the panel on — never over
 	// the setup/reconnect splash, whose instructions it would hide. Never during
 	// a VNC session either: input over VNC is not a touch, so the saver would
-	// come down on someone working remotely.
+	// come down on someone working remotely. Nor while the intercom rings or a
+	// call is under way: the ring overlay is above the saver, but a saver
+	// coming back would dim the screen under it.
 	go func() {
 		for range time.Tick(5 * time.Second) {
-			scr.Tick(act.SecondsSince(), disp.On() && srv.deriveState() == StateReady && !vnc.On())
+			scr.Tick(act.SecondsSince(), disp.On() && srv.deriveState() == StateReady && !vnc.On() && !ic.Busy())
 		}
 	}()
 
@@ -209,6 +215,7 @@ func main() {
 	// The touch handling every saver page loads.
 	mux.Handle("/screensaver.js", loopbackOnly(http.HandlerFunc(handleScreensaverScript)))
 	// The saver page asks to go away (a tap, or a swipe up from the bottom).
+	mux.Handle("/api/doorbell/frame", loopbackOnly(http.HandlerFunc(scr.handleDoorbellFrame)))
 	mux.Handle("/api/screensaver/weather", loopbackOnly(http.HandlerFunc(scr.handleWeather)))
 	mux.Handle("/api/screensaver/stop", loopbackOnly(handleScreensaverStop(scr)))
 	// Photos for the Immich saver's page; the API key stays here.
@@ -474,7 +481,6 @@ func watchReadyTransition(srv *server) {
 	}
 }
 
-// loopbackOnly rejects requests that did not originate from the local host.
 // handleStateLine applies one line an in-session agent reported.
 func handleStateLine(line string, disp *Display, act *Activity, scr *Screensaver, vnc *VNC) {
 	switch {
@@ -498,6 +504,7 @@ func handleStateLine(line string, disp *Display, act *Activity, scr *Screensaver
 	}
 }
 
+// loopbackOnly rejects requests that did not originate from the local host.
 func loopbackOnly(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		host, _, err := net.SplitHostPort(r.RemoteAddr)

@@ -43,20 +43,46 @@ A feature that needs a license key on the device, such as the voice assistant. I
 _Avoid_: premium, pro, paid feature, enterprise
 
 **License key**:
-What the owner buys and Home Assistant sets on a device to unlock licensed features.
+What the owner buys and Home Assistant sets on a device to license it: every licensed feature at once.
 _Avoid_: bare "key", license file, sponsor token
 
 **License server**:
-The service a device with a license key asks, once a day, which features the key unlocks on it.
+The service a device with a license key asks, once a day, whether the key licenses it.
 _Avoid_: activation server, licensing backend
 
 **Grant**:
-The license server's signed answer: the features a license key unlocks on one device, and until when. Kept on the device, so it outlasts a few weeks without the license server.
+The license server's signed answer: that a license key licenses one device, and until when. Kept on the device, so it outlasts a few weeks without the license server.
 _Avoid_: license (for the answer), token, entitlement
 
 **Trial**:
 There is none: no free trial in the store and no published trial key, which would give every newly flashed card a new trial. A grant's `trial` field is never set.
 _Avoid_: demo, test key, trial token
+
+### The intercom
+
+**Intercom**:
+The app that makes a device the indoor station of a SIP door intercom: it rings, and answers, talks to and opens the door station (ADR 0023). A licensed feature.
+_Avoid_: doorbell app, softphone, SIP client, phone
+
+**Door station**:
+The unit outside at the door, with the bell button, a microphone and speaker, and usually a camera and a door relay, such as a 2N IP Verso.
+_Avoid_: doorbell (for the unit), outdoor station, intercom (for the unit)
+
+**Registrar**:
+The SIP server a device's intercom registers with and every call comes through, usually the home's Fritz!Box.
+_Avoid_: PBX, SIP server, proxy
+
+**Ring**:
+A door station calling a device: one press of the bell, however many devices it rings. Told apart from any other call by the door station's number, as the registrar presents it.
+_Avoid_: incoming call, doorbell press, event
+
+**Call**:
+Anyone but the door station calling a device through its registrar, such as another indoor station or a phone on the same Fritz!Box. Answered and talked to like a ring, but it never gets the door code. While any call rings or is under way, a ring included, the intercom is _in a call_.
+_Avoid_: internal call, intercom call, phone call
+
+**Door code**:
+The DTMF digits that make the door station open the door during a call.
+_Avoid_: PIN, DTMF code, open code
 
 ### Getting a device onto Home Assistant
 

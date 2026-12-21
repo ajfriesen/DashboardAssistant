@@ -189,7 +189,7 @@ pkgs.testers.runNixOSTest {
         body, code = license("DA-TEST")
         assert code == "200", (code, body)
         lic = json.loads(body)["license"]
-        assert lic["key_set"] is True and lic["features"] == ["voice"], lic
+        assert lic["key_set"] is True and lic["licensed"] is True, lic
         assert "DA-TEST" not in body, "the snapshot shows the whole key"
         machine_id = machine.succeed("cat /etc/machine-id").strip()
         asked = machine.succeed("journalctl -u fake-license-server.service -o cat")

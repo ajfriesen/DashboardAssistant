@@ -1,5 +1,8 @@
 {
   "en": {
+    "doorbell.title": "Doorbell",
+    "doorbell.wait": "Waiting for camera…",
+    "doorbell.dismiss": "Dismiss",
     "weather.sunny": "Sunny",
     "weather.clear-night": "Clear",
     "weather.partlycloudy": "Partly cloudy",
@@ -53,6 +56,9 @@
     "immich.unreachable": "Could not get a photo from Immich. Trying again in a moment."
   },
   "de": {
+    "doorbell.title": "Türklingel",
+    "doorbell.wait": "Warte auf Kamerabild…",
+    "doorbell.dismiss": "Schließen",
     "weather.sunny": "Sonnig",
     "weather.clear-night": "Klar",
     "weather.partlycloudy": "Leicht bewölkt",

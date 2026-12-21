@@ -301,6 +301,118 @@ zu Sitzung gleich, die App fragt also erst nach einem Werksreset wieder.
 - Wenn du gar keinen Fernzugriff willst, lass den Schalter aus. Solange er aus ist,
   lauscht nichts auf VNC-Verbindungen.
 
+## Türklingel ohne SIP {#doorbell}
+
+Wenn Home Assistant das Klingeln erkennt und eine Kameraentität hat, kann es
+den Besuch auf deinem Gerät anzeigen. Klingeltaster und Kamera können
+getrennte Geräte sein.
+
+1. Erstelle in Home Assistant eine Automation, die beim Klingeln auslöst.
+2. Füge **Dashboard Assistant → Türkamera anzeigen** hinzu
+   (`dashboard_assistant.show_doorbell`).
+3. Wähle das Gerät und die Kameraentität aus. Speichere die Automation und
+   führe die Aktionen zum Testen aus.
+
+Das Gerät wacht auf und zeigt bis zu 30 Sekunden lang aktuelle Kamerabilder.
+Tippe zum Schließen auf das Bild. Die Kamera muss JPEG-, PNG- oder WebP-Bilder
+mit höchstens 2 MiB pro Bild liefern. Home Assistant fordert bis zu zwei Bilder
+pro Sekunde an. Nach fünf Sekunden ohne neues Bild verschwindet das letzte.
+
+Die Vorschau hat kein Mikrofon und keinen Türöffner. Für RTSP-Livevideo mit
+Gegensprechen und Türöffner nutze die [Gegensprechanlage](#intercom). Ein
+eingehender SIP-Anruf hat Vorrang vor der Vorschau.
+
+## Gegensprechanlage {#intercom}
+
+Mit einer Lizenz ist das Gerät die Innenstation deiner Türsprechanlage. Klingelt
+jemand an der Tür, wacht der Bildschirm auf und zeigt, wer klingelt, mit großen
+Tasten zum Annehmen, Sprechen, Tür öffnen und Auflegen. Alle Geräte, die du
+einrichtest, klingeln zugleich, und das erste, das annimmt, bekommt den Anruf.
+
+Sie funktioniert mit jeder Türstation, die SIP über eine Registrierungsstelle in
+deinem Netz spricht. Eine Fritz!Box ist eine: die Telefonanlage, die die meisten
+Haushalte in Deutschland schon haben. Das Gerät meldet sich dort an wie jedes
+andere IP-Telefon. Sonst muss nichts laufen, nicht einmal Home Assistant.
+
+### Was du brauchst {#intercom-what-you-need}
+
+- Ein Gerät mit Lautsprecher und Mikrofon. Eingebauter Ton geht, aber mit einer
+  USB-Freisprecheinrichtung, die ihre eigene Echounterdrückung mitbringt, hört
+  sich dein Gegenüber weniger selbst.
+- Eine SIP-Türstation, etwa eine 2N IP Verso, ein DoorBird oder eine Akuvox, und
+  eine Registrierungsstelle, mit der beide sprechen, etwa eine Fritz!Box.
+- Einen Lizenzschlüssel, der die Gegensprechanlage enthält.
+
+### Einrichten {#intercom-setting-it-up}
+
+1. Richte das Gerät in der Fritz!Box als IP-Telefon ein: **Telefonie →
+   Telefoniegeräte → Neues Gerät einrichten → Telefon → LAN/WLAN (IP-Telefon)**.
+   Wähl einen Benutzernamen und ein Kennwort dafür, zum Beispiel
+   `dashboard-kitchen`. Das machst du einmal für jedes Gerät.
+2. Richte auch die Türstation in der Fritz!Box ein, und lass ihre Klingeltaste
+   die Geräte klingeln, die klingeln sollen. Merk dir ihre interne Nummer.
+3. Öffne in Home Assistant auf der Karte des Geräts **Konfigurieren** und wähle
+   **Gegensprechanlage**. Gib die Registrierungsstelle ein (`fritz.box` oder ihre
+   Adresse), Benutzername und Kennwort aus Schritt 1, die Nummer der Türstation
+   aus Schritt 2 und den Türcode.
+4. Schalte **Gegensprechanlage** ein.
+
+Der **Türcode** ist das, was das Gerät während des Gesprächs als Tastentöne an
+die Türstation schickt, um die Tür zu öffnen. Du legst ihn in der Türstation
+fest: bei einer 2N IP Verso zum Beispiel ist es der Code des Schalters, der den
+Türöffner steuert.
+
+Die **Nummer der Türstation** unterscheidet ihre Anrufe von allen anderen. Nur
+ein Anruf von dieser Nummer klingelt als Tür, und nur er bekommt den Türcode.
+Weißt du nicht, welche Nummer die Registrierungsstelle für sie zeigt, klingel an
+der Tür und schau dir das Ereignis **Anruf** des Geräts in Home Assistant an: Es
+zeigt die Nummer, von der der Anruf kam.
+
+### Türkamera {#door-camera}
+
+Trage unter **Konfigurieren → Gegensprechanlage** die RTSP-URL der **Türkamera**
+ein, zum Beispiel `rtsp://kamera:8554/eingang`. Nutze einen lokalen Stream,
+der RTSP über TCP unterstützt. Ein H.264-Stream mit 640 × 360 Pixeln eignet
+sich für den Einstieg. Das Gerät dekodiert das Video in Software und zeigt
+bis zu zehn Bilder pro Sekunde.
+
+Das Kamerabild erscheint, wenn die eingerichtete Türstation anruft, und bleibt
+während des Gesprächs sichtbar. Bei anderen Anrufen bleibt die Kamera aus.
+Der Ton kommt über SIP. Du kannst auch bei einem Kameraausfall antworten und
+die Tür öffnen. Das Gerät versucht während des Anrufs, die Kamera wieder zu
+erreichen, und trennt die Verbindung beim Auflegen.
+
+Lass das Feld leer, um die Adresse beizubehalten. Mit **Türkamera entfernen**
+schaltest du auf reinen Ton zurück. Nutze ein vertrauenswürdiges lokales Netz,
+denn `rtsp://` ist unverschlüsselt.
+
+### Benutzung {#intercom-using-it}
+
+Klingelt es, tipp auf **Annehmen**, um zu sprechen, oder auf **Ablehnen**.
+Während des Gesprächs schickt **Tür öffnen** den Türcode, und **Auflegen**
+beendet es. Home Assistant kann all das auch und löst bei jedem Klingeln ein
+Türklingel-Ereignis aus, für Automationen wie eine Nachricht aufs Handy oder
+Licht im Flur.
+
+Auch andere können das Gerät über die Registrierungsstelle anrufen, etwa von
+einem anderen Telefon an der Fritz!Box. Es klingelt genauso, aber der Bildschirm
+zeigt **Eingehender Anruf**, und **Tür öffnen** gibt es nicht. In Home Assistant
+löst so ein Anruf das Ereignis **Anruf** des Geräts aus statt des
+Türklingel-Ereignisses.
+
+### Gut zu wissen {#intercom-good-to-know}
+
+- Das Mikrofon ist nur während eines Gesprächs an, nie während es klingelt oder
+  ruht.
+- Nur die Registrierungsstelle kann das Gerät anrufen. Ein Anruf von irgendwo
+  sonst im Netz wird abgewiesen, und nichts außerhalb deines Netzes ist dafür
+  erreichbar.
+- Nur die Türstation bekommt den Türcode. Niemand sonst, der das Gerät anruft,
+  kann darüber die Tür öffnen, auch nicht, wenn während seines Anrufs jemand in
+  Home Assistant auf **Tür öffnen** tippt.
+- Kennwort und Türcode bleiben auf dem Gerät. Home Assistant zeigt sie nie
+  wieder an, und ein Werksreset entfernt sie.
+
 ## Wiederherstellung {#recovery}
 
 Der Bildschirm des Geräts ist absichtlich langweilig. Er zeigt dein Dashboard, eine

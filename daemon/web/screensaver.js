@@ -18,7 +18,11 @@
   function stop() {
     if (stopping) return;
     stopping = true;
-    fetch("/api/screensaver/stop", { method: "POST" }).catch(() => { stopping = false; });
+    // A refused request (the agent restarting, say) leaves the saver up, and
+    // the next tap asks again.
+    fetch("/api/screensaver/stop", { method: "POST" })
+      .then((r) => { if (!r.ok) stopping = false; })
+      .catch(() => { stopping = false; });
   }
 
   document.documentElement.style.touchAction = "none";

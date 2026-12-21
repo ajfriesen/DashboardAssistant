@@ -69,8 +69,8 @@ type Config struct {
 	UnitState func() (string, error)
 	WriteFile func(path string, data []byte, mode os.FileMode) error
 
-	// Licensed reports whether the device's license covers the voice
-	// assistant (licensed/license). nil is never licensed.
+	// Licensed reports whether the device is licensed (licensed/license).
+	// nil is never licensed.
 	Licensed func() bool
 }
 
@@ -389,7 +389,7 @@ func (v *Voice) licensed() bool {
 }
 
 // LicenseChanged is called when the license changes: the agent runs while the
-// switch is on and the license covers it, and stops when the license goes. The
+// switch is on and the device is licensed, and stops when the license goes. The
 // switch stays as it is, so the agent comes back with the license.
 func (v *Voice) LicenseChanged() {
 	if !v.cfg.Available || !v.On() {

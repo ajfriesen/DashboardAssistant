@@ -12,10 +12,14 @@
 #     dashboard as it was: not reloaded, focused, getting the next tap
 #   - is never the page the CDP agents act on: a page pushed while it shows
 #     goes to the dashboard
+#   - never gets stuck: a failed stop request, a window that came up out of
+#     sight, a stop while the window is opened again, a window that cannot
+#     open at all
 {
   pkgs,
   version,
   weatherOnly ? false,
+  doorbellOnly ? false,
   ...
 }:
 let
@@ -33,6 +37,10 @@ let
     mkdir $out
     echo "$dashboard" > $out/index.html
   '';
+
+  # As in modules/core/kiosk.nix.
+  saverWorkspace = "screensaver";
+  saverAppIds = "__screensaver_";
 
   W = 1280;
   H = 800;
@@ -103,7 +111,7 @@ let
   '';
 in
 pkgs.testers.runNixOSTest {
-  name = if weatherOnly then "screensaver-weather" else "screensaver-window";
+  name = if doorbellOnly then "doorbell" else if weatherOnly then "screensaver-weather" else "screensaver-window";
 
   node.specialArgs = {
     inherit version;
@@ -236,7 +244,41 @@ pkgs.testers.runNixOSTest {
     dashboard_red = red()
     assert dashboard_red > 0.8 * ${toString W} * ${toString H}, f"the dashboard does not show: {dashboard_red} red pixels"
 
-  '' + (if weatherOnly then ''
+  '' + (if doorbellOnly then ''
+    def ring(session=None):
+        path = "/api/ha/doorbell"
+        args = ""
+        if session:
+            path += "?session=" + session
+            args = "--data-binary @/tmp/front.jpg"
+        return json.loads(machine.succeed(
+            f"curl -kfsS -X POST -H 'Authorization: Bearer {api}' {args} https://localhost:8443{path}"
+        ))["session"]
+
+    with subtest("an automation can interrupt the clock without a SIP account"):
+        sway("grim -t jpeg /tmp/front.jpg")
+        start_saver()
+        session = ring()
+        assert session and ring(session) == session
+        retry(lambda _: cdp("/screensaver/doorbell", "document.querySelector('img')?.naturalWidth") == ${toString W}, timeout_seconds=20)
+        retry(lambda _: red() > dashboard_red * 0.5, timeout_seconds=10)
+        assert device("/api/ha/state")["screensaver"]["current"] == "clock"
+        sway("grim /tmp/doorbell.png")
+        machine.copy_from_machine("/tmp/doorbell.png", "")
+
+    with subtest("dismissal discards the frame and late updates cannot reopen it"):
+        touch(640, 400)
+        retry(lambda _: stopped(), timeout_seconds=10)
+        assert not ring(session)
+        assert cdp("8000", "window.loadedAt") == loaded_at
+        assert machine.succeed("curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/api/doorbell/frame") == "204"
+
+    with subtest("a lost camera or Home Assistant cannot leave the preview up"):
+        session = ring()
+        retry(lambda _: cdp("/screensaver/doorbell", "document.querySelector('img')?.hidden"), timeout_seconds=15)
+        retry(lambda _: stopped(), timeout_seconds=40)
+        assert not ring(session)
+  '' else if weatherOnly then ''
     endpoint = "/api/ha/screensaver"
     weather_page = "/screensaver/weather"
     clock_visible = "Boolean(document.querySelector('#time')?.innerText && document.querySelector('#date')?.innerText)"
@@ -313,5 +355,48 @@ pkgs.testers.runNixOSTest {
         start_saver()
         touch(640, ${toString (H - 10)}, 640, 300)
         retry(lambda _: stopped(), timeout_seconds=15)
+
+    with subtest("a tap after a failed stop request stops it"):
+        start_saver()
+        # The next stop request gets a 500, as when the agent is restarting.
+        cdp("/screensaver/", "window._fetch = fetch; window.fetch = () => { window.fetch = window._fetch; return Promise.resolve(new Response(null, {status: 500})); }; true")
+        touch(640, 400)
+        assert saver_active(), "the failed stop request stopped the saver"
+        touch(640, 400)
+        retry(lambda _: stopped(), timeout_seconds=15)
+
+    with subtest("a saver window out of sight is brought to the front"):
+        # As when it took longer to come up than the agent waits: it lands on
+        # its workspace with the dashboard in front, dimmed and without a bar.
+        start_saver()
+        sway("swaymsg workspace 1")
+        retry(lambda _: focused_workspace() == "${saverWorkspace}", timeout_seconds=10)
+        device("/api/ha/screensaver", {"active": False})
+        retry(lambda _: stopped(), timeout_seconds=15)
+
+    with subtest("a stop while the window is opened again leaves no window"):
+        start_saver()
+        # The window goes (the kiosk browser relaunched, say) and the agent
+        # opens it again. The stop comes while it does.
+        sway("swaymsg '[app_id=\"${saverAppIds}\"] kill'")
+        machine.succeed("timeout 10 sh -c 'until pgrep -f \"saver-windo[w] open\" >/dev/null; do sleep 0.05; done'")
+        device("/api/ha/screensaver", {"active": False})
+        machine.sleep(8)
+        assert stopped(), f"a saver came back after the stop: {windows()}, on {focused_workspace()}"
+
+    with subtest("a saver whose window cannot open is counted off, and taps reach the dashboard"):
+        # The kiosk browser does not answer, so there is nothing to open the
+        # window in. Last: it stops the browser for a moment.
+        taps = cdp("8000", "window.taps")
+        machine.succeed("pkill -STOP -u kiosk -f chromium")
+        device("/api/ha/screensaver", {"active": True})
+        try:
+            retry(lambda _: not saver_active(), timeout_seconds=20)
+        finally:
+            machine.succeed("pkill -CONT -u kiosk -f chromium")
+        machine.sleep(5)
+        assert stopped(), f"a saver showed: {windows()}, on {focused_workspace()}"
+        touch(640, 400)
+        assert cdp("8000", "window.taps") == taps + 1, "the tap did not reach the dashboard"
   '');
 }
