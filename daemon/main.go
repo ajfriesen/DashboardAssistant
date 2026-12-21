@@ -209,6 +209,7 @@ func main() {
 	// The touch handling every saver page loads.
 	mux.Handle("/screensaver.js", loopbackOnly(http.HandlerFunc(handleScreensaverScript)))
 	// The saver page asks to go away (a tap, or a swipe up from the bottom).
+	mux.Handle("/api/screensaver/weather", loopbackOnly(http.HandlerFunc(scr.handleWeather)))
 	mux.Handle("/api/screensaver/stop", loopbackOnly(handleScreensaverStop(scr)))
 	// Photos for the Immich saver's page; the API key stays here.
 	mux.Handle("/api/screensaver/immich/photo", loopbackOnly(handleImmichPhoto(im)))

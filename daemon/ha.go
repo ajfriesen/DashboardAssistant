@@ -1198,10 +1198,11 @@ func (h *HAHub) handleBattery(w http.ResponseWriter, r *http.Request) {
 // pick a saver and show it.
 func (h *HAHub) handleScreensaver(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Name       *string `json:"name"`
-		Timeout    *int    `json:"timeout"`
-		Brightness *int    `json:"brightness"`
-		Active     *bool   `json:"active"`
+		Weather    *Weather `json:"weather"`
+		Name       *string  `json:"name"`
+		Timeout    *int     `json:"timeout"`
+		Brightness *int     `json:"brightness"`
+		Active     *bool    `json:"active"`
 	}
 	if !decodeJSON(w, r, &req) {
 		return
@@ -1217,6 +1218,9 @@ func (h *HAHub) handleScreensaver(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.Brightness != nil {
 		h.scr.SetBrightness(*req.Brightness)
+	}
+	if req.Weather != nil {
+		h.scr.setWeather(req.Weather)
 	}
 	if req.Active != nil {
 		var err error

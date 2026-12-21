@@ -39,6 +39,8 @@ const (
 // "saver off" on start.
 type Screensaver struct {
 	mu         sync.Mutex
+	weather    *Weather
+	weatherAt  time.Time
 	active     bool
 	name       string
 	timeout    int       // minutes; 0 disables the idle trigger
@@ -85,6 +87,9 @@ func (s *Screensaver) Page(name string) ([]byte, bool) {
 	}
 	if !slices.Contains(screensaverNames(), name) {
 		return nil, false
+	}
+	if name == "weather" {
+		name = "clock"
 	}
 	b, err := webFS.ReadFile(screensaverDir + "/" + name + ".html")
 	return b, err == nil
@@ -367,7 +372,7 @@ func loadScreensaverPrefs() screensaverPrefs {
 
 func screensaverNames() []string {
 	entries, _ := fs.ReadDir(webFS, screensaverDir)
-	var out []string
+	out := []string{"weather"}
 	for _, e := range entries {
 		if n, ok := strings.CutSuffix(e.Name(), ".html"); ok {
 			out = append(out, n)
@@ -415,4 +420,29 @@ func handleScreensaverScript(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 	_, _ = w.Write(b)
+}
+
+// Weather is refreshed every minute by Home Assistant while weather is selected.
+// An empty reading clears the display. Never persist stale conditions.
+type Weather struct {
+	Condition   string   `json:"condition"`
+	Temperature *float64 `json:"temperature"`
+	Unit        string   `json:"unit"`
+}
+
+func (s *Screensaver) setWeather(w *Weather) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.weather, s.weatherAt = w, time.Now()
+}
+
+func (s *Screensaver) handleWeather(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	reading, updated := s.weather, s.weatherAt
+	s.mu.Unlock()
+	if time.Since(updated) >= 3*time.Minute || reading == nil || reading.Temperature == nil || reading.Unit == "" || reading.Condition == "" {
+		reading = nil
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, reading)
 }
