@@ -517,6 +517,24 @@ def test_nix_builds_outside_the_tmpfs(shell):
     assert code != 0, "nix.conf sets build-dir; leave it at Nix's default"
 
 
+def kiosk_cache(shell, timeout=180):
+    """The kiosk's browser cache directory, once the kiosk session has made it.
+
+    It is in the session's runtime directory (XDG_CACHE_HOME in kiosk.nix), so
+    it exists only once greetd has logged the kiosk in. On a first boot these
+    tests can get there before that: the bench once ran them while the session
+    was still starting, and both failed on a healthy device. Waited for,
+    bounded, so a session that never starts still fails, saying so.
+    """
+    cache = f"/run/user/{kiosk_uid(shell)}/kiosk-cache"
+    _, _, code = shell.run(
+        f"for i in $(seq {timeout}); do [ -d {cache} ] && break; sleep 1; done; [ -d {cache} ]",
+        timeout=timeout + 30,
+    )
+    assert code == 0, f"no kiosk session after {timeout}s: {cache} never appeared"
+    return cache
+
+
 @pytest.mark.needs_display
 def test_browser_cache_is_in_ram(shell):
     """Chromium's caches are on tmpfs, and nothing cache-shaped is left on flash.
@@ -526,7 +544,7 @@ def test_browser_cache_is_in_ram(shell):
     is about), so no VM test ever starts a browser. checks.kiosk-flash-flags
     asserts the flags are *passed*; only a real session proves they took effect.
     """
-    cache = f"/run/user/{kiosk_uid(shell)}/kiosk-cache"
+    cache = kiosk_cache(shell)
     assert shell.run_check(f"findmnt -no FSTYPE -T {cache}") == ["tmpfs"]
     # Waited for, bounded: Chromium creates its disk cache lazily, and on a
     # first boot the kiosk can still be on the local waiting page when this
@@ -577,7 +595,7 @@ def test_browser_cache_stays_within_its_cap(shell):
     in a loop, with the files surviving the kill. Only reproducible with a real
     session rendering a real dashboard.
     """
-    cache = f"/run/user/{kiosk_uid(shell)}/kiosk-cache"
+    cache = kiosk_cache(shell)
     out = shell.run_check(f"du -sm {cache} | cut -f1")
     assert int(out[0]) < 96, f"browser cache is {out[0]} MiB, cap is 64 MiB"
 
