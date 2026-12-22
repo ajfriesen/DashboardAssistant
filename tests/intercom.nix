@@ -128,6 +128,11 @@ pkgs.testers.runNixOSTest {
            same => n,System(echo "''${code}" > /tmp/other-code)
            same => n,Wait(60)
           [from-device]
+          ; One that answers, and one that rings until the caller gives up.
+          exten => 600,1,Answer()
+           same => n,Wait(60)
+          exten => 601,1,Ringing()
+           same => n,Wait(30)
         '';
         "modules.conf" = ''
           [modules]
@@ -210,6 +215,10 @@ pkgs.testers.runNixOSTest {
     device.wait_for_unit("dashboard-assistant-daemon.service")
     token = device.wait_until_succeeds("cat /var/lib/dashboard-assistant/api-token").strip()
     door.wait_for_unit("asterisk.service")
+    # The registrar by address: baresip looks a host name up in DNS (NAPTR, SRV,
+    # then A) and the test network has no DNS server, so a call to a name
+    # waits for those lookups to time out.
+    door_ip = door.succeed("ip -4 -o addr show eth1 | awk '{print $4}' | cut -d/ -f1").strip()
 
     with subtest("the bar has a Call button on an intercom build and none without"):
         device.succeed("ls /etc/intercom-test/bar-*.json | wc -l | grep -qx ${toString count}")
@@ -252,6 +261,23 @@ pkgs.testers.runNixOSTest {
         retry(ok, timeout_seconds=timeout)
         return state()["intercom"]
 
+    def agent(cmd):
+        # One line over the control socket, as root: the agent's reply.
+        return device.succeed(
+            "${pkgs.python3}/bin/python3 -c '"
+            "import socket,sys; s=socket.socket(socket.AF_UNIX); s.settimeout(10); "
+            's.connect("/run/da-intercom/control.sock"); s.sendall(sys.argv[1].encode()+bytes([10])); '
+            'print(s.makefile("rb").readline().decode().strip())'
+            f"' {json.dumps(cmd)}"
+        ).strip()
+
+    def agent_state():
+        return json.loads(agent("state"))
+
+    def wait_agent(want, timeout=30):
+        retry(lambda _: agent_state()["state"] == want, timeout_seconds=timeout)
+        return agent_state()
+
     with subtest("the intercom is off until Home Assistant switches it on"):
         device.sleep(5)
         device.fail("systemctl is-active da-intercom.service")
@@ -274,7 +300,7 @@ pkgs.testers.runNixOSTest {
         assert code == "200", (code, out)
         assert json.loads(out)["license"]["licensed"] is True, out
         ic = intercom({
-            "registrar": "door",
+            "registrar": door_ip,
             "username": "dashboard-kitchen",
             "password": "s3cret!",
             "door_code": "1234",
@@ -391,6 +417,54 @@ pkgs.testers.runNixOSTest {
         heard = door.succeed("cat /tmp/other-code 2>/dev/null || true").strip()
         assert heard == "", f"the door code went to a call from someone else: {heard!r}"
 
+    with subtest("an outgoing call rings, then talks"):
+        before = state()["intercom"]
+        assert agent("dial 601") == "ok"
+        line = wait_agent("calling")
+        assert line["outgoing"] is True, line
+        ic = wait_state("in_call", timeout=15)
+        assert ic["caller"] == "" and ic["number"] == "", ic
+        assert ic["rings"] == before["rings"] and ic["calls"] == before["calls"], (before, ic)
+        door.succeed("rm -f /tmp/door-code")
+        code, out = post("/api/ha/intercom/call", {"action": "door"})
+        assert code == "409", (code, out)
+        door.fail("test -e /tmp/door-code")
+        call("hangup")
+        wait_agent("idle", timeout=15)
+        ic = wait_state("idle", timeout=15)
+        assert ic["rings"] == before["rings"] and ic["calls"] == before["calls"], ic
+
+    with subtest("an answered outgoing call"):
+        assert agent("dial 600") == "ok"
+        line = wait_agent("in_call", timeout=30)
+        assert line["outgoing"] is True, line
+        door.succeed("asterisk -rx 'core show channels' | grep -q dashboard-kitchen")
+        retry(lambda _: capturing() == 1, timeout_seconds=10)
+        assert agent("hangup") == "ok"
+        wait_agent("idle", timeout=15)
+        retry(lambda _: capturing() == 0, timeout_seconds=10)
+
+    with subtest("dial refuses what is not a number"):
+        assert agent("dial sip:600@door").startswith("error"), "a SIP address was dialled"
+        assert agent("dial 600;x").startswith("error")
+        assert agent_state()["state"] == "idle"
+
+    with subtest("quick dial from Home Assistant"):
+        entries = [{"name": "Garage", "number": "600"}, {"name": "Door", "number": "100"}]
+        ic = intercom({"quick_dial": entries})
+        assert ic["quick_dial"] == entries, ic
+        assert state()["intercom"]["quick_dial"] == entries
+        mode = device.succeed("stat -c '%a %G' /var/lib/dashboard-assistant/quick-dial.json").strip()
+        assert mode == "640 intercom-control", mode
+        shown = device.succeed("runuser -u kiosk -- cat /var/lib/dashboard-assistant/quick-dial.json")
+        assert json.loads(shown) == entries, shown
+        too_many = [{"name": f"n{i}", "number": "600"} for i in range(21)]
+        code, out = post("/api/ha/intercom", {"quick_dial": too_many})
+        assert code == "400", (code, out)
+        assert state()["intercom"]["quick_dial"] == entries
+        code, _ = post("/api/ha/intercom", {"quick_dial": entries}, tls=False)
+        assert code == "403", code
+
     with subtest("nobody but the registrar can ring the device"):
         # By address: the device names itself (modules/core), not after its node.
         ip = device.succeed("ip -4 -o addr show eth1 | awk '{print $4}' | cut -d/ -f1").strip()
@@ -401,7 +475,7 @@ pkgs.testers.runNixOSTest {
 
     with subtest("switching off stops the agent, and the account stays"):
         ic = intercom({"on": False})
-        assert ic["state"] == "off" and ic["registrar"] == "door", ic
+        assert ic["state"] == "off" and ic["registrar"] == door_ip, ic
         device.wait_until_fails("systemctl is-active da-intercom.service")
 
     with subtest("the agent never restarted"):
