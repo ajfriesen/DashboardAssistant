@@ -15,6 +15,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 // fakeIntercomAgent stands in for da-intercom-agent's control socket: it
@@ -91,6 +92,11 @@ func (a *fakeIntercomAgent) send(state, caller string) {
 // sendCall streams a state of a call from anyone but the door station.
 func (a *fakeIntercomAgent) sendCall(state, caller, number string) {
 	a.sendLine(map[string]any{"state": state, "caller": caller, "number": number, "ring": false})
+}
+
+// sendOutgoing streams a state of an outgoing call the device placed.
+func (a *fakeIntercomAgent) sendOutgoing(state, number string) {
+	a.sendLine(map[string]any{"state": state, "caller": number, "number": number, "ring": false, "outgoing": true})
 }
 
 func (a *fakeIntercomAgent) sendLine(line map[string]any) {
@@ -438,6 +444,55 @@ func TestIntercomCountsCallsApartFromRings(t *testing.T) {
 
 	if got := NewIntercom(licensed).Snapshot(); got.Calls != 1 || got.Rings != 0 {
 		t.Fatalf("after a restart: %d calls, %d rings", got.Calls, got.Rings)
+	}
+}
+
+// Home Assistant sees an outgoing call (ADR 0025) as a call in progress, with
+// no number, and it is neither a ring nor a call that wakes the screen.
+func TestIntercomReportsAnOutgoingCallAsInACall(t *testing.T) {
+	ic, _, dir := newTestIntercom(t, licensed)
+	disp, displayCmds := newTestDisplay(t)
+	h := intercomHub(ic)
+	h.disp = disp
+	intercomPost(h, "/api/ha/intercom", testAccountJSON, true)
+	intercomPost(h, "/api/ha/intercom", `{"on": true}`, true)
+	agent := startFakeIntercomAgent(t, dir)
+	go ic.Watch()
+	waitFor(t, "the daemon to watch the agent", agent.watching)
+
+	agent.send("idle", "")
+	waitFor(t, "idle", func() bool { return ic.Snapshot().State == "idle" })
+
+	for _, state := range []string{"calling", "in_call"} {
+		agent.sendOutgoing(state, "600")
+		waitFor(t, state, func() bool { return ic.Snapshot().State == "in_call" && ic.Busy() })
+		if s := ic.Snapshot(); s.State != "in_call" || s.Caller != "" || s.Number != "" || s.Ring || s.Rings != 0 || s.Calls != 0 {
+			t.Fatalf("outgoing %s: %+v", state, s)
+		}
+		if !ic.Busy() {
+			t.Fatalf("not busy while %s", state)
+		}
+	}
+	agent.send("idle", "")
+	waitFor(t, "idle again", func() bool { return ic.Snapshot().State == "idle" })
+	if ic.Busy() {
+		t.Fatal("busy after the call")
+	}
+	if s := ic.Snapshot(); s.Rings != 0 || s.Calls != 0 {
+		t.Fatalf("counts: %+v", s)
+	}
+
+	// No display command came: the person who dialed is at the screen.
+	got := make(chan string, 1)
+	go func() {
+		if displayCmds.Scan() {
+			got <- displayCmds.Text()
+		}
+	}()
+	select {
+	case line := <-got:
+		t.Fatalf("display command %q for an outgoing call", line)
+	case <-time.After(300 * time.Millisecond):
 	}
 }
 

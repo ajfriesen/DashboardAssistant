@@ -41,6 +41,10 @@ var (
 // A call from the door station is a ring (Ring), and the only kind the door
 // is opened to; a call from anyone else is just a call. Rings and Calls count
 // each kind since the device was set up, so Home Assistant announces each.
+//
+// An outgoing call the device placed (ADR 0025) is reported as in_call from
+// the first ring at the far end, with no Caller or Number, and is counted
+// in neither Rings nor Calls.
 type State struct {
 	On          bool   `json:"on"`
 	State       string `json:"state"`
@@ -113,6 +117,8 @@ type agentStatus struct {
 	Caller string `json:"caller"`
 	Number string `json:"number"`
 	Ring   bool   `json:"ring"`
+	// Outgoing is a call the device placed (ADR 0025).
+	Outgoing bool `json:"outgoing"`
 }
 
 // Intercom holds the settings and follows the agent.
@@ -186,11 +192,12 @@ func (ic *Intercom) On() bool {
 	return ic.s.On
 }
 
-// Busy reports a ring or a call under way: the screen saver stays away.
+// Busy reports a ring, a call or an outgoing call under way: the screen saver
+// stays away.
 func (ic *Intercom) Busy() bool {
 	ic.mu.Lock()
 	defer ic.mu.Unlock()
-	return ic.agent.State == "ringing" || ic.agent.State == "in_call"
+	return ic.agent.State == "ringing" || ic.agent.State == "calling" || ic.agent.State == "in_call"
 }
 
 func (ic *Intercom) licensed() bool {
@@ -245,7 +252,13 @@ func (ic *Intercom) Snapshot() State {
 			st.State = "error"
 		}
 	}
-	if st.State != "ringing" && st.State != "in_call" {
+	if st.State == "calling" {
+		// Home Assistant never sees "calling" (ADR 0025): an outgoing call is
+		// a call in progress.
+		st.State = "in_call"
+	}
+	if st.State != "ringing" && st.State != "in_call" || agent.Outgoing {
+		// Nor the number the device dialed.
 		st.Caller, st.Number, st.Ring = "", "", false
 	}
 	return st
