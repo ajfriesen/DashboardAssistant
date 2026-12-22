@@ -182,7 +182,11 @@
 
         # Dev flavour of the on-disk system — same base plus modules/dev.nix
         # (root SSH access). Build via `.#disk-image-dev`.
-        dashboard-assistant-x86-disk-dev = mkDiskSystem [ ./modules/dev.nix ];
+        dashboard-assistant-x86-disk-dev = mkDiskSystem [
+          ./modules/dev.nix
+          # Its VM, for iterating on the screen: `just vm` (modules/vm.nix).
+          ./modules/vm.nix
+        ];
 
         # Raspberry Pi 4 (aarch64) — SD-card image, for bring-up/testing on a Pi.
         # Build the flashable image via `.#rpi4-image` (aarch64; an x86 host

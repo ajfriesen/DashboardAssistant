@@ -11,6 +11,8 @@ help:
   @echo "  deploy-rpi5-dev HOST   Push the working tree to a dev Pi over SSH (no reflash)"
   @echo
   @echo "Run / connect (QEMU):"
+  @echo "  vm                     Boot the dev system in a QEMU window, no disk image"
+  @echo "  vm-lan [BRIDGE]        The same VM on the LAN through a host bridge, for pairing"
   @echo "  qemu-run               Boot the built disk image in QEMU"
   @echo "  qemu-ssh               SSH into the VM, tunnelling the daemon (:8080) and CDP (:9222)"
   @echo "  net-check              Hit the networking API from inside the guest"
@@ -199,6 +201,34 @@ qemu-run:
     -device virtio-serial-pci \
     -chardev qemu-vdagent,id=vdagent,name=vdagent,clipboard=on \
     -device virtserialport,chardev=vdagent,name=com.redhat.spice.0
+
+# Boot the x86 dev system in a QEMU window at 1024x600, for iterating on what
+# the screen shows: change something, close the window, run this again. No
+# disk image: the VM mounts the host's Nix store, so a rebuild takes seconds
+# (modules/vm.nix). The device's state lives in .vm-disk.qcow2 and survives
+# the rebuild; delete it to boot as a fresh device. `just qemu-ssh` reaches
+# it, as it does qemu-run.
+[doc('Boot the dev system in a QEMU window, no disk image')]
+vm: _vm-build
+  NIX_DISK_IMAGE=.vm-disk.qcow2 result-vm/bin/run-*-vm
+
+# The same VM, on the LAN through a host bridge instead of QEMU's private
+# network: it takes an address from the LAN's DHCP, and Home Assistant
+# discovers it and pairs with it as with a real device. The MAC is fixed, so
+# the router hands it the same address every run. Reach it with
+# `ssh root@<its address>`; `just qemu-ssh` is for `just vm` only.
+#
+# The host needs the bridge, and QEMU's setuid bridge helper allowed onto it
+# in /etc/qemu/bridge.conf (what virtualisation.libvirtd.allowedBridges sets
+# up on NixOS). With Docker on the host, frames crossing the bridge also have
+# to be let through iptables' FORWARD chain, whose policy Docker sets to DROP.
+[doc('Boot the dev VM on the LAN through a host bridge, for pairing')]
+vm-lan BRIDGE="br0": _vm-build
+  QEMU_NETWORK="-nic bridge,br={{BRIDGE}},helper=/run/wrappers/bin/qemu-bridge-helper,model=virtio-net-pci,mac=52:54:00:da:5e:01" \
+    NIX_DISK_IMAGE=.vm-disk.qcow2 result-vm/bin/run-*-vm
+
+_vm-build:
+  nix build .#nixosConfigurations.dashboard-assistant-x86-disk-dev.config.system.build.vm --out-link result-vm
 
 # SSH into the running VM with the daemon tunnelled to the host. The -L tunnel
 # delivers to the guest's *loopback*, which satisfies the wizard's loopback-only

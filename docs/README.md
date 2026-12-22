@@ -25,7 +25,9 @@ For working on Dashboard Assistant OS. Everything in this directory is for contr
 
 - `just build-disk-image` / `just build-rpi4` / `just build-rpi5`: build a board's image
 - `just build-disk-image-dev` / `just build-rpi5-dev`: dev images with root SSH
-- `just qemu-run`, then `just qemu-ssh`: boot the x86 image in QEMU and get a shell
+- `just vm`: the x86 dev system in a QEMU window at 1024x600, for working on what the screen shows. It builds no disk image (the VM mounts the host's Nix store), so a change is back on screen in about two minutes rather than a flash. Close the window and run it again to pick up a change; delete `.vm-disk.qcow2` to start as a fresh device. Home Assistant cannot reach it.
+- `just vm-lan`: the same VM on the LAN through a host bridge (`br0` unless you name another), so Home Assistant discovers it and pairs with it like a real device. The host needs the bridge and QEMU's bridge helper allowed onto it; the recipe's comment in the `justfile` lists what.
+- `just qemu-run`, then `just qemu-ssh`: boot the x86 image in QEMU and get a shell (`just qemu-ssh` reaches `just vm` too)
 - `just deploy-rpi5-dev HOST`: push the working tree to a dev Pi without reflashing
 - `just options`: list the `dashboardAssistant.*` NixOS options
 
