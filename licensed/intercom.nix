@@ -103,6 +103,15 @@ in
       readOnly = true;
       description = "da-intercom-overlay, the ring screen the kiosk session shows (modules/core/kiosk.nix).";
     };
+
+    dialer = lib.mkOption {
+      type = lib.types.package;
+      default = pkgs.callPackage ./da-dialer/da-dialer.nix { };
+      defaultText = lib.literalMD "`licensed/da-dialer`";
+      internal = true;
+      readOnly = true;
+      description = "da-dialer, the keypad the bar's Call button opens (modules/core/kiosk.nix).";
+    };
   };
 
   config = lib.mkIf cfg.enable {

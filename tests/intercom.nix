@@ -140,9 +140,21 @@ pkgs.testers.runNixOSTest {
   };
 
   nodes.device =
-    { lib, ... }:
+    { config, lib, ... }:
     {
       imports = [ ../modules/core/default.nix ];
+
+      # The bars as the kiosk session would start them, and the same bars of
+      # an image without the intercom, to read the Call button from.
+      environment.etc =
+        lib.concatMapAttrs
+          (name: bar: {
+            "intercom-test/bar-${name}.json".source = bar;
+          })
+          config.dashboardAssistant.kiosk.waybarConfigs
+        // lib.concatMapAttrs (name: bar: {
+          "intercom-test/without-${name}.json".source = bar;
+        }) withoutIntercom.dashboardAssistant.kiosk.waybarConfigs;
 
       dashboardAssistant.intercom.enable = true;
       # The stand-in license server from voice.nix, granting the intercom.
@@ -195,6 +207,13 @@ pkgs.testers.runNixOSTest {
     device.wait_for_unit("dashboard-assistant-daemon.service")
     token = device.wait_until_succeeds("cat /var/lib/dashboard-assistant/api-token").strip()
     door.wait_for_unit("asterisk.service")
+
+    with subtest("the bar has a Call button on an intercom build and none without"):
+        device.succeed("ls /etc/intercom-test/bar-*.json | wc -l | grep -qx 3")
+        device.succeed("ls /etc/intercom-test/without-*.json | wc -l | grep -qx 3")
+        for name in [${lib.concatMapStringsSep ", " (n: ''"${n}"'') (lib.attrNames withoutIntercom.dashboardAssistant.kiosk.waybarConfigs)}]:
+            device.succeed(f"grep -q custom/call /etc/intercom-test/bar-{name}.json")
+        device.fail("grep -l custom/call /etc/intercom-test/without-*.json")
 
     def state():
         return json.loads(device.succeed(

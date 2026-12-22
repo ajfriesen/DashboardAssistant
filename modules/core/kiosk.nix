@@ -1387,6 +1387,22 @@ let
   '';
   voiceModuleRef = lib.optionalString voice.enable ''"custom/voice", '';
 
+  # Call button (licensed/intercom.nix, docs/adr/0025): opens the dialer.
+  # `da-dialer bar` prints a phone while the intercom is idle and an empty text
+  # otherwise (ringing, in a call, or the intercom off), which hides the button
+  # as for the voice button above. Icon-only on both bars.
+  callModule = lib.optionalString intercom.enable ''
+    "custom/call": {
+      "exec": "${lib.getExe intercom.dialer} bar",
+      "return-type": "json",
+      "format": "{}",
+      "hide-empty-text": true,
+      "on-click": "${lib.getExe intercom.dialer}",
+      "tooltip": false
+    },
+  '';
+  callModuleRef = lib.optionalString intercom.enable ''"custom/call", '';
+
   # The labelled bar, in each language it speaks. waybarStart picks one by the
   # device locale (regionEnv), which Home Assistant sets; a locale change
   # restarts the session, so the bar follows it. The compact bar has no words.
@@ -1417,8 +1433,9 @@ let
         "height": 50,
         "modules-left": ["custom/home"],
         "modules-center": ["custom/prev", "custom/sponsor", "custom/next"],
-        "modules-right": [${vncModuleRef}${voiceModuleRef}"custom/kbd"],
+        "modules-right": [${vncModuleRef}${callModuleRef}${voiceModuleRef}"custom/kbd"],
         ${vncModule "●  ${l.remote}"}
+        ${callModule}
         ${voiceModule}
         "custom/kbd": {
           "format": "⌨  ${l.keyboard}",
@@ -1466,8 +1483,9 @@ let
       "height": 50,
       "modules-left": ["custom/home"],
       "modules-center": ["custom/prev", "custom/sponsor", "custom/next"],
-      "modules-right": [${vncModuleRef}${voiceModuleRef}"custom/kbd"],
+      "modules-right": [${vncModuleRef}${callModuleRef}${voiceModuleRef}"custom/kbd"],
       ${vncModule "●"}
+      ${callModule}
       ${voiceModule}
       "custom/kbd":     { "format": "⌨", "tooltip": false, "on-click": "${oskToggle}" },
       "custom/home":    { "format": "🏠", "tooltip": false, "on-click": "${navHome}" },
@@ -1548,6 +1566,13 @@ let
     #custom-voice.processing { background-color: #7c3aed; }
     #custom-voice.responding { background-color: #059669; }
     #custom-voice.error { background-color: #b91c1c; }
+    /* Call button: the intercom's dialer, shown while the intercom is idle. */
+    #custom-call {
+      padding: 0 16px;
+      margin: 5px;
+      background-color: #1e2633;
+      border-radius: 10px;
+    }
     #custom-sponsor {
       padding: 0 20px;
       min-width: 32px;
@@ -1565,6 +1590,7 @@ let
     window#waybar.compact #custom-next,
     window#waybar.compact #custom-kbd,
     window#waybar.compact #custom-vnc,
+    window#waybar.compact #custom-call,
     window#waybar.compact #custom-voice {
       padding: 0 10px;
       margin: 5px 3px;
