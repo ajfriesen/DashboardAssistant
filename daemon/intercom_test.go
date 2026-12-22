@@ -848,14 +848,17 @@ func TestIntercomRefusesABadQuickDial(t *testing.T) {
 			t.Errorf("%.80s accepted: %d", body, rec.Code)
 		}
 	}
+	const kept = `[{"name":"Kitchen","number":"21"}]`
+	if got := quickDialJSON(ic.Snapshot()); got != kept {
+		t.Fatalf("the kept list changed after the refusals: %s", got)
+	}
+	if b, _ := os.ReadFile(quickDialFile); strings.TrimSpace(string(b)) != kept {
+		t.Fatalf("the dialer's file changed after the refusals: %s", b)
+	}
 	// 40 characters of more than one byte each are fine: the limit counts characters.
 	ok, _ := json.Marshal(map[string]any{"quick_dial": []map[string]string{{"name": strings.Repeat("ü", 40), "number": "*#1"}}})
 	if rec := intercomPost(h, path, string(ok), true); rec.Code != 200 {
 		t.Errorf("40 multi-byte characters refused: %d %s", rec.Code, rec.Body)
-	}
-	intercomPost(h, path, `{"quick_dial": [{"name": "Kitchen", "number": "21"}]}`, true)
-	if got := quickDialJSON(ic.Snapshot()); got != `[{"name":"Kitchen","number":"21"}]` {
-		t.Fatalf("the kept list changed: %s", got)
 	}
 }
 
