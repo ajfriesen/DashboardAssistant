@@ -22,11 +22,12 @@ type fakeBaresip struct {
 	events chan Event
 	mu     sync.Mutex
 	sent   []string
+	params map[string][]string // the params of each command sent, by command
 	refuse map[string]error
 }
 
 func newFakeBaresip() *fakeBaresip {
-	return &fakeBaresip{events: make(chan Event, 16), refuse: map[string]error{}}
+	return &fakeBaresip{events: make(chan Event, 16), params: map[string][]string{}, refuse: map[string]error{}}
 }
 
 func (f *fakeBaresip) Events() <-chan Event { return f.events }
@@ -35,6 +36,7 @@ func (f *fakeBaresip) Command(cmd, params string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.sent = append(f.sent, strings.TrimSpace(cmd+" "+params))
+	f.params[cmd] = append(f.params[cmd], params)
 	return f.refuse[cmd]
 }
 
@@ -48,6 +50,13 @@ func (f *fakeBaresip) commands() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return append([]string(nil), f.sent...)
+}
+
+// paramsOf are the params of every cmd sent so far.
+func (f *fakeBaresip) paramsOf(cmd string) []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]string(nil), f.params[cmd]...)
 }
 
 func startAgent(t *testing.T, cfg Config) (*Agent, *fakeBaresip) {
@@ -277,13 +286,7 @@ func TestControlProtocol(t *testing.T) {
 	}
 	ask := func(c net.Conn, r *bufio.Reader, cmd string) string {
 		t.Helper()
-		c.SetDeadline(time.Now().Add(2 * time.Second))
-		fmt.Fprintln(c, cmd)
-		line, err := r.ReadString('\n')
-		if err != nil {
-			t.Fatalf("%s: %v", cmd, err)
-		}
-		return strings.TrimSpace(line)
+		return askControl(t, c, r, cmd)
 	}
 	readStatus := func(r *bufio.Reader) Status {
 		t.Helper()
@@ -301,7 +304,7 @@ func TestControlProtocol(t *testing.T) {
 	c, r := dial()
 	// door: whether the door can be opened from this call, so the ring
 	// overlay only offers it when it can: never without a call.
-	if got := ask(c, r, "state"); got != `{"state":"idle","caller":"","number":"","ring":false,"door":false}` {
+	if got := ask(c, r, "state"); got != `{"state":"idle","caller":"","number":"","ring":false,"outgoing":false,"door":false}` {
 		t.Fatalf("state: %s", got)
 	}
 	if got := ask(c, r, "answer"); !strings.HasPrefix(got, "error ") {
@@ -328,7 +331,7 @@ func TestControlProtocol(t *testing.T) {
 	if s := readStatus(wr); s != talking("Haustür") {
 		t.Fatalf("watch call %+v", s)
 	}
-	if got := ask(c, r, "state"); got != `{"state":"in_call","caller":"Haustür","number":"100","ring":true,"door":true}` {
+	if got := ask(c, r, "state"); got != `{"state":"in_call","caller":"Haustür","number":"100","ring":true,"outgoing":false,"door":true}` {
 		t.Fatalf("state in a ring's call: %s", got)
 	}
 	if got := ask(c, r, "door"); got != "ok" {
@@ -350,7 +353,7 @@ func TestStateSaysWhenThereIsNoDoorCode(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := strings.TrimSpace(line); got != `{"state":"unregistered","caller":"","number":"","ring":false,"door":false}` {
+	if got := strings.TrimSpace(line); got != `{"state":"unregistered","caller":"","number":"","ring":false,"outgoing":false,"door":false}` {
 		t.Fatalf("state: %s", got)
 	}
 }
@@ -451,4 +454,184 @@ func TestCallerNumber(t *testing.T) {
 			t.Errorf("callerNumber(%q) = %q, want %q", uri, got, want)
 		}
 	}
+}
+
+// dialled is the status of an outgoing call to number that the far end has
+// not answered yet.
+func dialled(number string) Status {
+	return Status{State: stateCalling, Caller: number, Number: number, Outgoing: true}
+}
+
+func outgoing(b *fakeBaresip, id, uri string) {
+	b.events <- Event{Class: "call", Type: "CALL_OUTGOING", ID: id, PeerURI: uri}
+}
+
+func TestAgentDialPlacesACall(t *testing.T) {
+	a, b := startAgent(t, Config{})
+	b.events <- Event{Class: "register", Type: "REGISTER_OK"}
+	waitStatus(t, a, Status{State: stateIdle})
+	if err := a.Dial("600"); err != nil {
+		t.Fatal(err)
+	}
+	if got := b.paramsOf("dial"); !slices.Equal(got, []string{"600"}) {
+		t.Fatalf("dial params %q, want 600", got)
+	}
+	outgoing(b, "o1", "sip:600@fritz.box")
+	waitStatus(t, a, dialled("600"))
+	b.events <- Event{Class: "call", Type: "CALL_ESTABLISHED", ID: "o1"}
+	waitStatus(t, a, Status{State: stateInCall, Caller: "600", Number: "600", Outgoing: true})
+	b.events <- Event{Class: "call", Type: "CALL_CLOSED", ID: "o1"}
+	waitStatus(t, a, Status{State: stateIdle})
+}
+
+func TestAgentDialRefusals(t *testing.T) {
+	a, b := startAgent(t, Config{DoorStation: doorStation})
+	if err := a.Dial("600"); !errors.Is(err, errNotRegistered) {
+		t.Fatalf("dial unregistered: %v", err)
+	}
+	b.events <- Event{Class: "register", Type: "REGISTER_OK"}
+	waitStatus(t, a, Status{State: stateIdle})
+	for _, n := range []string{"", "6 0", "1+2", "sip:600@x", "600;x", strings.Repeat("1", 33)} {
+		if err := a.Dial(n); !errors.Is(err, errBadNumber) {
+			t.Errorf("dial %q: %v, want errBadNumber", n, err)
+		}
+	}
+	ring(b, "Haustür")
+	waitStatus(t, a, rang("Haustür"))
+	if err := a.Dial("600"); !errors.Is(err, errBusy) {
+		t.Fatalf("dial during a ring: %v", err)
+	}
+	b.events <- Event{Class: "call", Type: "CALL_CLOSED", ID: "c1"}
+	waitStatus(t, a, Status{State: stateIdle})
+	outgoing(b, "o1", "sip:600@fritz.box")
+	waitStatus(t, a, dialled("600"))
+	if err := a.Dial("601"); !errors.Is(err, errBusy) {
+		t.Fatalf("dial during an outgoing call: %v", err)
+	}
+	if got := b.paramsOf("dial"); len(got) != 0 {
+		t.Fatalf("refused dials reached baresip: %q", got)
+	}
+}
+
+func TestValidNumber(t *testing.T) {
+	for n, want := range map[string]bool{
+		"600": true, "+4930123": true, "*21#": true, strings.Repeat("1", 32): true,
+		"": false, "+": false, "6 0": false, "1+2": false, "++1": false, "sip:600@x": false,
+		"600;x": false, strings.Repeat("1", 33): false,
+	} {
+		if validNumber(n) != want {
+			t.Errorf("validNumber(%q) = %v, want %v", n, !want, want)
+		}
+	}
+}
+
+// A quick-dial entry may be the door station's number: it is still a call
+// the device placed, with no door code and no ring.
+func TestAgentOutgoingCallToTheDoorStationIsNoRing(t *testing.T) {
+	a, b := startAgent(t, Config{DoorStation: doorStation, DoorCode: "1234"})
+	b.events <- Event{Class: "register", Type: "REGISTER_OK"}
+	waitStatus(t, a, Status{State: stateIdle})
+	if err := a.Dial(doorStation); err != nil {
+		t.Fatal(err)
+	}
+	outgoing(b, "o1", "sip:100@fritz.box")
+	b.events <- Event{Class: "call", Type: "CALL_ESTABLISHED", ID: "o1"}
+	waitStatus(t, a, Status{State: stateInCall, Caller: "100", Number: "100", Outgoing: true})
+	if a.Status().Ring {
+		t.Fatal("an outgoing call to the door station is a ring")
+	}
+	if err := a.Door(); !errors.Is(err, errNotARing) {
+		t.Fatalf("door: %v, want errNotARing", err)
+	}
+	c, s := net.Pipe()
+	go a.ServeControl(s)
+	defer c.Close()
+	c.SetDeadline(time.Now().Add(2 * time.Second))
+	fmt.Fprintln(c, "state")
+	line, err := bufio.NewReader(c).ReadString('\n')
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(line, `"door":false`) || !strings.Contains(line, `"outgoing":true`) {
+		t.Fatalf("state: %s", line)
+	}
+}
+
+func TestAgentTurnsAwayARingWhileCalling(t *testing.T) {
+	a, b := startAgent(t, Config{DoorStation: doorStation})
+	b.events <- Event{Class: "register", Type: "REGISTER_OK"}
+	waitStatus(t, a, Status{State: stateIdle})
+	outgoing(b, "o1", "sip:600@fritz.box")
+	waitStatus(t, a, dialled("600"))
+	b.events <- Event{Class: "call", Type: "CALL_INCOMING", ID: "c2", PeerURI: "sip:100@fritz.box"}
+	time.Sleep(50 * time.Millisecond)
+	waitStatus(t, a, dialled("600"))
+}
+
+func TestAgentOutgoingCallRejected(t *testing.T) {
+	a, b := startAgent(t, Config{})
+	b.events <- Event{Class: "register", Type: "REGISTER_OK"}
+	outgoing(b, "o1", "sip:600@fritz.box")
+	waitStatus(t, a, dialled("600"))
+	b.events <- Event{Class: "call", Type: "CALL_CLOSED", ID: "o1"}
+	waitStatus(t, a, Status{State: stateIdle})
+}
+
+func TestAgentEndsAnOutgoingCallAfterItsOwnLimit(t *testing.T) {
+	a, b := startAgent(t, Config{MaxCall: 50 * time.Millisecond, MaxOutgoingCall: 300 * time.Millisecond})
+	b.events <- Event{Class: "register", Type: "REGISTER_OK"}
+	outgoing(b, "o1", "sip:600@fritz.box")
+	b.events <- Event{Class: "call", Type: "CALL_ESTABLISHED", ID: "o1"}
+	waitStatus(t, a, Status{State: stateInCall, Caller: "600", Number: "600", Outgoing: true})
+	time.Sleep(150 * time.Millisecond)
+	if slices.Contains(b.commands(), "hangup") {
+		t.Fatalf("commands %q: hung up at the incoming limit", b.commands())
+	}
+	deadline := time.Now().Add(time.Second)
+	for !slices.Contains(b.commands(), "hangup") && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if !slices.Contains(b.commands(), "hangup") {
+		t.Fatalf("commands %q: the outgoing call was never ended", b.commands())
+	}
+}
+
+func TestAgentHasAnOutgoingCallLimitByDefault(t *testing.T) {
+	if a := NewAgent(Config{}, newFakeBaresip()); a.cfg.MaxOutgoingCall != 60*time.Minute {
+		t.Fatalf("outgoing call limit %v, want 60m", a.cfg.MaxOutgoingCall)
+	}
+}
+
+func TestControlDialRefusesWhatIsNotANumber(t *testing.T) {
+	a, b := startAgent(t, Config{})
+	b.events <- Event{Class: "register", Type: "REGISTER_OK"}
+	waitStatus(t, a, Status{State: stateIdle})
+	c, s := net.Pipe()
+	go a.ServeControl(s)
+	defer c.Close()
+	c.SetDeadline(time.Now().Add(2 * time.Second))
+	r := bufio.NewReader(c)
+	if got := askControl(t, c, r, "dial 600"); got != "ok" {
+		t.Fatalf("dial 600: %s", got)
+	}
+	for _, cmd := range []string{"dial  600", "dial sip:600@x", "dial", "dial 600;x"} {
+		if got := askControl(t, c, r, cmd); !strings.HasPrefix(got, "error ") {
+			t.Errorf("%q: %s, want an error", cmd, got)
+		}
+	}
+	if got := b.paramsOf("dial"); !slices.Equal(got, []string{"600"}) {
+		t.Fatalf("dial reached baresip with %q, want only 600", got)
+	}
+}
+
+// askControl sends one control command and returns the reply line.
+func askControl(t *testing.T, c net.Conn, r *bufio.Reader, cmd string) string {
+	t.Helper()
+	c.SetDeadline(time.Now().Add(2 * time.Second))
+	fmt.Fprintln(c, cmd)
+	line, err := r.ReadString('\n')
+	if err != nil {
+		t.Fatalf("%s: %v", cmd, err)
+	}
+	return strings.TrimSpace(line)
 }

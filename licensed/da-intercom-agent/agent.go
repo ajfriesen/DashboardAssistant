@@ -24,6 +24,7 @@ const (
 	stateUnregistered = "unregistered" // the registrar has not taken the account (yet)
 	stateIdle         = "idle"         // registered, no call
 	stateRinging      = "ringing"      // a call comes in: a ring, or anyone else's call
+	stateCalling      = "calling"      // the device called out, and the far end has not answered
 	stateInCall       = "in_call"      // answered: the microphone is open
 	stateError        = "error"        // baresip is gone
 )
@@ -31,12 +32,15 @@ const (
 // Status is what the agent publishes: the state, and who rings or talks.
 // Number is the caller's number, the user part of its SIP address. Ring says
 // the call is from the door station; any other call is answered and hung up
-// the same, but the door is never opened to it.
+// the same, but the door is never opened to it. Outgoing says the device
+// placed the call (Dial): Caller and Number are then the number called, and
+// the call is never a ring, even to the door station's number.
 type Status struct {
-	State  string `json:"state"`
-	Caller string `json:"caller"`
-	Number string `json:"number"`
-	Ring   bool   `json:"ring"`
+	State    string `json:"state"`
+	Caller   string `json:"caller"`
+	Number   string `json:"number"`
+	Ring     bool   `json:"ring"`
+	Outgoing bool   `json:"outgoing"`
 }
 
 // Baresip is the agent's view of baresip: its events, and its commands. A Ctrl
@@ -59,6 +63,8 @@ type Config struct {
 	RetryEvery  time.Duration
 	// How long a call may last before the agent ends it; 0 is maxCall.
 	MaxCall time.Duration
+	// How long an outgoing call may last; 0 is maxOutgoingCall.
+	MaxOutgoingCall time.Duration
 }
 
 // maxCall is how long a call may last: the microphone is open while it does,
@@ -67,12 +73,21 @@ type Config struct {
 // without a Hang up on the screen.
 const maxCall = 15 * time.Minute
 
+// maxOutgoingCall is the same for a call the device placed: the person
+// calling chose it, so it may go on longer. The ring overlay's limit for it
+// is the same (STUCK in licensed/da-intercom-overlay).
+const maxOutgoingCall = 60 * time.Minute
+
 var (
 	errNotRinging = errors.New("nothing is ringing")
 	errNoCall     = errors.New("there is no call")
 	errNotInCall  = errors.New("the call has not been answered")
 	errNoDoorCode = errors.New("no door code is set")
 	errNotARing   = errors.New("the call is not from the door station")
+
+	errBusy          = errors.New("a call is already under way")
+	errNotRegistered = errors.New("the registrar has not taken the account")
+	errBadNumber     = errors.New("a number is 1 to 32 of 0-9, * and #, with an optional leading +")
 )
 
 // Agent follows baresip and turns its events into one state. One goroutine
@@ -100,6 +115,9 @@ type Agent struct {
 func NewAgent(cfg Config, b Baresip) *Agent {
 	if cfg.MaxCall == 0 {
 		cfg.MaxCall = maxCall
+	}
+	if cfg.MaxOutgoingCall == 0 {
+		cfg.MaxOutgoingCall = maxOutgoingCall
 	}
 	a := &Agent{
 		cfg:      cfg,
@@ -187,12 +205,23 @@ func (a *Agent) onEvent(ev Event) {
 		// be posed as by anyone but the registrar.
 		ring := a.cfg.DoorStation != "" && number == a.cfg.DoorStation
 		a.set(Status{State: stateRinging, Caller: caller, Number: number, Ring: ring})
+	case "CALL_OUTGOING":
+		if a.call != "" {
+			return // baresip turns it away: one call at a time
+		}
+		a.call = ev.ID
+		number := callerNumber(ev.PeerURI)
+		a.set(Status{State: stateCalling, Caller: number, Number: number, Outgoing: true})
 	case "CALL_ESTABLISHED":
 		if ev.ID == a.call {
 			s := a.status
 			s.State = stateInCall
 			a.set(s)
-			time.AfterFunc(a.cfg.MaxCall, func() { a.do(func() { a.endLongCall(ev.ID) }) })
+			limit := a.cfg.MaxCall
+			if s.Outgoing {
+				limit = a.cfg.MaxOutgoingCall
+			}
+			time.AfterFunc(limit, func() { a.do(func() { a.endLongCall(ev.ID, limit) }) })
 		}
 	case "CALL_CLOSED":
 		if ev.ID != a.call {
@@ -208,11 +237,11 @@ func (a *Agent) onEvent(ev Event) {
 }
 
 // endLongCall hangs up call id if it is still going on at the call limit.
-func (a *Agent) endLongCall(id string) {
+func (a *Agent) endLongCall(id string, limit time.Duration) {
 	if a.call != id || a.status.State != stateInCall {
 		return
 	}
-	log.Printf("the call has lasted %v: hanging up", a.cfg.MaxCall)
+	log.Printf("the call has lasted %v: hanging up", limit)
 	// Outside the loop, which goes on following events while baresip answers.
 	go func() {
 		if err := a.b.Command("hangup", ""); err != nil {
@@ -292,6 +321,39 @@ func (a *Agent) Hangup() error {
 	})
 }
 
+// Dial places a call to number through the registrar. The call itself shows
+// as the CALL_OUTGOING event.
+func (a *Agent) Dial(number string) error {
+	return a.command(func() (string, string, error) {
+		switch {
+		case !validNumber(number):
+			return "", "", errBadNumber
+		case !a.registered:
+			return "", "", errNotRegistered
+		case a.call != "":
+			return "", "", errBusy
+		}
+		// baresip completes a bare number with the account's registrar.
+		return "dial", number, nil
+	})
+}
+
+// validNumber is the rule for a number the device may dial: 1 to 32 of 0-9,
+// * and #, with an optional leading +. The same rule lives in
+// licensed/intercom/validate.go; keep the two alike.
+func validNumber(n string) bool {
+	if n == "" || len(n) > 32 {
+		return false
+	}
+	for i := 0; i < len(n); i++ {
+		c := n[i]
+		if !(c >= '0' && c <= '9' || c == '*' || c == '#' || c == '+' && i == 0) {
+			return false
+		}
+	}
+	return len(n) > 1 || n != "+"
+}
+
 // Door sends the door code to the door station during a call from it, and
 // never to anyone else: the code opens the door.
 func (a *Agent) Door() error {
@@ -329,7 +391,8 @@ func (a *Agent) unwatch(ch chan Status) {
 //	answer   → ok | error <why>
 //	hangup   → ok | error <why>
 //	door     → ok | error <why>
-//	state    → {"state": …, "caller": …, "number": …, "ring": …, "door": …}
+//	dial <n> → ok | error <why>; n is the rest of the line, as is
+//	state    → {"state": …, "caller": …, "number": …, "ring": …, "outgoing": …, "door": …}
 //	watch    → the state as above, then a line per change until the client goes
 func (a *Agent) ServeControl(conn net.Conn) {
 	defer conn.Close()
@@ -340,7 +403,9 @@ func (a *Agent) ServeControl(conn net.Conn) {
 			return
 		}
 		var reply string
-		switch cmd := strings.TrimSpace(line); cmd {
+		cmd := strings.TrimSpace(line)
+		number, isDial := strings.CutPrefix(cmd, "dial ")
+		switch cmd {
 		case "answer":
 			reply = okOr(a.Answer())
 		case "hangup":
@@ -356,6 +421,10 @@ func (a *Agent) ServeControl(conn net.Conn) {
 			a.serveWatch(conn, r)
 			return
 		default:
+			if isDial {
+				reply = okOr(a.Dial(number))
+				break
+			}
 			reply = "error unknown command " + strconv.Quote(cmd)
 		}
 		if _, err := io.WriteString(conn, reply+"\n"); err != nil {
