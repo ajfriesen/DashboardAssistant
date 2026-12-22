@@ -568,6 +568,22 @@ func TestAgentTurnsAwayARingWhileCalling(t *testing.T) {
 	waitStatus(t, a, dialled("600"))
 }
 
+// baresip's "hangup" ends the call its menu selected, and an outgoing call is
+// never selected: it answers "no active call" (seen against Asterisk). The
+// agent ends its own calls with "hangupall".
+func TestAgentHangsUpAnOutgoingCallWithHangupall(t *testing.T) {
+	a, b := startAgent(t, Config{})
+	b.events <- Event{Class: "register", Type: "REGISTER_OK"}
+	outgoing(b, "o1", "sip:600@fritz.box")
+	waitStatus(t, a, dialled("600"))
+	if err := a.Hangup(); err != nil {
+		t.Fatal(err)
+	}
+	if got := b.commands(); !slices.Contains(got, "hangupall") || slices.Contains(got, "hangup") {
+		t.Fatalf("commands %q: want hangupall for an outgoing call", got)
+	}
+}
+
 func TestAgentOutgoingCallRejected(t *testing.T) {
 	a, b := startAgent(t, Config{})
 	b.events <- Event{Class: "register", Type: "REGISTER_OK"}
@@ -584,14 +600,14 @@ func TestAgentEndsAnOutgoingCallAfterItsOwnLimit(t *testing.T) {
 	b.events <- Event{Class: "call", Type: "CALL_ESTABLISHED", ID: "o1"}
 	waitStatus(t, a, Status{State: stateInCall, Caller: "600", Number: "600", Outgoing: true})
 	time.Sleep(150 * time.Millisecond)
-	if slices.Contains(b.commands(), "hangup") {
+	if slices.Contains(b.commands(), "hangupall") {
 		t.Fatalf("commands %q: hung up at the incoming limit", b.commands())
 	}
 	deadline := time.Now().Add(time.Second)
-	for !slices.Contains(b.commands(), "hangup") && time.Now().Before(deadline) {
+	for !slices.Contains(b.commands(), "hangupall") && time.Now().Before(deadline) {
 		time.Sleep(5 * time.Millisecond)
 	}
-	if !slices.Contains(b.commands(), "hangup") {
+	if !slices.Contains(b.commands(), "hangupall") {
 		t.Fatalf("commands %q: the outgoing call was never ended", b.commands())
 	}
 }

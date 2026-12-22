@@ -241,10 +241,11 @@ func (a *Agent) endLongCall(id string, limit time.Duration) {
 	if a.call != id || a.status.State != stateInCall {
 		return
 	}
+	outgoing := a.status.Outgoing
 	log.Printf("the call has lasted %v: hanging up", limit)
 	// Outside the loop, which goes on following events while baresip answers.
 	go func() {
-		if err := a.b.Command("hangup", ""); err != nil {
+		if err := a.b.Command(hangupCommand(outgoing), ""); err != nil {
 			log.Printf("hang up a long call: %v", err)
 		}
 	}()
@@ -317,8 +318,18 @@ func (a *Agent) Hangup() error {
 		if a.call == "" {
 			return "", "", errNoCall
 		}
-		return "hangup", "", nil
+		return hangupCommand(a.status.Outgoing), "", nil
 	})
+}
+
+// hangupCommand is baresip's command to end the call. Its "hangup" ends the
+// call the menu selected, and an outgoing call is never selected ("no active
+// call"), so those are ended with "hangupall"; the agent holds one call.
+func hangupCommand(outgoing bool) string {
+	if outgoing {
+		return "hangupall"
+	}
+	return "hangup"
 }
 
 // Dial places a call to number through the registrar. The call itself shows
