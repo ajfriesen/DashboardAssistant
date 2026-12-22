@@ -13,6 +13,9 @@
 //!
 //! - ringing: which door station rings, Answer and Decline. A call from anyone
 //!   but the door station says it is a call, with its caller
+//! - calling (an outgoing call the far end has not answered): the number and
+//!   Calling…, and Hang up alone. Once answered it is a call like any other,
+//!   without Open door
 //! - in a call: how long it has lasted, Open door (only with a door code, and
 //!   only in a call from the door station) and Hang up. A tap on Open door
 //!   says what came of it for a few seconds, in place of the duration: the
@@ -41,6 +44,8 @@ struct Words {
     hangup: &'static str,
     door_sent: &'static str,
     door_failed: &'static str,
+    /// Under the number while an outgoing call rings at the far end.
+    calling: &'static str,
 }
 
 // English first: what any language not here gets.
@@ -57,6 +62,7 @@ static LABELS: [(&str, Words); 2] = [
             hangup: "Hang up",
             door_sent: "Door code sent",
             door_failed: "Could not open the door",
+            calling: "Calling…",
         },
     ),
     (
@@ -71,18 +77,21 @@ static LABELS: [(&str, Words); 2] = [
             hangup: "Auflegen",
             door_sent: "Türcode gesendet",
             door_failed: "Tür konnte nicht geöffnet werden",
+            calling: "Wird angerufen…",
         },
     ),
 ];
 
 /// Seconds in one state before it gets out of the way: a registrar gives up
 /// ringing well before two minutes, and a talk at the door is not a phone
-/// call. The agent hangs up a call after the same 15 minutes (maxCall in
-/// licensed/da-intercom-agent), a moment before this, as it saw the call
-/// first. Any other state is not shown.
-fn stuck(state: &str) -> Option<u64> {
+/// call. The agent hangs up a call after the same 15 minutes, and an outgoing
+/// call after 60 (MaxCall and MaxOutgoingCall in licensed/da-intercom-agent),
+/// a moment before this, as it saw the call first. `calling` gets out of the
+/// way after the same two minutes as a ring. Any other state is not shown.
+fn stuck(state: &str, outgoing: bool) -> Option<u64> {
     match state {
-        "ringing" => Some(120),
+        "ringing" | "calling" => Some(120),
+        "in_call" if outgoing => Some(60 * 60),
         "in_call" => Some(15 * 60),
         _ => None,
     }
@@ -117,6 +126,8 @@ struct Status {
     ring: bool,
     door: bool,
     video: bool,
+    /// The device placed the call: it never rings, never opens the door.
+    outgoing: bool,
 }
 
 /// One line of the agent's `watch`: a JSON object with a state, or nothing
@@ -138,6 +149,7 @@ fn parse(line: &str) -> Result<Status, String> {
         ring: v.get("ring") == Some(&serde_json::Value::Bool(true)),
         video: v.get("video") == Some(&serde_json::Value::Bool(true)),
         door: v.get("door") == Some(&serde_json::Value::Bool(true)),
+        outgoing: v.get("outgoing") == Some(&serde_json::Value::Bool(true)),
     })
 }
 
@@ -299,7 +311,8 @@ impl Overlay {
     }
 
     fn wanted(&self) -> bool {
-        stuck(&self.status.borrow().state).is_some() && !self.dismissed.get()
+        let s = self.status.borrow();
+        stuck(&s.state, s.outgoing).is_some() && !self.dismissed.get()
     }
 
     fn get_out_of_the_way(&self, generation: u64, why: &str) {
@@ -369,8 +382,11 @@ impl Overlay {
     // --- what is on screen
 
     fn tick(&self) {
-        let state = self.status.borrow().state.clone();
-        if let Some(limit) = stuck(&state) {
+        let (state, outgoing) = {
+            let s = self.status.borrow();
+            (s.state.clone(), s.outgoing)
+        };
+        if let Some(limit) = stuck(&state, outgoing) {
             if self.wanted() && self.since.get().elapsed() > Duration::from_secs(limit) {
                 self.get_out_of_the_way(self.generation.get(), &format!("{state} for {limit} s"));
             }
@@ -443,7 +459,10 @@ impl Overlay {
         } else {
             &status.caller
         });
-        if ringing {
+        let calling = status.state == "calling";
+        if calling {
+            self.sub.set_text(w.calling);
+        } else if ringing {
             self.sub.set_text(if status.ring {
                 w.at_the_door
             } else {
@@ -459,7 +478,9 @@ impl Overlay {
         // the door can be opened, and the screen never offers it to anyone
         // else.
         self.door
-            .set_visible(!ringing && status.ring && status.door);
+            .set_visible(
+                status.state == "in_call" && status.ring && status.door && !status.outgoing,
+            );
         if self.notice.borrow().as_ref().is_some_and(|n| n.sent) {
             self.door.add_css_class("sent");
         } else {
@@ -535,6 +556,28 @@ mod tests {
         // Only true is true, and a caller that is not a string is no caller.
         let s = parse(r#"{"state":"in_call","caller":5,"ring":"yes","door":1}"#).unwrap();
         assert_eq!((s.caller.as_str(), s.ring, s.door), ("", false, false));
+    }
+
+    #[test]
+    fn outgoing_is_read() {
+        let s = parse(r#"{"state":"calling","caller":"600","outgoing":true}"#).unwrap();
+        assert!(s.outgoing);
+        for line in [
+            r#"{"state":"calling","outgoing":"yes"}"#,
+            r#"{"state":"calling","outgoing":1}"#,
+            r#"{"state":"calling"}"#,
+        ] {
+            assert!(!parse(line).unwrap().outgoing, "{line}");
+        }
+    }
+
+    #[test]
+    fn how_long_a_state_may_last() {
+        assert_eq!(stuck("calling", true), Some(120));
+        assert_eq!(stuck("in_call", true), Some(3600));
+        assert_eq!(stuck("in_call", false), Some(900));
+        assert_eq!(stuck("ringing", false), Some(120));
+        assert_eq!(stuck("idle", false), None);
     }
 
     #[test]

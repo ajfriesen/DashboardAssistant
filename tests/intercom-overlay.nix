@@ -11,6 +11,7 @@
 # shows that colour. What the screen says is read off it with OCR.
 #
 # - idle: nothing is drawn, and a tap goes through
+# - calling (an outgoing call): the number, Calling…, Hang up alone
 # - ringing: Answer and Decline, and a tap on Answer answers
 # - a call from anyone but the door station: it says so, and never offers to
 #   open the door
@@ -400,6 +401,31 @@ pkgs.testers.runNixOSTest {
     with subtest("no door code, no Open door"):
         set_state("in_call", door=False)
         until(buttons("hangup"), "Open door showed without a door code")
+
+    with subtest("calling: the number, Calling…, and Hang up alone"):
+        call = {"state": "calling", "caller": "600", "number": "600", "ring": False, "outgoing": True, "door": False}
+        set_raw(json.dumps(call))
+        v = until(buttons("hangup"), "the calling screen showed more or less than Hang up")
+        until_says("600", "the calling screen did not say the number")
+        until_says("Calling", "the calling screen did not say Calling")
+        keep("calling")
+        hangups = commands().count("hangup")
+        tap(v, "hangup")
+        machine.wait_until_succeeds(f"[ $(grep -cx hangup /run/fake-agent/commands) -gt {hangups} ]", timeout=10)
+        set_state("idle")
+        until(hidden, "the overlay stayed")
+
+    with subtest("calling, then closed"):
+        set_raw(json.dumps(call))
+        until(buttons("hangup"), "the calling screen never showed")
+        set_state("idle")
+        until(hidden, "the overlay stayed after the far end closed")
+
+    with subtest("an answered outgoing call offers no Open door"):
+        set_raw(json.dumps({**call, "state": "in_call", "door": True, "ring": True}))
+        until(buttons("hangup"), "Open door showed in an outgoing call")
+        set_state("idle")
+        until(hidden, "the overlay stayed")
 
     with subtest("back to idle: gone again, and taps reach the dashboard"):
         set_state("idle")
