@@ -29,6 +29,7 @@ rustPlatform.buildRustPackage {
       (lib.fileset.fileFilter (f: f.hasExt "rs" || f.name == "Cargo.toml") ../da-overlay)
       (lib.fileset.fileFilter (f: f.hasExt "rs" || f.name == "Cargo.toml") ../da-voice-overlay)
       (lib.fileset.fileFilter (f: f.hasExt "rs" || f.name == "Cargo.toml") ../da-intercom-overlay)
+      (lib.fileset.fileFilter (f: f.hasExt "rs" || f.name == "Cargo.toml") ../da-dialer)
     ];
   };
   cargoLock.lockFile = ../Cargo.lock;

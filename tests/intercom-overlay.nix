@@ -21,6 +21,10 @@
 # - stuck: a tap the agent refuses, a line it cannot read, a ring that never
 #   ends and an agent that goes away all take it off the screen; a refused
 #   Open door does not, as the call goes on
+# - the dialer (licensed/da-dialer, docs/adr/0025): its bar button only while
+#   idle, a number typed on the keypad and a quick-dial entry are dialled, and
+#   it hides when a ring comes, when left alone, and when run again. It logs
+#   where its buttons are, and each tap goes there
 #
 # And the kiosk's own Sway config starts the overlay on an intercom build.
 {
@@ -30,6 +34,7 @@
 }:
 let
   overlay = pkgs.callPackage ../licensed/da-intercom-overlay/da-intercom-overlay.nix { };
+  dialer = pkgs.callPackage ../licensed/da-dialer/da-dialer.nix { };
   touchscreen = import ./touchscreen.nix { inherit pkgs; };
 
   # The agent's control protocol (licensed/da-intercom-agent/agent.go,
@@ -235,13 +240,13 @@ pkgs.testers.runNixOSTest {
     machine.wait_for_unit("headless-kiosk.service")
     machine.wait_until_succeeds(f"ls {run}/sway-ipc.*.sock")
 
-    def as_kiosk(cmd, background=False):
+    def as_kiosk(cmd, background=False, log="/tmp/overlay.log"):
         env = (
             f"XDG_RUNTIME_DIR={run} WAYLAND_DISPLAY=wayland-1 "
             f"SWAYSOCK=$(ls {run}/sway-ipc.*.sock)"
         )
         if background:
-            machine.succeed(f"runuser -u kiosk -- sh -c '{env} {cmd} >/tmp/overlay.log 2>&1 &'")
+            machine.succeed(f"runuser -u kiosk -- sh -c '{env} {cmd} >{log} 2>&1 &'")
             return ""
         return machine.succeed(f"runuser -u kiosk -- env {env} {cmd}")
 
@@ -477,6 +482,118 @@ pkgs.testers.runNixOSTest {
         until(hidden, "the overlay stayed up past two minutes of ringing")
         set_state("idle")
         machine.sleep(1)
+
+    # The dialer, over the same fake agent as the ring screen.
+    agent = "--control /run/fake-agent/control.sock"
+    machine.succeed(
+        "echo '[{\"name\":\"Garage\",\"number\":\"700\"}]' > /run/fake-agent/quick-dial.json",
+        "chmod 0640 /run/fake-agent/quick-dial.json",
+        "chgrp $(id -gn kiosk) /run/fake-agent/quick-dial.json",
+    )
+    run_dialer = (
+        f"${dialer}/bin/da-dialer {agent} "
+        "--quick-dial /run/fake-agent/quick-dial.json --idle-seconds 5"
+    )
+
+    def dialer_log():
+        return machine.succeed("cat /tmp/dialer.log")
+
+    def hides():
+        return dialer_log().count("hidden ")
+
+    def until_hidden(before, what):
+        try:
+            machine.wait_until_succeeds(f"[ $(grep -c '^hidden ' /tmp/dialer.log) -gt {before} ]", timeout=15)
+        except Exception:
+            machine.log("dialer log:\n" + dialer_log())
+            raise AssertionError(what)
+
+    def shows():
+        return dialer_log().count("layout call ")
+
+    def until_shown(before):
+        # The buttons' places from the newest show.
+        machine.wait_until_succeeds(f"[ $(grep -c '^layout call ' /tmp/dialer.log) -gt {before} ]", timeout=15)
+        at = {}
+        for line in dialer_log().splitlines():
+            if line.startswith("layout "):
+                _, name, x, y = line.split()
+                at[name] = (int(x), int(y))
+        return at
+
+    def show_dialer():
+        before = shows()
+        as_kiosk(run_dialer)
+        return until_shown(before)
+
+    def press(at, *names):
+        for name in names:
+            tap_at(*at[name])
+            # Past the 150 ms in which one tap can arrive twice.
+            time.sleep(0.4)
+
+    def expect_dial(number):
+        try:
+            machine.wait_until_succeeds(f"grep -qx 'dial {number}' /run/fake-agent/commands", timeout=10)
+        except Exception:
+            machine.log("dialer log:\n" + dialer_log())
+            raise
+
+    def dialers():
+        # [d] keeps the shell that runs pgrep, whose command line holds the
+        # pattern, from counting.
+        return int(machine.succeed("pgrep -fc '[d]a-dialer(-wrapped)? --control' || true").strip() or 0)
+
+    with subtest("the bar button only while idle"):
+        set_state("idle")
+        as_kiosk(f"timeout 5 ${dialer}/bin/da-dialer bar {agent}", background=True, log="/tmp/bar.log")
+        machine.wait_until_succeeds("grep -q 'text' /tmp/bar.log", timeout=10)
+        set_state("in_call")
+        machine.wait_until_succeeds("[ $(grep -c text /tmp/bar.log) -ge 2 ]", timeout=10)
+        lines = machine.succeed("head -n 2 /tmp/bar.log").splitlines()
+        assert lines == ['{"text": "📞"}', '{"text": ""}'], lines
+        set_state("idle")
+        until(hidden, "the ring screen stayed")
+
+    with subtest("keypad: 6 0 0 and Call dials 600"):
+        as_kiosk(run_dialer, background=True, log="/tmp/dialer.log")
+        at = until_shown(0)
+        assert "quick:700" in at, f"no quick-dial entry:\n{dialer_log()}"
+        until_says("Ready", "the dialer did not say it was ready")
+        keep("dialer")
+        before = hides()
+        press(at, "6", "0", "0", "call")
+        expect_dial("600")
+        until_hidden(before, "the dialer stayed after dialling")
+
+    with subtest("quick dial calls at once"):
+        at = show_dialer()
+        before = hides()
+        press(at, "quick:700")
+        expect_dial("700")
+        until_hidden(before, "the dialer stayed after a quick dial")
+
+    with subtest("a ring hides the dialer"):
+        show_dialer()
+        before = hides()
+        set_state("ringing")
+        until_hidden(before, "a ring left the dialer up")
+        until(buttons("answer", "hangup"), "the ring screen did not show the ring")
+        set_state("idle")
+        until(hidden, "the ring screen stayed")
+
+    with subtest("left alone it hides"):
+        show_dialer()
+        before = hides()
+        machine.sleep(7)
+        assert hides() > before, f"the dialer stayed past its 5 s:\n{dialer_log()}"
+
+    with subtest("a second run toggles"):
+        show_dialer()
+        before = hides()
+        as_kiosk(run_dialer)
+        until_hidden(before, "a second run did not hide the dialer")
+        assert dialers() == 1, f"{dialers()} dialers running"
 
     with subtest("the agent going away clears the screen, and is logged once"):
         set_state("in_call")

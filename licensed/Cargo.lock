@@ -48,6 +48,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "da-dialer"
+version = "0.1.0"
+dependencies = [
+ "da-overlay",
+ "serde_json",
+]
+
+[[package]]
 name = "da-intercom-overlay"
 version = "0.1.0"
 dependencies = [

@@ -5,7 +5,7 @@
 # da-overlay for their window and the agent's control socket.
 [workspace]
 resolver = "2"
-members = ["da-overlay", "da-voice-overlay", "da-intercom-overlay"]
+members = ["da-overlay", "da-voice-overlay", "da-intercom-overlay", "da-dialer"]
 
 [workspace.package]
 edition = "2021"
