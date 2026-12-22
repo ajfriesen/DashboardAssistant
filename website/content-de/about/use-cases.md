@@ -416,6 +416,43 @@ zeigt **Eingehender Anruf**, und **Tür öffnen** gibt es nicht. In Home Assista
 löst so ein Anruf das Ereignis **Anruf** des Geräts aus statt des
 Türklingel-Ereignisses.
 
+### Anrufen {#intercom-calling-out}
+
+Das Gerät kann auch selbst anrufen, die Türstation oder jede andere Nummer, die
+die Registrierungsstelle kennt, etwa ein anderes Telefon an der Fritz!Box.
+Solange die Gegensprechanlage ruht, zeigt die Leiste eine Taste **📞**. Tipp
+darauf, und die Wähltastatur öffnet sich über dem ganzen Bildschirm: eine
+Tastatur, **📞** zum Anrufen, **✕** zum Schließen und **⌫**, um die letzte Ziffer
+zu löschen. Ein Anruf an eine getippte Nummer ist ein ausgehender Anruf.
+
+Die Kurzwahl ist die Liste der Nummern, die du oft anrufst. Sie steht neben der
+Tastatur, auf einem Bildschirm, der höher als breit ist, darunter. Ein Tipp auf
+einen Eintrag ruft sofort an.
+
+Die Wähltastatur schließt sich von selbst nach 60 Sekunden ohne Tipp und
+sobald ein Anruf beginnt. Ein ausgehender Anruf erscheint dann auf dem
+Klingelbildschirm als die gewählte Nummer, **Wird angerufen…** und **Auflegen**.
+Sobald die Gegenseite annimmt, ist es ein Gespräch wie jedes andere. Ein
+ausgehender Anruf endet von selbst nach 60 Minuten.
+
+Die Kurzwahl richtest du unter **Konfigurieren → Gegensprechanlage** im Feld
+**Kurzwahl** ein, einen Eintrag `Name = Nummer` pro Zeile, zum Beispiel
+`Küche = 612`. Es sind bis zu 20 Einträge möglich. Ein Name hat bis zu 40
+Zeichen. Eine Nummer besteht aus Ziffern, `*` und `#`, optional mit einem `+`
+davor. Ist ein Eintrag falsch, lehnt Home Assistant die ganze Liste ab und sagt,
+welcher. Lass das Feld leer, um die Liste zu löschen.
+
+> [!NOTE] Gib die Registrierungsstelle als Adresse an, wenn dein Netz keinen DNS dafür hat
+> Gibst du die Registrierungsstelle als Namen an, etwa `fritz.box`, muss das
+> Gerät diesen Namen auflösen können. Kann es das nicht, wartet ein ausgehender
+> Anruf mehrere Dutzend Sekunden, bevor er fehlschlägt. Trag stattdessen die
+> IP-Adresse der Registrierungsstelle ein.
+
+Während eines Gesprächs gibt es noch keine Tastatur, du kannst vom Gerät also
+keine Tastentöne senden. Home Assistant sieht einen ausgehenden Anruf als **im
+Gespräch**, ohne die Nummer. Es zählt ihn nicht, löst kein Ereignis dafür aus
+und kann keinen auslösen.
+
 ### Gut zu wissen {#intercom-good-to-know}
 
 - Das Mikrofon ist nur während eines Gesprächs an, nie während es klingelt oder

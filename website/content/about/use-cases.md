@@ -398,6 +398,37 @@ another phone on the Fritz!Box. It rings the same way, but the screen says
 **Incoming call** and there is no **Open door**. In Home Assistant, such a call
 fires the device's **Call** event instead of the doorbell event.
 
+### Calling out {#intercom-calling-out}
+
+The device can place a call too, to the door station or to any other number the
+registrar knows, such as another phone on the Fritz!Box. While the intercom is
+idle, the bar shows a **📞** button. Tap it and the dialer opens over the whole
+screen: a keypad, **📞** to call, **✕** to close and **⌫** to delete the last
+digit. A call to a number you type is an outgoing call.
+
+Quick dial is the list of numbers you call often. It shows beside the keypad,
+or under it on a screen taller than wide. A tap on an entry calls at once.
+
+The dialer closes by itself after 60 seconds without a tap, and when any call
+starts. An outgoing call then shows on the ring screen as the number you
+called, **Calling…** and **Hang up**. Once the other end answers, it is a call
+like any other. An outgoing call ends by itself after 60 minutes.
+
+To set up quick dial, open **Configure → Intercom** and fill in **Quick dial**,
+one `Name = number` per line, for example `Kitchen = 612`. It takes up to 20
+entries. A name is up to 40 characters. A number is digits, `*` and `#`, with
+an optional `+` in front. If one entry is wrong, Home Assistant refuses the
+whole list and says which. Leave the field empty to clear the list.
+
+> [!NOTE] Give the registrar as an address if your network has no DNS for it
+> If you enter the registrar by name, such as `fritz.box`, the device must be
+> able to look that name up. If it can't, an outgoing call waits tens of seconds
+> before it fails. Enter the registrar's IP address instead.
+
+There's no keypad during a call yet, so you can't send touch tones from the
+device. Home Assistant sees an outgoing call as **in call**, without the
+number. It doesn't count it, fires no event for it, and can't place one.
+
 ### Good to know {#intercom-good-to-know}
 
 - The microphone is only on during a call, never while it rings or is idle.
