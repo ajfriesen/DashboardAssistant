@@ -16,6 +16,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"dashboard-assistant-licensed/intercom"
 )
 
 // fakeIntercomAgent stands in for da-intercom-agent's control socket: it
@@ -651,6 +653,10 @@ func TestAFactoryResetForgetsTheIntercomAtOnce(t *testing.T) {
 	h.disp = disp
 	intercomPost(h, "/api/ha/intercom", testAccountJSON, true)
 	intercomPost(h, "/api/ha/intercom", `{"on": true}`, true)
+	intercomPost(h, "/api/ha/intercom", `{"quick_dial": [{"name": "Kitchen", "number": "21"}]}`, true)
+	if _, err := os.Stat(quickDialFile); err != nil {
+		t.Fatal(err)
+	}
 	agent := startFakeIntercomAgent(t, dir)
 	go ic.Watch()
 	waitFor(t, "the daemon to watch the agent", agent.watching)
@@ -668,7 +674,7 @@ func TestAFactoryResetForgetsTheIntercomAtOnce(t *testing.T) {
 	}
 	agent.send("ringing", "Haustür")
 	expectCmd(t, displayCmds, "on")
-	for _, f := range []string{intercomFile, intercomEnvFile} {
+	for _, f := range []string{intercomFile, intercomEnvFile, quickDialFile} {
 		if _, err := os.Stat(f); !os.IsNotExist(err) {
 			t.Errorf("%s is back after a factory reset", filepath.Base(f))
 		}
@@ -747,5 +753,130 @@ func TestDoorbellPreviewYieldsToCalls(t *testing.T) {
 	expectCmd(t, commands, "stop")
 	if ring() != "" || s.Active() {
 		t.Fatal("preview over an incoming SIP call")
+	}
+}
+
+func quickDialOf(t *testing.T, rec *httptest.ResponseRecorder) []any {
+	t.Helper()
+	l, ok := intercomSection(t, rec)["quick_dial"].([]any)
+	if !ok {
+		t.Fatalf("quick_dial is not a list: %s", rec.Body)
+	}
+	return l
+}
+
+func TestIntercomQuickDialIsKeptAndWrittenForTheDialer(t *testing.T) {
+	ic, u, _ := newTestIntercom(t, licensed)
+	h := intercomHub(ic)
+	intercomPost(h, "/api/ha/intercom", `{"on": true}`, true)
+	intercomPost(h, "/api/ha/intercom", testAccountJSON, true)
+	u.mu.Lock()
+	before := len(u.calls)
+	u.mu.Unlock()
+
+	rec := intercomPost(h, "/api/ha/intercom", `{"quick_dial": [{"name": "Kitchen", "number": "21"}, {"name": "  Garage ", "number": "+4930123"}]}`, true)
+	if rec.Code != 200 {
+		t.Fatalf("POST = %d: %s", rec.Code, rec.Body)
+	}
+	want := `[{"name":"Kitchen","number":"21"},{"name":"Garage","number":"+4930123"}]`
+	if got, _ := json.Marshal(quickDialOf(t, rec)); string(got) != want {
+		t.Fatalf("quick_dial = %s, want %s", got, want)
+	}
+	b, err := os.ReadFile(quickDialFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.TrimSpace(string(b)) != want {
+		t.Fatalf("the dialer's file holds %s, want %s", b, want)
+	}
+	if fi, _ := os.Stat(quickDialFile); fi.Mode().Perm() != 0o640 {
+		t.Errorf("the dialer's file is %v, want 0640", fi.Mode().Perm())
+	}
+	if again := quickDialJSON(NewIntercom(licensed).Snapshot()); again != want {
+		t.Fatalf("after a restart: %s", again)
+	}
+	u.mu.Lock()
+	after := len(u.calls)
+	u.mu.Unlock()
+	if after != before {
+		t.Fatalf("a quick-dial change restarted the agent: unit calls %d -> %d", before, after)
+	}
+}
+
+func quickDialJSON(s intercom.State) string {
+	b, _ := json.Marshal(s.QuickDial)
+	return string(b)
+}
+
+func TestIntercomQuickDialIsEmptyNotMissing(t *testing.T) {
+	ic, _, _ := newTestIntercom(t, licensed)
+	h := intercomHub(ic)
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/api/ha/state", nil)
+	req.Header.Set("Authorization", "Bearer tok")
+	h.routes().ServeHTTP(rec, req)
+	if !strings.Contains(rec.Body.String(), `"quick_dial":[]`) {
+		t.Fatalf("a fresh intercom has no empty quick_dial: %s", rec.Body)
+	}
+}
+
+func TestIntercomRefusesABadQuickDial(t *testing.T) {
+	ic, _, _ := newTestIntercom(t, licensed)
+	h := intercomHub(ic)
+	const path = "/api/ha/intercom"
+	intercomPost(h, path, `{"quick_dial": [{"name": "Kitchen", "number": "21"}]}`, true)
+	var twentyOne []map[string]string
+	for i := 0; i < 21; i++ {
+		twentyOne = append(twentyOne, map[string]string{"name": "n", "number": "1"})
+	}
+	many, _ := json.Marshal(map[string]any{"quick_dial": twentyOne})
+	bodies := []string{
+		string(many),
+		`{"quick_dial": [{"name": "", "number": "1"}]}`,
+		`{"quick_dial": [{"name": "   ", "number": "1"}]}`,
+		`{"quick_dial": [{"name": "` + strings.Repeat("x", 41) + `", "number": "1"}]}`,
+		`{"quick_dial": [{"name": "a\nb", "number": "1"}]}`,
+		`{"quick_dial": [{"name": "ok", "number": "sip:1@x"}]}`,
+		`{"quick_dial": [{"name": "ok", "number": "+"}]}`,
+		`{"quick_dial": [{"name": "ok", "number": "1+2"}]}`,
+		`{"quick_dial": [{"name": "ok", "number": ""}]}`,
+		`{"quick_dial": [{"name": "ok", "number": "` + strings.Repeat("1", 33) + `"}]}`,
+		`{"quick_dial": [{"name": "fine", "number": "1"}, {"name": "bad", "number": "x"}]}`,
+	}
+	for _, body := range bodies {
+		if rec := intercomPost(h, path, body, true); rec.Code != http.StatusBadRequest {
+			t.Errorf("%.80s accepted: %d", body, rec.Code)
+		}
+	}
+	// 40 characters of more than one byte each are fine: the limit counts characters.
+	ok, _ := json.Marshal(map[string]any{"quick_dial": []map[string]string{{"name": strings.Repeat("ü", 40), "number": "*#1"}}})
+	if rec := intercomPost(h, path, string(ok), true); rec.Code != 200 {
+		t.Errorf("40 multi-byte characters refused: %d %s", rec.Code, rec.Body)
+	}
+	intercomPost(h, path, `{"quick_dial": [{"name": "Kitchen", "number": "21"}]}`, true)
+	if got := quickDialJSON(ic.Snapshot()); got != `[{"name":"Kitchen","number":"21"}]` {
+		t.Fatalf("the kept list changed: %s", got)
+	}
+}
+
+func TestIntercomQuickDialClears(t *testing.T) {
+	ic, _, _ := newTestIntercom(t, licensed)
+	h := intercomHub(ic)
+	const path = "/api/ha/intercom"
+	intercomPost(h, path, `{"quick_dial": [{"name": "Kitchen", "number": "21"}]}`, true)
+	rec := intercomPost(h, path, `{"quick_dial": []}`, true)
+	if rec.Code != 200 || len(quickDialOf(t, rec)) != 0 {
+		t.Fatalf("clearing: %d %s", rec.Code, rec.Body)
+	}
+	if b, _ := os.ReadFile(quickDialFile); strings.TrimSpace(string(b)) != "[]" {
+		t.Fatalf("the dialer's file holds %q, want []", b)
+	}
+}
+
+func TestIntercomQuickDialOnlyOverTLS(t *testing.T) {
+	ic, _, _ := newTestIntercom(t, licensed)
+	h := intercomHub(ic)
+	if rec := intercomPost(h, "/api/ha/intercom", `{"quick_dial": []}`, false); rec.Code != http.StatusForbidden {
+		t.Fatalf("cleartext POST = %d, want 403", rec.Code)
 	}
 }

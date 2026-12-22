@@ -85,6 +85,10 @@ var (
 	// licensed/intercom.nix. Both 0600.
 	intercomFile    = stateDir + "/intercom.json"
 	intercomEnvFile = stateDir + "/intercom.env"
+	// The intercom's quick-dial list (ADR 0025): a JSON array of name and
+	// number, written for the dialer, which runs as the kiosk user and reads
+	// it through the intercom-control group. 0640.
+	quickDialFile = stateDir + "/quick-dial.json"
 	// The Immich screen saver's server, API key and album (immich.go), 0600.
 	immichFile = stateDir + "/immich.json"
 	// The license key and the license server's last grant (license.go).
@@ -303,7 +307,7 @@ func provisioningStatePaths() []string {
 		immichFile,
 		// So do the intercom's SIP account and door code, and a reset device
 		// must not answer this home's door station.
-		intercomFile, intercomEnvFile,
+		intercomFile, intercomEnvFile, quickDialFile,
 		// Not licenseFile: a license is for the device, and goes with it to
 		// its next home (docs/adr/0021).
 	}

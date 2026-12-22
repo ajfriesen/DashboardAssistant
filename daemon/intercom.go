@@ -2,8 +2,11 @@ package main
 
 import (
 	"errors"
+	"log"
 	"net/http"
 	"os"
+	"os/user"
+	"strconv"
 
 	"dashboard-assistant-licensed/intercom"
 )
@@ -27,15 +30,36 @@ func NewIntercom(licensed func() bool) *Intercom {
 // newIntercom is NewIntercom with systemd replaceable, for tests.
 func newIntercom(setUnit func(bool) error, unitState func() (string, error), licensed func() bool) *Intercom {
 	return intercom.New(intercom.Config{
-		Available:    os.Getenv("DASHBOARD_ASSISTANT_INTERCOM") == "1",
-		Control:      envOr("DASHBOARD_ASSISTANT_INTERCOM_CONTROL", "/run/da-intercom/control.sock"),
-		SettingsFile: intercomFile,
-		EnvFile:      intercomEnvFile,
-		SetUnit:      setUnit,
-		UnitState:    unitState,
-		WriteFile:    writeAtomic,
-		Licensed:     licensed,
+		Available:      os.Getenv("DASHBOARD_ASSISTANT_INTERCOM") == "1",
+		Control:        envOr("DASHBOARD_ASSISTANT_INTERCOM_CONTROL", "/run/da-intercom/control.sock"),
+		SettingsFile:   intercomFile,
+		EnvFile:        intercomEnvFile,
+		SetUnit:        setUnit,
+		UnitState:      unitState,
+		WriteFile:      writeAtomic,
+		QuickDialFile:  quickDialFile,
+		WriteQuickDial: writeQuickDial,
+		Licensed:       licensed,
 	})
+}
+
+// writeQuickDial keeps the quick-dial list where the dialer, which runs as
+// the kiosk user, can read it: 0640, group intercom-control (licensed/
+// intercom.nix). Without that group the file stays the daemon's own group's.
+func writeQuickDial(path string, data []byte) error {
+	if err := writeAtomic(path, data, 0o640); err != nil {
+		return err
+	}
+	g, err := user.LookupGroup("intercom-control")
+	if err != nil {
+		log.Printf("intercom: quick dial: %v: the dialer may not read %s", err, path)
+		return nil
+	}
+	gid, err := strconv.Atoi(g.Gid)
+	if err != nil {
+		return nil
+	}
+	return os.Chown(path, -1, gid)
 }
 
 // intercomOverTLS refuses the cleartext listener: whoever could set the
@@ -57,7 +81,8 @@ func (h *HAHub) intercomOverTLS(w http.ResponseWriter, r *http.Request) bool {
 }
 
 // handleIntercom: POST changes the settings ({"on"}, {"registrar"},
-// {"username"}, {"password"}, {"door_code"}, {"door_station"}, any of them)
+// {"username"}, {"password"}, {"door_code"}, {"door_station"}, {"quick_dial": [{"name","number"}]}, any of
+// them)
 // and answers with the snapshot.
 func (h *HAHub) handleIntercom(w http.ResponseWriter, r *http.Request) {
 	if !h.intercomOverTLS(w, r) {

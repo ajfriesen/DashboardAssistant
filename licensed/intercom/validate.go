@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"net/url"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // forbidden ends a field of baresip's accounts line, starts a new line, or
@@ -23,6 +25,49 @@ func checkField(name, v string) error {
 	for _, r := range v {
 		if r < 0x20 || r == 0x7f {
 			return fmt.Errorf("the %s may not contain control characters", name)
+		}
+	}
+	return nil
+}
+
+// maxQuickDial bounds the quick-dial list.
+const maxQuickDial = 20
+
+// maxName bounds a quick-dial name, in characters.
+const maxName = 40
+
+// validNumber is the rule for a number the device may dial: 1 to 32 of 0-9,
+// * and #, with an optional leading +. The same rule lives in
+// licensed/da-intercom-agent/agent.go; keep the two alike.
+func validNumber(n string) bool {
+	if n == "" || len(n) > 32 {
+		return false
+	}
+	for i := 0; i < len(n); i++ {
+		c := n[i]
+		if !(c >= '0' && c <= '9' || c == '*' || c == '#' || c == '+' && i == 0) {
+			return false
+		}
+	}
+	return len(n) > 1 || n != "+"
+}
+
+// validQuickDial checks a quick-dial list, whose names are already trimmed.
+func validQuickDial(l []QuickDialEntry) error {
+	if len(l) > maxQuickDial {
+		return fmt.Errorf("the quick dial holds at most %d entries", maxQuickDial)
+	}
+	for _, e := range l {
+		if n := utf8.RuneCountInString(e.Name); n < 1 || n > maxName {
+			return fmt.Errorf("a quick-dial name is 1 to %d characters", maxName)
+		}
+		for _, r := range e.Name {
+			if unicode.IsControl(r) {
+				return errors.New("a quick-dial name may not contain control characters")
+			}
+		}
+		if !validNumber(e.Number) {
+			return errors.New("a quick-dial number is 1 to 32 of 0-9, * and #, with an optional leading +")
 		}
 	}
 	return nil
@@ -71,5 +116,5 @@ func validate(s settings) error {
 			return errors.New("the door code may only contain 0–9, *, # and A–D")
 		}
 	}
-	return nil
+	return validQuickDial(s.QuickDial)
 }

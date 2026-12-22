@@ -35,6 +35,13 @@ var (
 	ErrAgentDown = errors.New("the intercom agent is not reachable")
 )
 
+// QuickDialEntry is one line of the quick-dial list: a name to show and the
+// number to dial (ADR 0025).
+type QuickDialEntry struct {
+	Name   string `json:"name"`
+	Number string `json:"number"`
+}
+
 // State is the snapshot's intercom section. The password and the door code
 // never leave the device: only whether a door code is set.
 //
@@ -59,6 +66,9 @@ type State struct {
 	CameraSet   bool   `json:"camera_set"`
 	DoorCodeSet bool   `json:"door_code_set"`
 	Licensed    bool   `json:"licensed"`
+	// QuickDial is never nil, so that Home Assistant can tell an intercom
+	// that has it from one that has not.
+	QuickDial []QuickDialEntry `json:"quick_dial"`
 }
 
 // Config is what the daemon hands over: whether the build ships the intercom,
@@ -72,6 +82,11 @@ type Config struct {
 	SetUnit   func(on bool) error
 	UnitState func() (string, error)
 	WriteFile func(path string, data []byte, mode os.FileMode) error
+
+	// QuickDialFile is where the quick-dial list is written for the dialer,
+	// through WriteQuickDial, which sets who may read it.
+	QuickDialFile  string
+	WriteQuickDial func(path string, data []byte) error
 
 	// Licensed reports whether the device is licensed (licensed/license).
 	// nil is never licensed.
@@ -87,9 +102,10 @@ type settings struct {
 	Camera    string `json:"camera"`
 	DoorCode  string `json:"door_code"`
 	// The door station's number, as the registrar presents it.
-	DoorStation string `json:"door_station"`
-	Rings       int    `json:"rings"`
-	Calls       int    `json:"calls"`
+	DoorStation string           `json:"door_station"`
+	Rings       int              `json:"rings"`
+	Calls       int              `json:"calls"`
+	QuickDial   []QuickDialEntry `json:"quick_dial"`
 }
 
 func (s settings) configured() bool { return s.Registrar != "" && s.Username != "" }
@@ -104,11 +120,13 @@ type Change struct {
 	DoorCode  *string `json:"door_code"`
 	// DoorStation is the door station's number.
 	DoorStation *string `json:"door_station"`
+	// QuickDial replaces the whole list; empty clears it.
+	QuickDial *[]QuickDialEntry `json:"quick_dial"`
 }
 
 func (c Change) empty() bool {
 	return c.On == nil && c.Registrar == nil && c.Username == nil && c.Password == nil && c.DoorCode == nil &&
-		c.DoorStation == nil && c.Camera == nil
+		c.DoorStation == nil && c.Camera == nil && c.QuickDial == nil
 }
 
 // agentStatus is one line of the agent's watch.
@@ -229,6 +247,7 @@ func (ic *Intercom) Snapshot() State {
 		CameraSet:   s.Camera != "",
 		DoorCodeSet: s.DoorCode != "",
 		Licensed:    ic.licensed(),
+		QuickDial:   append([]QuickDialEntry{}, s.QuickDial...),
 		State:       agent.State,
 		Caller:      agent.Caller,
 		Number:      agent.Number,
@@ -271,7 +290,7 @@ func (ic *Intercom) Apply(c Change) error {
 		return ErrUnavailable
 	}
 	if c.empty() {
-		return fmt.Errorf("%w: nothing to set: send on, registrar, username, password, door_code, camera or door_station", ErrBadRequest)
+		return fmt.Errorf("%w: nothing to set: send on, registrar, username, password, door_code, camera, door_station or quick_dial", ErrBadRequest)
 	}
 	ic.applyMu.Lock()
 	defer ic.applyMu.Unlock()
@@ -295,6 +314,12 @@ func (ic *Intercom) Apply(c Change) error {
 	}
 	if c.DoorStation != nil {
 		next.DoorStation = strings.TrimSpace(*c.DoorStation)
+	}
+	if c.QuickDial != nil {
+		next.QuickDial = make([]QuickDialEntry, 0, len(*c.QuickDial))
+		for _, e := range *c.QuickDial {
+			next.QuickDial = append(next.QuickDial, QuickDialEntry{Name: strings.TrimSpace(e.Name), Number: e.Number})
+		}
 	}
 	if err := validate(next); err != nil {
 		return fmt.Errorf("%w: %v", ErrBadRequest, err)
@@ -402,6 +427,13 @@ func (ic *Intercom) save() {
 		return
 	}
 	b, _ := json.Marshal(s)
+	if ic.cfg.WriteQuickDial != nil {
+		// Always written, `[]` when empty, so the dialer never reads a stale list.
+		q, _ := json.Marshal(append([]QuickDialEntry{}, s.QuickDial...))
+		if err := ic.cfg.WriteQuickDial(ic.cfg.QuickDialFile, append(q, '\n')); err != nil {
+			log.Printf("intercom: save: %v", err)
+		}
+	}
 	if err := ic.cfg.WriteFile(ic.cfg.SettingsFile, append(b, '\n'), 0o600); err != nil {
 		log.Printf("intercom: save: %v", err)
 	}
