@@ -1,4 +1,4 @@
-# The dev VM as a phone, with no Home Assistant and no license: its own
+# The dev VM as a device that calls out, with no Home Assistant and no license: its own
 # Asterisk is the registrar, and a unit of its own runs the intercom agent with
 # a fixed account. The daemon stops da-intercom.service while nothing is set up
 # or licensed, so this is a second unit with the same sandbox. Imported by

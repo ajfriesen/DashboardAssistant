@@ -546,7 +546,7 @@ pkgs.testers.runNixOSTest {
 
     with subtest("the bar button only while idle"):
         set_state("idle")
-        as_kiosk(f"timeout 5 ${dialer}/bin/da-dialer bar {agent}", background=True, log="/tmp/bar.log")
+        as_kiosk(f"timeout 30 ${dialer}/bin/da-dialer bar {agent}", background=True, log="/tmp/bar.log")
         machine.wait_until_succeeds("grep -q 'text' /tmp/bar.log", timeout=10)
         set_state("in_call")
         machine.wait_until_succeeds("[ $(grep -c text /tmp/bar.log) -ge 2 ]", timeout=10)

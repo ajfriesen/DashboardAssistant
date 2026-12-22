@@ -1388,7 +1388,7 @@ let
   voiceModuleRef = lib.optionalString voice.enable ''"custom/voice", '';
 
   # Call button (licensed/intercom.nix, docs/adr/0025): opens the dialer.
-  # `da-dialer bar` prints a phone while the intercom is idle and an empty text
+  # `da-dialer bar` prints the 📞 button while the intercom is idle and an empty text
   # otherwise (ringing, in a call, or the intercom off), which hides the button
   # as for the voice button above. Icon-only on both bars.
   callModule = lib.optionalString intercom.enable ''
