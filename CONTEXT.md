@@ -80,6 +80,18 @@ _Avoid_: incoming call, doorbell press, event
 Anyone but the door station calling a device through its registrar, such as another indoor station or a phone on the same Fritz!Box. Answered and talked to like a ring, but it never gets the door code. While any call rings or is under way, a ring included, the intercom is _in a call_.
 _Avoid_: internal call, intercom call, phone call
 
+**Outgoing call**:
+The device calling a number through its registrar, typed on the dialer or picked from quick dial (ADR 0025). Never a ring, whatever the number, so it never gets the door code. Not a _call_ in the sense above, which is someone calling the device.
+_Avoid_: phone call, dial-out, outbound call
+
+**Dialer**:
+The intercom's keypad overlay that places an outgoing call, opened from the bar's Call button.
+_Avoid_: phone app, softphone, keypad (for the overlay)
+
+**Quick dial**:
+The names and numbers set from Home Assistant that the dialer calls with one tap.
+_Avoid_: contacts, phone book, favourites, speed dial
+
 **Door code**:
 The DTMF digits that make the door station open the door during a call.
 _Avoid_: PIN, DTMF code, open code
