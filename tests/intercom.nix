@@ -31,6 +31,9 @@
 let
   inherit (pkgs) lib;
 
+  # The bar configs each configuration ships: labelled, labelled-de, compact.
+  count = lib.length (lib.attrNames withoutIntercom.dashboardAssistant.kiosk.waybarConfigs);
+
   # How many streams record for a call: baresip's capture stream is the only
   # one with the Communication role.
   capturing = pkgs.writeText "capturing.jq" ''
@@ -209,8 +212,8 @@ pkgs.testers.runNixOSTest {
     door.wait_for_unit("asterisk.service")
 
     with subtest("the bar has a Call button on an intercom build and none without"):
-        device.succeed("ls /etc/intercom-test/bar-*.json | wc -l | grep -qx 3")
-        device.succeed("ls /etc/intercom-test/without-*.json | wc -l | grep -qx 3")
+        device.succeed("ls /etc/intercom-test/bar-*.json | wc -l | grep -qx ${toString count}")
+        device.succeed("ls /etc/intercom-test/without-*.json | wc -l | grep -qx ${toString count}")
         for name in [${lib.concatMapStringsSep ", " (n: ''"${n}"'') (lib.attrNames withoutIntercom.dashboardAssistant.kiosk.waybarConfigs)}]:
             device.succeed(f"grep -q custom/call /etc/intercom-test/bar-{name}.json")
         device.fail("grep -l custom/call /etc/intercom-test/without-*.json")

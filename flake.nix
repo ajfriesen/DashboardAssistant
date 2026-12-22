@@ -1204,16 +1204,20 @@
                 x86.services.pipewire.package
               ];
               intercomAgent = x86.dashboardAssistant.intercom.agent;
+              intercomDialer = x86.dashboardAssistant.intercom.dialer;
               inherit budget;
             }
             ''
               set -euo pipefail
               if [ -n "$problems" ]; then printf '%s' "$problems" >&2; exit 1; fi
               # What baresip brings that the image's PipeWire does not, plus
-              # the agent.
+              # the agent and the dialer.
               paths() { grep '^/nix/store/' "$1" | sort -u; }
               size=$(comm -23 <(paths intercom) <(paths pipewire) | xargs du -sb --apparent-size | awk '{s += $1} END {print s}')
               size=$((size + $(du -sb --apparent-size "$intercomAgent" | cut -f1)))
+              # The dialer's own output, counted as the agent is: its GTK4 is
+              # the image's already (overlays-bring-no-python).
+              size=$((size + $(du -sb --apparent-size "$intercomDialer" | cut -f1)))
               echo "the intercom adds $size bytes (budget $budget)"
               if [ "$size" -gt "$budget" ]; then echo "FAIL: over budget" >&2; exit 1; fi
               echo "checked: $boards"
