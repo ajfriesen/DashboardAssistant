@@ -13,6 +13,7 @@ help:
   @echo "Run / connect (QEMU):"
   @echo "  vm                     Boot the dev system in a QEMU window, no disk image"
   @echo "  vm-lan [BRIDGE]        The same VM on the LAN through a host bridge, for pairing"
+  @echo "  vm-res WxH [SCALE]     Switch the VM screen (800x480, 1280x720, 1920x1200, portrait too)"
   @echo "  qemu-run               Boot the built disk image in QEMU"
   @echo "  qemu-ssh               SSH into the VM, tunnelling the daemon (:8080) and CDP (:9222)"
   @echo "  net-check              Hit the networking API from inside the guest"
@@ -226,6 +227,15 @@ vm: _vm-build
 vm-lan BRIDGE="br0": _vm-build
   QEMU_NETWORK="-nic bridge,br={{BRIDGE}},helper=/run/wrappers/bin/qemu-bridge-helper,model=virtio-net-pci,mac=52:54:00:da:5e:01" \
     NIX_DISK_IMAGE=.vm-disk.qcow2 result-vm/bin/run-*-vm
+
+# Switch the running VM's screen to WxH, at SCALE (the Touch Display 2 runs
+# at 1.5). It stays so across session restarts and reboots. Sizes: 800x480,
+# 1024x600, 1280x720 and 1920x1200, and each the other way round for portrait.
+# `just vm` only: it goes through the SSH port forward.
+[doc('Switch the VM screen: 800x480, 1280x720, 1920x1200, … (WxH [SCALE])')]
+vm-res SIZE SCALE="1":
+  ssh -p 2222 -o UserKnownHostsFile=/dev/null -o StrictHostKeyChecking=no -o LogLevel=ERROR \
+    root@localhost da-vm-resolution {{SIZE}} {{SCALE}}
 
 _vm-build:
   nix build .#nixosConfigurations.dashboard-assistant-x86-disk-dev.config.system.build.vm --out-link result-vm

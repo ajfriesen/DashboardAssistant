@@ -1631,6 +1631,7 @@ let
     default_floating_border none
     xwayland disable
     seat * hide_cursor 5000
+    ${config.dashboardAssistant.kiosk.extraSwayConfig}
 
     # A fullscreen window covers floating surfaces (the OSK) and the bottom bar,
     # so keep Chromium windowed. Its --app windows use app_id
@@ -1761,6 +1762,15 @@ in
     type = lib.types.attrsOf lib.types.path;
     internal = true;
     readOnly = true;
+  };
+
+  # Lines for the session's Sway config, ahead of everything it starts. Only
+  # for the dev VM (modules/vm.nix), which picks its screen size this way.
+  options.dashboardAssistant.kiosk.extraSwayConfig = lib.mkOption {
+    type = lib.types.lines;
+    default = "";
+    internal = true;
+    description = "Extra lines for the kiosk's Sway config. Dev VM only.";
   };
 
   # Exposed so a flake check can assert on the flags the browser is launched

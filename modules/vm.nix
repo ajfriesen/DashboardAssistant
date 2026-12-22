@@ -9,7 +9,38 @@
 # The root filesystem is a qcow2 that `just vm` keeps in .vm-disk.qcow2, so
 # the device's state (region, seed, pairing) survives a rebuild. Delete the
 # file to boot as a fresh device.
-{ lib, ... }:
+{ lib, pkgs, ... }:
+let
+  vmOutput = "/var/lib/dashboard-assistant-vm/output.conf";
+  vmResolution = pkgs.writeShellApplication {
+    name = "da-vm-resolution";
+    runtimeInputs = [
+      pkgs.sway
+      pkgs.util-linux
+      pkgs.coreutils
+      pkgs.procps
+    ];
+    text = ''
+      size=''${1:?usage: da-vm-resolution WxH [SCALE]}
+      scale=''${2:-1}
+      case "$size" in
+        800x480 | 480x800 | 1024x600 | 600x1024 | 1280x720 | 720x1280 | 1920x1200 | 1200x1920) ;;
+        *) echo "sizes: 800x480 1024x600 1280x720 1920x1200, or the same the other way round" >&2; exit 2 ;;
+      esac
+      line="output Virtual-1 mode --custom ''${size}@60Hz scale ''${scale}"
+      echo "$line" > ${vmOutput}
+      # The running Sway's: an ended session leaves its socket behind.
+      pid=$(pgrep -u kiosk -x sway | head -n 1 || true)
+      sock=''${pid:+/run/user/1000/sway-ipc.1000.$pid.sock}
+      if [ -n "$sock" ]; then
+        runuser -u kiosk -- env SWAYSOCK="$sock" swaymsg -- "$line" >/dev/null
+        # The bar picks its labelled or compact layout by width when it starts.
+        echo restart > /var/lib/dashboard-assistant/bar.fifo
+      fi
+      echo "$size at scale $scale"
+    '';
+  };
+in
 {
   virtualisation.vmVariant = {
     virtualisation.memorySize = 3072;
@@ -21,6 +52,10 @@
     virtualisation.qemu.options = [
       "-vga none"
       "-device virtio-vga,xres=1024,yres=600"
+      # A sound card on the host's PipeWire, to hear a call.
+      "-audiodev pipewire,id=snd0"
+      "-device intel-hda"
+      "-device hda-duplex,audiodev=snd0"
     ];
 
     # One network card, and which one is up to the recipe:
@@ -45,5 +80,16 @@
     # be the same device as the bench board. The last systemd.machine_id= on
     # the command line wins.
     boot.kernelParams = [ "systemd.machine_id=5e1f7a0c2b9d4e83a6c4d0f1b2e3a4c5" ];
+
+    # The screen size, switched with `just vm-res WxH [SCALE]` while the VM
+    # runs. Kept on the VM's disk and included by the session's Sway config,
+    # so it holds across session restarts and reboots. A custom mode, as the
+    # virtual GPU offers only what fits the QEMU window.
+    dashboardAssistant.kiosk.extraSwayConfig = "include ${vmOutput}";
+    systemd.tmpfiles.rules = [
+      "d /var/lib/dashboard-assistant-vm 0755 root root -"
+      "f ${vmOutput} 0644 root root - output Virtual-1 mode --custom 1024x600@60Hz scale 1"
+    ];
+    environment.systemPackages = [ vmResolution ];
   };
 }
