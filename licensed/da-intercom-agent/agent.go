@@ -207,7 +207,19 @@ func (a *Agent) onEvent(ev Event) {
 		a.set(Status{State: stateRinging, Caller: caller, Number: number, Ring: ring})
 	case "CALL_OUTGOING":
 		if a.call != "" {
-			return // baresip turns it away: one call at a time
+			// call_max_calls turns away only incoming calls, so baresip
+			// places a dial while it holds a ring the agent has not yet
+			// read, or a second dial racing the first. End that call by
+			// its id, any state it is in, and leave the one the agent
+			// follows alone: no call goes on that the screen does not show.
+			id := ev.ID
+			log.Printf("a second call went out: hanging it up")
+			go func() {
+				if err := a.b.Command("hangup", id); err != nil {
+					log.Printf("hang up the second call: %v", err)
+				}
+			}()
+			return
 		}
 		a.call = ev.ID
 		number := callerNumber(ev.PeerURI)

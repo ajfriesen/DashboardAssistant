@@ -568,6 +568,49 @@ func TestAgentTurnsAwayARingWhileCalling(t *testing.T) {
 	waitStatus(t, a, dialled("600"))
 }
 
+// call_max_calls turns away only incoming calls: baresip places a dial while a
+// ring it has not yet reported is on, and its CALL_OUTGOING then comes while
+// the agent holds the ring. The agent ends that outgoing call by its id, so
+// no call goes on that the screen does not show, and leaves the ring alone.
+func TestAgentEndsAnOutgoingCallPlacedDuringARing(t *testing.T) {
+	a, b := startAgent(t, Config{DoorStation: doorStation})
+	b.events <- Event{Class: "register", Type: "REGISTER_OK"}
+	waitStatus(t, a, Status{State: stateIdle})
+	ring(b, "Haustür")
+	outgoing(b, "o1", "sip:600@fritz.box")
+	waitCommand(t, b, "hangup o1")
+	waitStatus(t, a, rang("Haustür"))
+	if got := b.commands(); slices.Contains(got, "hangupall") || slices.Contains(got, "hangup") {
+		t.Fatalf("commands %q: ended more than the outgoing call", got)
+	}
+}
+
+// Two dials racing each other: the second outgoing call is ended, the one the
+// agent follows goes on.
+func TestAgentEndsASecondOutgoingCall(t *testing.T) {
+	a, b := startAgent(t, Config{})
+	b.events <- Event{Class: "register", Type: "REGISTER_OK"}
+	outgoing(b, "o1", "sip:600@fritz.box")
+	waitStatus(t, a, dialled("600"))
+	outgoing(b, "o2", "sip:601@fritz.box")
+	waitCommand(t, b, "hangup o2")
+	waitStatus(t, a, dialled("600"))
+	if got := b.commands(); slices.Contains(got, "hangupall") {
+		t.Fatalf("commands %q: ended the call the agent follows", got)
+	}
+}
+
+func waitCommand(t *testing.T, b *fakeBaresip, want string) {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	for !slices.Contains(b.commands(), want) && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if !slices.Contains(b.commands(), want) {
+		t.Fatalf("commands %q, want %q", b.commands(), want)
+	}
+}
+
 // baresip's "hangup" ends the call its menu selected, and an outgoing call is
 // never selected: it answers "no active call" (seen against Asterisk). The
 // agent ends its own calls with "hangupall".
