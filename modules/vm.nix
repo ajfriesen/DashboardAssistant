@@ -43,6 +43,8 @@ let
 in
 {
   virtualisation.vmVariant = {
+    imports = [ ./vm-intercom.nix ];
+
     virtualisation.memorySize = 3072;
     virtualisation.cores = 2;
     virtualisation.diskSize = 4096;
