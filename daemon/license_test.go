@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -44,8 +45,14 @@ func fakeLicenseServer(t *testing.T) (*httptest.Server, ed25519.PublicKey, *mlds
 	return srv, pub, mpub
 }
 
-// licensedHub is a hub with the voice assistant and the license check, wired
-// as main does, against a fake license server.
+// licensedTo is a license check that says what lic says.
+func licensedTo(lic *atomic.Bool) func() bool { return lic.Load }
+
+// licensed is a license check that always says yes.
+func licensed() bool { return true }
+
+// licensedHub is a hub with the intercom, set up but off, and the license
+// check, wired as main does, against a fake license server.
 func licensedHub(t *testing.T) (*HAHub, *fakeUnit) {
 	t.Helper()
 	srv, pub, mpub := fakeLicenseServer(t)
@@ -54,9 +61,9 @@ func licensedHub(t *testing.T) (*HAHub, *fakeUnit) {
 	t.Setenv("DASHBOARD_ASSISTANT_LICENSE_ED25519_KEY", base64.StdEncoding.EncodeToString(pub))
 	t.Setenv("DASHBOARD_ASSISTANT_LICENSE_MLDSA65_KEY", base64.StdEncoding.EncodeToString(mb))
 	var lic *License
-	v, u, _ := newTestVoiceLicensed(t, func() bool { return lic != nil && lic.Valid() })
-	lic = NewLicense() // after newTestVoiceLicensed: its state is in the test's temp dir
-	h := voiceHub(v)
+	ic, u, _ := newTestIntercom(t, func() bool { return lic != nil && lic.Valid() })
+	lic = NewLicense() // after newTestIntercom: its state is in the test's temp dir
+	h := intercomHub(ic)
 	h.SetLicense(lic)
 	return h, u
 }
@@ -85,10 +92,10 @@ func licenseSection(t *testing.T, rec *httptest.ResponseRecorder) map[string]any
 	return l
 }
 
-func TestALicenseKeyUnlocksVoice(t *testing.T) {
+func TestALicenseKeyUnlocksTheIntercom(t *testing.T) {
 	h, u := licensedHub(t)
-	if rec := voicePost(h, "tok", `{"on": true}`); rec.Code != http.StatusForbidden {
-		t.Fatalf("voice on before a key = %d, want 403", rec.Code)
+	if rec := intercomPost(h, "/api/ha/intercom", `{"on": true}`, true); rec.Code != http.StatusForbidden {
+		t.Fatalf("intercom on before a key = %d, want 403", rec.Code)
 	}
 	rec := licensePost(h, `{"key": "DA-GOOD"}`, true)
 	if rec.Code != http.StatusOK {
@@ -100,8 +107,9 @@ func TestALicenseKeyUnlocksVoice(t *testing.T) {
 	if strings.Contains(rec.Body.String(), "DA-GOOD") {
 		t.Fatal("the snapshot shows the whole key")
 	}
-	if rec := voicePost(h, "tok", `{"on": true}`); rec.Code != http.StatusOK || !u.active {
-		t.Fatalf("voice on with a key = %d %s, agent running %v", rec.Code, rec.Body, u.active)
+	intercomPost(h, "/api/ha/intercom", testAccountJSON, true)
+	if rec := intercomPost(h, "/api/ha/intercom", `{"on": true}`, true); rec.Code != http.StatusOK || !u.active {
+		t.Fatalf("intercom on with a key = %d %s, agent running %v", rec.Code, rec.Body, u.active)
 	}
 }
 
@@ -120,10 +128,13 @@ func TestTheLicenseKeyIsOnlyTakenOverTLS(t *testing.T) {
 	}
 }
 
-func TestRemovingTheLicenseKeyStopsVoice(t *testing.T) {
+func TestRemovingTheLicenseKeyStopsTheIntercom(t *testing.T) {
 	h, u := licensedHub(t)
 	licensePost(h, `{"key": "DA-GOOD"}`, true)
-	voicePost(h, "tok", `{"on": true}`)
+	intercomPost(h, "/api/ha/intercom", testAccountJSON, true)
+	if intercomPost(h, "/api/ha/intercom", `{"on": true}`, true); !u.active {
+		t.Fatal("the agent did not start with a key")
+	}
 	if rec := licensePost(h, `{"key": ""}`, true); rec.Code != http.StatusOK {
 		t.Fatalf("POST an empty key = %d %s", rec.Code, rec.Body)
 	}
@@ -148,5 +159,28 @@ func TestAFactoryResetKeepsTheLicense(t *testing.T) {
 	}
 	if !NewLicense().Valid() {
 		t.Fatal("a factory reset took the device's license away")
+	}
+}
+
+// The voice assistant is free (docs/adr/0021): no key switches it on, and
+// removing one leaves it running.
+func TestVoiceNeedsNoLicense(t *testing.T) {
+	h, _ := licensedHub(t)
+	v, u, _ := newTestVoice(t)
+	h.SetVoice(v)
+	rec := voicePost(h, "tok", `{"on": true}`)
+	if rec.Code != http.StatusOK || !u.active {
+		t.Fatalf("voice on without a key = %d %s, agent running %v", rec.Code, rec.Body, u.active)
+	}
+	if s := voiceSection(t, rec); s["state"] == "unlicensed" || s["licensed"] != nil {
+		t.Fatalf("the voice section speaks of a license: %v", s)
+	}
+	for _, key := range []string{"DA-GOOD", ""} {
+		if rec := licensePost(h, `{"key": "`+key+`"}`, true); rec.Code != http.StatusOK {
+			t.Fatalf("POST key %q = %d %s", key, rec.Code, rec.Body)
+		}
+	}
+	if !u.active {
+		t.Fatal("removing the license key stopped the voice assistant")
 	}
 }

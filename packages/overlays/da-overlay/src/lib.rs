@@ -1,6 +1,3 @@
-// Copyright 2026 Andrej Friesen. All rights reserved.
-// Not covered by the PolyForm Noncommercial license: see licensed/LICENSE.md.
-
 //! What the overlays share (docs/adr/0024): a window over the whole screen on
 //! the Sway overlay layer, the agent's control socket, and the device
 //! language.

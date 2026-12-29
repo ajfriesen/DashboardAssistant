@@ -1,0 +1,18 @@
+# The overlays (docs/adr/0024): Rust and GTK4 with gtk4-layer-shell, sharing
+# da-overlay for their window and the agent's control socket. The intercom's
+# are a workspace of their own in licensed/, built on this da-overlay.
+[workspace]
+resolver = "2"
+members = ["da-overlay", "da-voice-overlay"]
+
+[workspace.package]
+edition = "2021"
+publish = false
+
+[workspace.dependencies]
+gtk = { package = "gtk4", version = "0.11", features = ["v4_12"] }
+gtk4-layer-shell = "0.9"
+da-overlay = { path = "da-overlay" }
+
+[profile.release]
+strip = true

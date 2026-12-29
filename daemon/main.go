@@ -128,7 +128,7 @@ func main() {
 	// The license check: whether this device may use the apps in licensed/.
 	// It asks the license server only once a key is set.
 	lic := NewLicense()
-	voice := NewVoice(lic.Valid)
+	voice := NewVoice()
 	hub.SetVoice(voice)
 	ic := NewIntercom(lic.Valid)
 	hub.SetIntercom(ic)

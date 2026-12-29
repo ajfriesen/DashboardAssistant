@@ -1,7 +1,4 @@
-// Copyright 2026 Andrej Friesen. All rights reserved.
-// Not covered by the PolyForm Noncommercial license: see licensed/LICENSE.md.
-
-// Package voice is the voice assistant app (licensed/voice.nix, docs/adr/0018)
+// Package voice is the voice assistant app (modules/core/voice.nix, docs/adr/0018)
 // as the daemon serves it to Home Assistant: a switch, the wake word and its
 // sensitivity, the agent's live state, and the agent's end of the Wyoming
 // tunnel.
@@ -23,7 +20,7 @@ import (
 	"time"
 )
 
-// Unit is the agent's systemd unit; it must match licensed/voice.nix and its
+// Unit is the agent's systemd unit; it must match modules/core/voice.nix and its
 // polkit rule.
 const Unit = "da-voice-agent.service"
 
@@ -34,7 +31,6 @@ const MaxSensitivity = 0.5
 var (
 	ErrUnavailable = errors.New("the voice assistant is not part of this build")
 	ErrBadRequest  = errors.New("bad request")
-	ErrNotLicensed = errors.New("the voice assistant needs a license for this device")
 )
 
 // WakeWord is one wake word the build ships, as voice.nix lists it.
@@ -51,7 +47,6 @@ type State struct {
 	WakeWord    string     `json:"wake_word"`
 	WakeWords   []WakeWord `json:"wake_words"`
 	Sensitivity float64    `json:"sensitivity"`
-	Licensed    bool       `json:"licensed"`
 }
 
 // Config is what the daemon hands over: what the build ships, where things
@@ -68,10 +63,6 @@ type Config struct {
 	SetUnit   func(on bool) error
 	UnitState func() (string, error)
 	WriteFile func(path string, data []byte, mode os.FileMode) error
-
-	// Licensed reports whether the device is licensed (licensed/license).
-	// nil is never licensed.
-	Licensed func() bool
 }
 
 // Voice holds the settings and follows the agent.
@@ -187,7 +178,6 @@ func (v *Voice) Snapshot() State {
 	}
 	stopFailed := v.stopFailed
 	v.mu.Unlock()
-	s.Licensed = v.licensed()
 	if s.WakeWords == nil {
 		s.WakeWords = []WakeWord{}
 	}
@@ -198,9 +188,6 @@ func (v *Voice) Snapshot() State {
 		s.State = "error"
 	case !s.On:
 		s.State = "off"
-	case !s.Licensed:
-		// Switched on, but the agent is stopped until there is a license.
-		s.State = "unlicensed"
 	case s.State == "":
 		// Starting, or not running: the agent has not said yet.
 		s.State = "idle"
@@ -219,9 +206,6 @@ func (v *Voice) Snapshot() State {
 func (v *Voice) Set(on bool) error {
 	if !v.cfg.Available {
 		return ErrUnavailable
-	}
-	if on && !v.licensed() {
-		return ErrNotLicensed
 	}
 	err := v.cfg.SetUnit(on)
 	v.mu.Lock()
@@ -275,7 +259,7 @@ func (v *Voice) Reconcile() {
 	if !v.cfg.Available {
 		return
 	}
-	if err := v.cfg.SetUnit(v.On() && v.licensed()); err != nil {
+	if err := v.cfg.SetUnit(v.On()); err != nil {
 		log.Printf("voice: reconcile: %v", err)
 	}
 }
@@ -324,7 +308,7 @@ func (v *Voice) Watch() {
 		return
 	}
 	for {
-		if v.On() && v.licensed() {
+		if v.On() {
 			v.watchOnce()
 		}
 		time.Sleep(time.Second)
@@ -370,8 +354,6 @@ func (v *Voice) OpenTunnel() (net.Conn, int, error) {
 	switch {
 	case !v.on:
 		return nil, http.StatusServiceUnavailable, errors.New("the voice assistant is switched off")
-	case !v.licensed():
-		return nil, http.StatusForbidden, ErrNotLicensed
 	case v.tunnel != nil:
 		return nil, http.StatusConflict, errors.New("a voice tunnel is already open")
 	}
@@ -381,35 +363,6 @@ func (v *Voice) OpenTunnel() (net.Conn, int, error) {
 	}
 	v.tunnel = agent
 	return agent, 0, nil
-}
-
-// licensed asks the license check; no check is no license.
-func (v *Voice) licensed() bool {
-	return v.cfg.Licensed != nil && v.cfg.Licensed()
-}
-
-// LicenseChanged is called when the license changes: the agent runs while the
-// switch is on and the device is licensed, and stops when the license goes. The
-// switch stays as it is, so the agent comes back with the license.
-func (v *Voice) LicenseChanged() {
-	if !v.cfg.Available || !v.On() {
-		v.notify()
-		return
-	}
-	ok := v.licensed()
-	if err := v.cfg.SetUnit(ok); err != nil {
-		log.Printf("voice: license changed: %v", err)
-	}
-	if !ok {
-		v.mu.Lock()
-		v.agentState = ""
-		tunnel := v.tunnel
-		v.mu.Unlock()
-		if tunnel != nil {
-			tunnel.Close()
-		}
-	}
-	v.notify()
 }
 
 // CloseTunnel frees the tunnel for the next one.

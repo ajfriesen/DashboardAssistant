@@ -21,7 +21,8 @@ PolyForm Noncommercial license, and stays free.
 
 A license is how you [support the project](/sponsor/): it keeps Dashboard Assistant
 developed and maintained, with updates, the update infrastructure and bug fixes. As a
-thank-you, it unlocks features for supporters, today the voice assistant on the device.
+thank-you, it unlocks features for supporters: photos from Immich as a screen saver, and
+the intercom. Both come with the next release.
 
 The code for those features lives in the `licensed/` folder of the repository and is
 not covered by PolyForm: you can read it, but not use, change or redistribute it

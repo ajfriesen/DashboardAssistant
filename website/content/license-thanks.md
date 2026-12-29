@@ -26,8 +26,9 @@ invoice. Nothing there after a while? Check your spam folder, then email
 1. In Home Assistant, open the **Dashboard Assistant** integration of your device. See
    [Getting started](getting-started.md#integration) if it isn't set up yet.
 2. **Enter your license key** there.
-3. **That's it.** The device checks the key with the license server, and the supporter
-   features, like the voice assistant, are there.
+3. **That's it.** The device checks the key with the license server and unlocks the
+   supporter features: photos from Immich and the intercom. Both come with the next
+   release, so update your device when it is out.
 
 ## Good to know {#good-to-know}
 

@@ -1,6 +1,3 @@
-# Copyright 2026 Andrej Friesen. All rights reserved.
-# Not covered by the PolyForm Noncommercial license: see licensed/LICENSE.md.
-#
 # da-wakeword: our main.cpp on top of three upstream source trees, handed in
 # by da-wakeword.nix (no FetchContent, no network):
 #

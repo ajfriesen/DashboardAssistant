@@ -1,6 +1,3 @@
-// Copyright 2026 Andrej Friesen. All rights reserved.
-// Not covered by the PolyForm Noncommercial license: see licensed/LICENSE.md.
-
 package main
 
 // The Wyoming wire format (https://github.com/OHF-Voice/wyoming, wyoming/event.py):

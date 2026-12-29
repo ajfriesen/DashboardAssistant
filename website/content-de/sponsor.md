@@ -33,9 +33,11 @@ Dankeschön bekommst du Funktionen, die es nur für Unterstützer gibt.
 
 Als Dankeschön schaltet deine Lizenz Funktionen frei, die es nur für Unterstützer gibt:
 
-- {{< icon "microphone" >}} **Den Sprachassistenten auf dem Gerät.** Ein Aktivierungswort
-  auf dem Gerät selbst, deine Sprach-Pipeline aus Home Assistant und ein Avatar auf
-  dem Bildschirm, während er zuhört und antwortet.
+- {{< icon "photograph" >}} **Fotos aus Immich.** Deine eigenen Fotos als Bildschirmschoner, aus
+  einem Album oder deiner ganzen Bibliothek. Kommt mit der nächsten Version.
+- {{< icon "phone" >}} **Die Gegensprechanlage.** Das Gerät als Innenstation deiner
+  Türsprechanlage: sehen, wer klingelt, mit ihm sprechen und die Tür öffnen. Kommt mit
+  der nächsten Version.
 - {{< icon "sparkles" >}} **Alles, was noch dazukommt.** Künftige Funktionen für
   Unterstützer sind in deiner Lizenz enthalten, ohne Aufpreis.
 

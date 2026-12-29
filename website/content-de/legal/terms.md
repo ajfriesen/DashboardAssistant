@@ -27,8 +27,8 @@ dir erlaubt.
 Dashboard Assistant ist für den privaten, nicht kommerziellen Gebrauch kostenlos und
 steht unter der [PolyForm Noncommercial License 1.0.0](/about/license/). Einige
 Funktionen („lizenzierte Funktionen“) sind davon ausgenommen und brauchen einen
-Lizenzschlüssel. Derzeit ist das der Sprachassistent auf dem Gerät. Eine Lizenz
-umfasst auch lizenzierte Funktionen, die später hinzukommen, ohne Aufpreis.
+Lizenzschlüssel. Derzeit sind das der Immich-Bildschirmschoner und die
+Gegensprechanlage. Eine Lizenz umfasst auch lizenzierte Funktionen, die später hinzukommen, ohne Aufpreis.
 
 Der Quellcode der lizenzierten Funktionen (der Ordner `licensed/` im Repository) steht
 nicht unter der PolyForm-Lizenz. Alle Rechte daran bleiben bei mir.

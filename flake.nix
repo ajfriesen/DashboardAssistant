@@ -262,8 +262,8 @@
 
         # da-wakeword (the voice assistant's wake word detector) and its
         # models, likewise (`nix build .#da-wakeword`).
-        da-wakeword = pkgs.callPackage ./licensed/da-wakeword/da-wakeword.nix { };
-        da-voice-agent = pkgs.callPackage ./licensed/da-voice-agent/da-voice-agent.nix { };
+        da-wakeword = pkgs.callPackage ./packages/da-wakeword/da-wakeword.nix { };
+        da-voice-agent = pkgs.callPackage ./packages/da-voice-agent/da-voice-agent.nix { };
         da-intercom-agent = pkgs.callPackage ./licensed/da-intercom-agent/da-intercom-agent.nix { };
 
         # Raspberry Pi SD-card images, cross-built *from this x86 host*: the
@@ -327,8 +327,8 @@
         wakeword = import ./tests/wakeword.nix { inherit pkgs; };
         voice-overlay = import ./tests/voice-overlay.nix { inherit pkgs version; };
 
-        # The Go tests of licensed/ (the license check, the voice assistant,
-        # the intercom, the Immich saver), which the daemon's build does not
+        # The Go tests of licensed/ (the license check, the intercom, the
+        # Immich saver), which the daemon's build does not
         # run. Every package, so a new one is tested without being listed
         # here, but not the agents: they are modules of their own (a go.mod
         # in their directory), tested in their own builds.

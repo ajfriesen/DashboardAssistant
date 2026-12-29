@@ -26,8 +26,8 @@ checkout. These license terms govern what the license key allows you to do.
 
 Dashboard Assistant is free for personal, noncommercial use under the
 [PolyForm Noncommercial License 1.0.0](/about/license/). Some features ("licensed
-features") are excepted and need a license key. Currently that is the voice assistant
-on the device. A license also covers licensed features added later, at no extra cost.
+features") are excepted and need a license key. Currently that is the Immich
+screen saver and the intercom. A license also covers licensed features added later, at no extra cost.
 
 The source code of the licensed features (the `licensed/` folder in the repository)
 is not covered by the PolyForm license. All rights in it remain with me.

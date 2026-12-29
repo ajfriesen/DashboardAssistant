@@ -33,9 +33,10 @@ there for supporters.
 
 As a thank-you, your license unlocks features that are only there for supporters:
 
-- {{< icon "microphone" >}} **The voice assistant on the device.** A wake word on the
-  device itself, your Home Assistant voice pipeline, and an avatar on screen while
-  it listens and answers.
+- {{< icon "photograph" >}} **Photos from Immich.** Your own photos as the screen saver, from
+  one album or your whole library. Comes with the next release.
+- {{< icon "phone" >}} **The intercom.** The device as the indoor station of your door
+  intercom: see who rings, talk to them and open the door. Comes with the next release.
 - {{< icon "sparkles" >}} **Everything that comes later.** Future supporter features are
   included in your license, at no extra cost.
 

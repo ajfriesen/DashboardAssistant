@@ -165,12 +165,12 @@ pkgs.testers.runNixOSTest {
         }) withoutIntercom.dashboardAssistant.kiosk.waybarConfigs;
 
       dashboardAssistant.intercom.enable = true;
-      # The stand-in license server from voice.nix, granting the intercom.
+      # A stand-in license server (license/license-server.py) and its test-only keys.
       dashboardAssistant.license = {
         server = "http://127.0.0.1:8099/v1/check";
         publicKeys = {
-          ed25519 = lib.fileContents ./voice/license-test-ed25519.pub;
-          mldsa65 = lib.fileContents ./voice/license-test-mldsa65.pub;
+          ed25519 = lib.fileContents ./license/license-test-ed25519.pub;
+          mldsa65 = lib.fileContents ./license/license-test-mldsa65.pub;
         };
       };
       systemd.services.fake-license-server = {
@@ -178,11 +178,11 @@ pkgs.testers.runNixOSTest {
         serviceConfig.ExecStart = lib.escapeShellArgs [
           "${pkgs.python3}/bin/python3"
           "-I"
-          "${./voice/license-server.py}"
+          "${./license/license-server.py}"
           "8099"
           "${pkgs.openssl}/bin/openssl"
-          "${./voice/license-test-ed25519.pem}"
-          "${./voice/license-test-mldsa65.pem}"
+          "${./license/license-test-ed25519.pem}"
+          "${./license/license-test-mldsa65.pem}"
         ];
       };
       systemd.services.greetd.enable = lib.mkForce false;
@@ -294,11 +294,23 @@ pkgs.testers.runNixOSTest {
         code, out = post("/api/ha/intercom", {"on": True})
         assert code == "403", (code, out)
         device.fail("systemctl is-active da-intercom.service")
+        device.wait_for_unit("fake-license-server.service")
+        asked = device.succeed("journalctl -u fake-license-server.service -o cat | grep -c device || true").strip()
+        assert asked == "0", f"the license server was asked {asked} times before a key was set"
 
-    with subtest("Home Assistant sets a license and the account, and the device registers"):
+    with subtest("Home Assistant sets a license key, and the license server is asked"):
+        code, out = post("/api/ha/license", {"key": "DA-NOPE"})
+        assert code == "400" and "unknown license key" in out, (code, out)
         code, out = post("/api/ha/license", {"key": "DA-TEST"})
         assert code == "200", (code, out)
-        assert json.loads(out)["license"]["licensed"] is True, out
+        lic = json.loads(out)["license"]
+        assert lic["key_set"] is True and lic["licensed"] is True, lic
+        assert "DA-TEST" not in out, "the snapshot shows the whole key"
+        machine_id = device.succeed("cat /etc/machine-id").strip()
+        asked = device.succeed("journalctl -u fake-license-server.service -o cat")
+        assert machine_id not in asked, "the license server was sent the machine-id"
+
+    with subtest("Home Assistant sets the account, and the device registers"):
         ic = intercom({
             "registrar": door_ip,
             "username": "dashboard-kitchen",

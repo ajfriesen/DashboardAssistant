@@ -27,8 +27,9 @@ schreib an [{{< license "support" >}}](mailto:{{< license "support" >}}).
 1. Öffne in Home Assistant die **Dashboard-Assistant**-Integration deines Geräts. Wie
    du sie einrichtest, steht unter [Erste Schritte](getting-started.md#integration).
 2. **Trag dort deinen Lizenzschlüssel ein.**
-3. **Fertig.** Das Gerät prüft den Schlüssel beim Lizenzserver, und die Funktionen für
-   Unterstützer, wie der Sprachassistent, sind da.
+3. **Fertig.** Das Gerät prüft den Schlüssel beim Lizenzserver und schaltet die
+   Funktionen für Unterstützer frei: Fotos aus Immich und die Gegensprechanlage. Beide
+   kommen mit der nächsten Version, also aktualisiere dein Gerät, sobald sie da ist.
 
 ## Gut zu wissen {#good-to-know}
 

@@ -66,7 +66,6 @@ let
       fileset = lib.fileset.unions [
         ../../daemon
         ../../licensed/go.mod
-        ../../licensed/voice
         ../../licensed/license
         ../../licensed/immich
         ../../licensed/intercom
@@ -77,7 +76,7 @@ let
     # godbus + yaml.v3 + go-qrcode + golang.org/x/*. Recompute after changing go.mod/go.sum
     # by setting this to a bogus hash (e.g. sha256-AAAA…) and reading the
     # expected hash from the build failure.
-    vendorHash = "sha256-B9cuhTnnk/aqOfzLbfkIvscQYTnI6ejx2HSnmNWSMSI=";
+    vendorHash = "sha256-UELJYdMwbPOwZXFl0oT+w9pI04LS1XCataWgxMA6yhc=";
 
     # go mod vendor copies the licensed module in as well. Keep it out of the
     # vendored dependencies, so vendorHash changes with go.mod and not with
