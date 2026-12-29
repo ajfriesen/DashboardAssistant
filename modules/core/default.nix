@@ -11,7 +11,7 @@
     ./seed.nix
     ./sendspin.nix
     ./bluetooth.nix
-    ../../licensed/voice.nix
+    ./voice.nix
     ../../licensed/intercom.nix
     ../../licensed/license.nix
     ./audio.nix

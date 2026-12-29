@@ -43,7 +43,7 @@ _Avoid_: arch, board token, platform
 ### Licensing
 
 **Licensed feature**:
-A feature that needs a license key on the device, such as the voice assistant. Its code lives in `licensed/`, under `licensed/LICENSE.md` rather than PolyForm (ADR 0021).
+A feature that needs a license key on the device, such as the intercom. Its code lives in `licensed/`, under `licensed/LICENSE.md` rather than PolyForm (ADR 0021).
 _Avoid_: premium, pro, paid feature, enterprise
 
 **License key**:

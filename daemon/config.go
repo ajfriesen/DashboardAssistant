@@ -78,7 +78,7 @@ var (
 	audioFifo        = stateDir + "/audio.fifo"
 
 	// The voice assistant's settings (see voice.go): the daemon's copy, and the
-	// agent's EnvironmentFile, which must match licensed/voice.nix.
+	// agent's EnvironmentFile, which must match modules/core/voice.nix.
 	voiceFile    = stateDir + "/voice.json"
 	voiceEnvFile = stateDir + "/voice.env"
 	// The intercom's settings (see intercom.go), the SIP password among them:

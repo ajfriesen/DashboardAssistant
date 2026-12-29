@@ -1,7 +1,6 @@
 package main
 
 import (
-	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -10,28 +9,24 @@ import (
 	"strings"
 	"time"
 
-	"dashboard-assistant-licensed/voice"
+	"dashboard-assistant-api/voice"
 )
 
-// Voice is the voice assistant app. It lives in licensed/voice, under its own
-// license (licensed/LICENSE.md); this file only wires it to the daemon and
-// serves it on the device API (docs/adr/0018).
+// Voice is the voice assistant app (daemon/voice); this file only wires it to
+// the daemon and serves it on the device API (docs/adr/0018).
 type Voice = voice.Voice
 
 // NewVoice reads what the build ships from the environment voice.nix sets on
 // the daemon.
-// licensed is the license check (licensed/license): whether the device is
-// licensed.
-func NewVoice(licensed func() bool) *Voice {
+func NewVoice() *Voice {
 	return newVoice(
 		func(on bool) error { return setUnitActive(voice.Unit, on) },
 		func() (string, error) { return unitActiveState(voice.Unit) },
-		licensed,
 	)
 }
 
 // newVoice is NewVoice with systemd replaceable, for tests.
-func newVoice(setUnit func(bool) error, unitState func() (string, error), licensed func() bool) *Voice {
+func newVoice(setUnit func(bool) error, unitState func() (string, error)) *Voice {
 	return voice.New(voice.Config{
 		Available:     os.Getenv("DASHBOARD_ASSISTANT_VOICE") == "1",
 		DefaultWake:   os.Getenv("DASHBOARD_ASSISTANT_VOICE_DEFAULT_WAKE_WORD"),
@@ -43,7 +38,6 @@ func newVoice(setUnit func(bool) error, unitState func() (string, error), licens
 		SetUnit:       setUnit,
 		UnitState:     unitState,
 		WriteFile:     writeAtomic,
-		Licensed:      licensed,
 	})
 }
 
@@ -97,10 +91,7 @@ func (h *HAHub) handleVoice(w http.ResponseWriter, r *http.Request) {
 		h.voice.SetSensitivity(*req.Sensitivity)
 	}
 	if req.On != nil {
-		if err := h.voice.Set(*req.On); errors.Is(err, voice.ErrNotLicensed) {
-			http.Error(w, err.Error(), http.StatusForbidden)
-			return
-		} else if err != nil {
+		if err := h.voice.Set(*req.On); err != nil {
 			writeErr(w, err)
 			return
 		}

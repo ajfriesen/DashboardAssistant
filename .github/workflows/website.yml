@@ -1,4 +1,7 @@
 name: Website
+# A push to main only builds the website, to show that it does. It is published
+# by hand, so main can describe features no release has yet:
+#   gh workflow run website.yml --ref main
 on:
   workflow_dispatch:
   push:
@@ -41,6 +44,7 @@ jobs:
         with:
           path: website/public
   deploy:
+    if: github.event_name == 'workflow_dispatch'
     needs: build
     environment:
       name: github-pages

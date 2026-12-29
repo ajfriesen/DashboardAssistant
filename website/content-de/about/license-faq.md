@@ -25,7 +25,8 @@ unter der PolyForm-Noncommercial-Lizenz kostenlos und bleibt es auch.
 Mit einer Lizenz [unterstützt du das Projekt](/de/sponsor/): Sie sorgt dafür, dass
 Dashboard Assistant weiterentwickelt und gepflegt werden kann, mit Updates, der
 Update-Infrastruktur und Bugfixes. Als Dankeschön schaltet sie Funktionen für
-Unterstützer frei, heute den Sprachassistenten auf dem Gerät.
+Unterstützer frei: Fotos aus Immich als Bildschirmschoner und die Gegensprechanlage.
+Beide kommen mit der nächsten Version.
 
 Der Code dieser Funktionen liegt im Ordner `licensed/` des Repositorys und steht nicht
 unter PolyForm: Du kannst ihn lesen, aber ohne Lizenz nicht nutzen, ändern oder

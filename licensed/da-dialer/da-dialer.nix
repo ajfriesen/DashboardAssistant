@@ -4,7 +4,8 @@
 # da-dialer: the intercom's dialer, a keypad on the Sway overlay layer that
 # places an outgoing call (ADR 0026). Rust and GTK4 (ADR 0024).
 { callPackage }:
-callPackage ../da-overlay/package.nix {
+callPackage ../../packages/overlays/package.nix {
+  workspace = "licensed";
   pname = "da-dialer";
   description = "The Dashboard Assistant intercom's dialer";
 }

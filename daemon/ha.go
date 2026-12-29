@@ -14,10 +14,10 @@ package main
 // on the network can change the device (docs/adr/0014).
 
 import (
+	"dashboard-assistant-api/voice"
 	"dashboard-assistant-licensed/immich"
 	"dashboard-assistant-licensed/intercom"
 	"dashboard-assistant-licensed/license"
-	"dashboard-assistant-licensed/voice"
 
 	"context"
 	"crypto/rand"
