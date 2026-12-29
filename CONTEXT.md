@@ -28,6 +28,10 @@ _Avoid_: add-on, plugin, service
 **Sendspin**:
 The music player running on a device that lets audio be streamed to it.
 
+**Bluetooth proxy**:
+The app that makes a device one more of Home Assistant's Bluetooth adapters: it passes on the Bluetooth Low Energy advertisements the device hears.
+_Avoid_: BLE proxy, Bluetooth bridge, Bluetooth gateway
+
 **FIRMWARE partition**:
 The small FAT partition every board has, readable from any computer, where the boot files and seed file live.
 _Avoid_: ESP, seed drop zone (in prose)

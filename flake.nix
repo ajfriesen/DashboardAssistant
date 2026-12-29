@@ -305,6 +305,7 @@
         kiosk-reload = import ./tests/kiosk-reload.nix { inherit pkgs version; };
         kiosk-zoom = import ./tests/kiosk-zoom.nix { inherit pkgs version; };
         sendspin = import ./tests/sendspin.nix { inherit pkgs version; };
+        bluetooth-proxy = import ./tests/bluetooth-proxy.nix { inherit pkgs version; };
         audio = import ./tests/audio.nix { inherit pkgs version; };
 
         # da-wakeword on real audio: models load, features match

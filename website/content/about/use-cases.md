@@ -40,6 +40,7 @@ can:
 - Switch the active **page**, and choose the dashboard and pages (any website)
   under **Configure** on the integration card.
 - Turn the **Sendspin player** on or off — see [Multi-room audio](#audio).
+- Turn the **Bluetooth proxy** on or off — see [Bluetooth proxy](#bluetooth).
 - **Reboot** or **shut down** the device.
 - Install an **OS update** when one is available.
 
@@ -268,6 +269,39 @@ next, so the app only asks again after a factory reset.
 - Remote desktop only answers on your local network, like the rest of the device.
 - If you don't want remote access at all, leave the switch off. Nothing listens
   for VNC connections while it is off.
+
+## Bluetooth proxy {#bluetooth}
+
+A device is on all day, in a room of its own. Turn on its **Bluetooth proxy**
+and it becomes one more of Home Assistant's Bluetooth adapters: thermometers,
+plant sensors and beacons near the device show up in Home Assistant, as they
+do near an ESPHome or Shelly Bluetooth proxy.
+
+1. Turn on the **Bluetooth proxy** switch on the device's page in Home
+   Assistant.
+2. The device appears under **Settings → Devices & services → Bluetooth**.
+   Sensors it hears are discovered by their integrations as usual.
+
+It is off until you turn it on, and so is the device's Bluetooth radio. The
+switch's `adapter` attribute shows which adapter it listens with, and is empty
+when the device has none.
+
+### What it can do
+
+- It passes on what Bluetooth devices broadcast: enough for most sensors.
+- It can't connect to a device yet, so locks, lights and sensors that need a
+  connection don't work through it.
+
+### Which adapter
+
+- **Raspberry Pi 4 and 5:** the built-in Bluetooth works. It shares its radio
+  with Wi-Fi, so a Pi on Wi-Fi may hear less while the network is busy.
+  Ethernet, or a USB adapter, frees the radio.
+- **Mini-PCs:** the built-in Bluetooth of most Intel cards works. For the best
+  range, plug in a USB adapter on Home Assistant's list of
+  [recommended adapters](https://www.home-assistant.io/integrations/bluetooth/#known-working-high-performance-adapters).
+  Some Realtek and MediaTek adapters report each sensor only about every ten
+  seconds for now.
 
 ## Recovery {#recovery}
 

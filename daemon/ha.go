@@ -123,6 +123,12 @@ func (h *HAHub) SetVNC(v *VNC) {
 // SetVoice gives the hub the voice assistant, set after construction like
 // SetVNC. The display wakes when the assistant starts listening, as it does
 // for a VNC session: someone is talking to the device.
+// SetBluetooth attaches the Bluetooth proxy app.
+func (h *HAHub) SetBluetooth(b *Bluetooth) {
+	h.bt = b
+	b.SetObserver(func() { h.broadcast() })
+}
+
 func (h *HAHub) SetVoice(v *Voice) {
 	h.voice = v
 	v.SetObserver(func() { h.broadcast() })
@@ -240,6 +246,8 @@ type stateSnapshot struct {
 	// integration creates no audio entity there (same pattern as the
 	// Present flags on battery/temperature).
 	Sendspin *sendspinState `json:"sendspin,omitempty"`
+	// Omitted entirely on builds without the Bluetooth proxy, like Sendspin.
+	Bluetooth *bluetoothState `json:"bluetooth,omitempty"`
 	// Omitted entirely on builds without VNC, like Sendspin.
 	VNC *vncState `json:"vnc,omitempty"`
 	// Omitted entirely on builds without the voice assistant, like Sendspin.
@@ -331,6 +339,7 @@ type HAHub struct {
 	nm     *NetworkManager
 	scr    *Screensaver
 	vnc    *VNC
+	bt     *Bluetooth
 	region *Region
 	charge *ChargeControl
 	bar    *Bar
@@ -482,6 +491,10 @@ func (h *HAHub) snapshot() stateSnapshot {
 		s.Sendspin = &sendspinState{On: h.snd.On(), State: h.snd.Actual()}
 	}
 
+	if h.bt != nil && h.bt.Available() {
+		bs := h.bt.State()
+		s.Bluetooth = &bs
+	}
 	s.VNC = h.vncSnapshot()
 	if h.lic != nil {
 		ls := h.lic.Status()
@@ -580,6 +593,8 @@ func (h *HAHub) routes() http.Handler {
 	mux.HandleFunc("/api/ha/battery", h.auth(h.handleBattery))
 	mux.HandleFunc("/api/ha/screensaver", h.auth(h.handleScreensaver))
 	mux.HandleFunc("/api/ha/sendspin", h.auth(h.handleSendspin))
+	mux.HandleFunc("/api/ha/bluetooth", h.auth(h.handleBluetooth))
+	mux.HandleFunc("/api/ha/bluetooth/advertisements", h.auth(h.handleAdvertisements))
 	mux.HandleFunc("/api/ha/audio", h.auth(h.handleAudio))
 	mux.HandleFunc("/api/ha/vnc", h.auth(h.handleVNC))
 	mux.HandleFunc("/api/ha/voice", h.auth(h.handleVoice))
@@ -806,20 +821,21 @@ func (h *HAHub) handleInfo(w http.ResponseWriter, r *http.Request) {
 	_, hasTemp := readTemperature()
 	_, hasBtrfs := readBtrfsHealth()
 	writeJSON(w, http.StatusOK, map[string]any{
-		"name":            deviceName(),
-		"node_id":         h.nodeID,
-		"hostname":        hostname(),
-		"mac":             primaryMAC(),
-		"model":           readModel(),
-		"serial":          readSerial(),
-		"version":         installedVersion(),
-		"installable":     h.upd.Installable(),
-		"has_battery":     hasBattery,
-		"has_temperature": hasTemp,
-		"has_btrfs":       hasBtrfs,
-		"has_sendspin":    h.snd.Available(),
-		"has_vnc":         h.vnc != nil && h.vnc.Available(),
-		"has_voice":       h.voice != nil && h.voice.Available(),
+		"name":                deviceName(),
+		"node_id":             h.nodeID,
+		"hostname":            hostname(),
+		"mac":                 primaryMAC(),
+		"model":               readModel(),
+		"serial":              readSerial(),
+		"version":             installedVersion(),
+		"installable":         h.upd.Installable(),
+		"has_battery":         hasBattery,
+		"has_temperature":     hasTemp,
+		"has_btrfs":           hasBtrfs,
+		"has_sendspin":        h.snd.Available(),
+		"has_bluetooth_proxy": h.bt != nil && h.bt.Available(),
+		"has_vnc":             h.vnc != nil && h.vnc.Available(),
+		"has_voice":           h.voice != nil && h.voice.Available(),
 		// The first page is the device's home: it starts there and the Home
 		// button goes there. Before, both used the kiosk login's ha_url, so the
 		// integration keeps sending a home in it to a device without this.

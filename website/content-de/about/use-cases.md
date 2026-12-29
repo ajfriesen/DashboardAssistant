@@ -41,6 +41,7 @@ kannst du:
 - Die aktive **Seite** wechseln und unter **Konfigurieren** auf der Karte der Integration
   das Dashboard und die Seiten (beliebige Websites) auswählen.
 - Den **Sendspin-Player** ein- oder ausschalten – siehe [Multiroom-Audio](#audio).
+- Den **Bluetooth-Proxy** ein- oder ausschalten – siehe [Bluetooth-Proxy](#bluetooth).
 - Das Gerät **neu starten** oder **herunterfahren**.
 - Ein **OS-Update** installieren, wenn eines verfügbar ist.
 
@@ -278,6 +279,39 @@ zu Sitzung gleich, die App fragt also erst nach einem Werksreset wieder.
 - Der Remotedesktop antwortet nur in deinem lokalen Netzwerk, wie der Rest des Geräts.
 - Wenn du gar keinen Fernzugriff willst, lass den Schalter aus. Solange er aus ist,
   lauscht nichts auf VNC-Verbindungen.
+
+## Bluetooth-Proxy {#bluetooth}
+
+Ein Gerät läuft den ganzen Tag, in einem Raum für sich. Schalte seinen
+**Bluetooth-Proxy** ein, und es wird ein weiterer Bluetooth-Adapter von Home
+Assistant: Thermometer, Pflanzensensoren und Beacons in der Nähe des Geräts
+erscheinen in Home Assistant, wie in der Nähe eines Bluetooth-Proxys von
+ESPHome oder Shelly.
+
+1. Schalte auf der Geräteseite in Home Assistant den **Bluetooth-Proxy** ein.
+2. Das Gerät erscheint unter **Einstellungen → Geräte & Dienste → Bluetooth**.
+   Sensoren, die es hört, finden ihre Integrationen wie gewohnt.
+
+Er ist aus, bis du ihn einschaltest, und das Bluetooth-Funkmodul des Geräts
+auch. Das Attribut `adapter` des Schalters zeigt, mit welchem Adapter er
+lauscht; es ist leer, wenn das Gerät keinen hat.
+
+### Was er kann
+
+- Er gibt weiter, was Bluetooth-Geräte aussenden: genug für die meisten Sensoren.
+- Verbinden kann er sich noch nicht. Schlösser, Lampen und Sensoren, die eine
+  Verbindung brauchen, funktionieren über ihn nicht.
+
+### Welcher Adapter
+
+- **Raspberry Pi 4 und 5:** Das eingebaute Bluetooth funktioniert. Es teilt
+  sich das Funkmodul mit dem WLAN, deshalb hört ein Pi im WLAN weniger, solange
+  das Netz viel zu tun hat. Ein Netzwerkkabel oder ein USB-Adapter entlastet es.
+- **Mini-PCs:** Das eingebaute Bluetooth der meisten Intel-Karten funktioniert.
+  Für die beste Reichweite steck einen USB-Adapter von der Liste der
+  [empfohlenen Adapter](https://www.home-assistant.io/integrations/bluetooth/#known-working-high-performance-adapters)
+  von Home Assistant ein. Manche Adapter von Realtek und MediaTek melden jeden
+  Sensor vorerst nur etwa alle zehn Sekunden.
 
 ## Wiederherstellung {#recovery}
 

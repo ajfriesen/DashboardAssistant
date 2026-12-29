@@ -14,6 +14,8 @@ weight: 1
 - On-screen keyboard for text fields on touch-only devices. (Experimental)
 - Automatic login using a long-lived HA token — no tapping through the login screen.
 
+**Bluetooth proxy** — the device extends Home Assistant's Bluetooth to its room. See [Bluetooth proxy](use-cases.md#bluetooth).
+
 **Multi-room audio** — see [Multi-room audio](use-cases.md#audio).
 
 - The dashboard is also a speaker: a built-in [Sendspin](https://www.sendspin-audio.com/)
@@ -91,6 +93,7 @@ press on the tablet. It appears as a single device with these entities:
 | Reload page | `button` | Load the current page again, for example after editing a dashboard. Happens by itself when the device's Home Assistant user is made an administrator or loses it, so the admin parts show or go |
 | Audio output | `select` | Which output the device plays to (HDMI, headphone jack, a USB speaker): Sendspin and dashboard sound both. Only on builds with the audio stack |
 | Audio input | `select` | Which microphone the device records from (a USB microphone, a speakerphone), for a voice assistant. Unavailable until one is plugged in. Only on builds with the audio stack |
+| Bluetooth proxy | `switch` | Make the device one more of Home Assistant's Bluetooth adapters; carries an `adapter` attribute. Off until switched on — see [Bluetooth proxy](use-cases.md#bluetooth) |
 | Sendspin player | `switch` | Turn the device's multi-room audio player on/off; carries a `status` attribute. Only on builds with the audio stack |
 | Voice assistant | `switch` | Turn the voice assistant on/off. Off until switched on. Only on builds with the audio stack |
 | Assist satellite | `assist_satellite` | The device in Home Assistant's Assist: its state (idle, listening, processing, responding), and the wake word to listen for (Okay Nabu, Hey Jarvis, Alexa) |
