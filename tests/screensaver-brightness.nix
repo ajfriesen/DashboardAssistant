@@ -139,10 +139,14 @@ pkgs.testers.runNixOSTest {
         bus = machine.succeed(
             f"tr '\\0' '\\n' < /proc/{pid}/environ | sed -n 's/^DBUS_SESSION_BUS_ADDRESS=//p'"
         ).strip()
-        out = machine.succeed(
+        # Right after a session restart the relay has yet to claim its name:
+        # no reading, so a retry waits for it rather than failing.
+        status, out = machine.execute(
             f"runuser -u kiosk -- env DBUS_SESSION_BUS_ADDRESS='{bus}' "
             "busctl --user get-property rs.wl-gammarelay / rs.wl.gammarelay Brightness"
         )
+        if status != 0:
+            return None
         return round(float(out.split()[1]) * 100)
 
     def panel_at(pct):
