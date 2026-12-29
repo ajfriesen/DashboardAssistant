@@ -54,7 +54,19 @@
   #
   # mkBefore to stay ahead of any defaults: the *last* console= becomes
   # /dev/console, and that should remain tty0.
-  boot.kernelParams = lib.mkBefore [ "console=ttyAMA10,115200n8" ];
+  boot.kernelParams = lib.mkMerge [
+    (lib.mkBefore [ "console=ttyAMA10,115200n8" ])
+
+    # The onboard Bluetooth sits on an 8250-style UART (serial@7d50c000,
+    # brcm,bcm7271-uart), and this kernel is built with
+    # SERIAL_8250_RUNTIME_UARTS=0, so the 8250 driver never registers and the
+    # UART's probe fails with -EINVAL: no hci0. Raspberry Pi OS gets
+    # 8250.nr_uarts=1 on its command line from the firmware; booting through
+    # U-Boot and systemd-boot, this image has to ask for it itself. The Pi 4's
+    # Bluetooth is on its PL011 and does not need it. Found on the bench, see
+    # labgrid/test_bluetooth.py.
+    [ "8250.nr_uarts=1" ]
+  ];
 
   # The stripped linux-rpi kernel does not ship every module the nixos-hardware
   # profile names (tpm-crb, dw-hdmi, the generic SATA/SCSI drivers, ...), so the
