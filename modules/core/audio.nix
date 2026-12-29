@@ -35,24 +35,30 @@ let
   # on ("" before it has picked one, or with nothing to pick, e.g. no
   # microphone). The shape is the daemon's snapshot slice, as is. A sink's
   # monitor is a port on the sink, not an Audio/Source node, so it never shows
-  # up as an input.
+  # up as an input. Nodes marked dashboard-assistant.hidden are an app's own,
+  # not devices to pick, such as the intercom's echo canceller
+  # (licensed/intercom.nix).
   devices = pkgs.writeText "audio-devices.jq" ''
+    # current is always one of the options, or "": with no real device on a
+    # side, WirePlumber may make a hidden node the default, and Home
+    # Assistant must not show that as the device in use.
     def side($class; $key; $graph):
-      {
-        current: (
-          [ $graph[]
-            | select(.type == "PipeWire:Interface:Metadata" and .props["metadata.name"] == "default")
-            | .metadata[]?
-            | select(.key == $key)
-            | .value.name
-          ][0] // ""
-        ),
-        options: [ $graph[]
-          | select(.type == "PipeWire:Interface:Node" and .info.props["media.class"] == $class)
-          | .info.props
-          | { name: .["node.name"], description: (.["node.description"] // .["node.name"]) }
-        ]
-      };
+      [ $graph[]
+        | select(.type == "PipeWire:Interface:Node" and .info.props["media.class"] == $class)
+        | select(.info.props["dashboard-assistant.hidden"] != true)
+        | .info.props
+        | { name: .["node.name"], description: (.["node.description"] // .["node.name"]) }
+      ] as $options
+      | ([ $graph[]
+          | select(.type == "PipeWire:Interface:Metadata" and .props["metadata.name"] == "default")
+          | .metadata[]?
+          | select(.key == $key)
+          | .value.name
+        ][0] // "") as $default
+      | {
+          current: (if any($options[]; .name == $default) then $default else "" end),
+          options: $options
+        };
     . as $graph
     | {
         output: side("Audio/Sink"; "default.audio.sink"; $graph),

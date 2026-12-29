@@ -12,6 +12,8 @@ ha.yaml
 /website/.hugo_build.lock
 # Writable copy of the disk image booted by `just qemu-run`
 .qemu-disk.raw
+# The root disk of `just vm`
+.vm-disk.qcow2
 
 # labgrid coordinator runtime state, written into whatever directory the
 # coordinator was started in. The coordinator runs on the bench host now

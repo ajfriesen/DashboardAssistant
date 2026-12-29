@@ -14,8 +14,8 @@ import (
 	"github.com/cloudflare/circl/sign/mldsa/mldsa65"
 )
 
-// fakeLicenseServer grants "voice" to DA-GOOD for 30 days, signed with its
-// own two keys, and knows no other key.
+// fakeLicenseServer grants DA-GOOD for 30 days, signed with its own two keys,
+// and knows no other key.
 func fakeLicenseServer(t *testing.T) (*httptest.Server, ed25519.PublicKey, *mldsa65.PublicKey) {
 	t.Helper()
 	pub, priv, _ := ed25519.GenerateKey(nil)
@@ -29,7 +29,7 @@ func fakeLicenseServer(t *testing.T) (*httptest.Server, ed25519.PublicKey, *mlds
 		}
 		now := time.Now()
 		payload, _ := json.Marshal(map[string]any{
-			"key": req.Key, "device": req.Device, "features": []string{"voice", "immich"},
+			"key": req.Key, "device": req.Device,
 			"issued_at": now, "valid_until": now.Add(30 * 24 * time.Hour),
 		})
 		msig := make([]byte, mldsa65.SignatureSize)
@@ -54,7 +54,7 @@ func licensedHub(t *testing.T) (*HAHub, *fakeUnit) {
 	t.Setenv("DASHBOARD_ASSISTANT_LICENSE_ED25519_KEY", base64.StdEncoding.EncodeToString(pub))
 	t.Setenv("DASHBOARD_ASSISTANT_LICENSE_MLDSA65_KEY", base64.StdEncoding.EncodeToString(mb))
 	var lic *License
-	v, u, _ := newTestVoiceLicensed(t, func() bool { return lic != nil && lic.Has("voice") })
+	v, u, _ := newTestVoiceLicensed(t, func() bool { return lic != nil && lic.Valid() })
 	lic = NewLicense() // after newTestVoiceLicensed: its state is in the test's temp dir
 	h := voiceHub(v)
 	h.SetLicense(lic)
@@ -94,7 +94,7 @@ func TestALicenseKeyUnlocksVoice(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("POST /api/ha/license = %d %s", rec.Code, rec.Body)
 	}
-	if l := licenseSection(t, rec); l["key_set"] != true || !strings.Contains(strings.Join(anyStrings(l["features"]), ","), "voice") {
+	if l := licenseSection(t, rec); l["key_set"] != true || l["licensed"] != true {
 		t.Fatalf("license section %v", l)
 	}
 	if strings.Contains(rec.Body.String(), "DA-GOOD") {
@@ -146,7 +146,7 @@ func TestAFactoryResetKeepsTheLicense(t *testing.T) {
 	if err := clearProvisioningState(); err != nil {
 		t.Fatal(err)
 	}
-	if !NewLicense().Has("voice") {
+	if !NewLicense().Valid() {
 		t.Fatal("a factory reset took the device's license away")
 	}
 }

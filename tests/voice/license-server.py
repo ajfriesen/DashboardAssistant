@@ -1,7 +1,7 @@
-# A stand-in for the license server (docs/adr/0021): grants "voice" to the
-# key DA-TEST for 30 days, signed with the test-only keys next to this file
-# (Ed25519 and ML-DSA-65, by OpenSSL as the real server may), and logs every
-# request it gets to stdout.
+# A stand-in for the license server (docs/adr/0021): grants the key DA-TEST
+# for 30 days, signed with the test-only keys next to this file (Ed25519 and
+# ML-DSA-65, by OpenSSL as the real server may), and logs every request it
+# gets to stdout.
 # Usage: license-server.py PORT OPENSSL ED25519_PEM MLDSA65_PEM
 import base64
 import datetime
@@ -40,7 +40,6 @@ class Handler(BaseHTTPRequestHandler):
         grant = json.dumps({
             "key": req["key"],
             "device": req["device"],
-            "features": ["voice"],
             "issued_at": now.isoformat(),
             "valid_until": (now + datetime.timedelta(days=30)).isoformat(),
         }).encode()

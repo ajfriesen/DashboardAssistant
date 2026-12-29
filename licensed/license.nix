@@ -1,7 +1,7 @@
 # Copyright 2026 Andrej Friesen. All rights reserved.
 # Not covered by the PolyForm Noncommercial license: see licensed/LICENSE.md.
 #
-# The license check for the features in licensed/ (licensed/license,
+# The license check for the licensed features in licensed/ (licensed/license,
 # docs/adr/0021): where the daemon asks about a device's license key, and the
 # license server's two public keys its grants are checked against.
 { config, lib, ... }:

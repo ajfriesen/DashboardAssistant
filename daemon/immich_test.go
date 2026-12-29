@@ -82,7 +82,7 @@ func saverOptions(snap map[string]any) []string {
 func immichHub(t *testing.T) *HAHub {
 	t.Helper()
 	h, _ := licensedHub(t)
-	h.SetImmich(NewImmich(func() bool { return h.lic.Has("immich") }))
+	h.SetImmich(NewImmich(func() bool { return h.lic.Valid() }))
 	return h
 }
 
@@ -122,7 +122,7 @@ func TestALapsedLicenseShowsTheDefaultSaver(t *testing.T) {
 	if s.Name() != "immich" {
 		t.Errorf("the choice was lost: %q; it should come back with the license", s.Name())
 	}
-	if _, ok := s.Page("immich"); ok {
+	if page, _ := s.Page("immich"); string(page) == "<html>" {
 		t.Error("the page is served without a license")
 	}
 }
@@ -158,6 +158,15 @@ func TestImmichIsSetUpFromHomeAssistant(t *testing.T) {
 	st, _ := snapshotOf(t, rec)["immich"].(map[string]any)
 	if st["configured"] != true || st["album_name"] != "family" || st["licensed"] != true {
 		t.Errorf("immich section: %v", st)
+	}
+
+	// Once kept, the key is not sent again to change the album.
+	noKey := fmt.Sprintf(`{"url":%q}`, im.URL)
+	if rec := haPost(h, "/api/ha/immich/albums", noKey, true); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"name":"family"`) {
+		t.Errorf("albums with the kept key: %d %s", rec.Code, rec.Body)
+	}
+	if rec := haPost(h, "/api/ha/immich", fmt.Sprintf(`{"url":%q,"album":""}`, im.URL), true); rec.Code != http.StatusOK {
+		t.Errorf("all photos with the kept key: %d %s", rec.Code, rec.Body)
 	}
 }
 

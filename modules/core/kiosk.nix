@@ -15,6 +15,7 @@ let
   autoLogin = config.dashboardAssistant.kiosk.autoLogin;
   vnc = config.dashboardAssistant.vnc;
   voice = config.dashboardAssistant.voice;
+  intercom = config.dashboardAssistant.intercom;
   # On-screen keyboard, packaged from source (not in nixpkgs). See packages/vboard/.
   vboard = pkgs.callPackage ../../packages/vboard/vboard.nix { };
   # Fallback dashboard target if runtime.env is somehow missing. Normal config
@@ -283,6 +284,11 @@ let
     # metadata that came to 100–120 MiB an hour on a Pi 5 sitting on one
     # dashboard, against about 12 with them in RAM. Mesa's shader cache, in RAM
     # with the rest, still spares the recompile while the session lives.
+    #
+    # --hide-scrollbars: Chromium on Linux draws a classic scrollbar that stays
+    # on screen whenever a page is taller than the display, which a dashboard
+    # with a navigation bar card is on every view. The page still scrolls by
+    # touch, wheel and keyboard; only the bar is gone.
 
     exec ${lib.getExe pkgs.chromium} \
       --app="$URL" \
@@ -293,6 +299,7 @@ let
       --disk-cache-size=67108864 \
       --disable-gpu-shader-disk-cache \
       --overscroll-history-navigation=0 \
+      --hide-scrollbars \
       --touch-events=enabled \
       --ozone-platform=wayland \
       --enable-features=UseOzonePlatform \
@@ -883,6 +890,12 @@ let
   # `chromium --app` would start a bare browser of its own. Once the window is
   # there, a moment for its first paint, then the switch to its workspace.
   #
+  # While a saver shows, `keep` opens its window again every 2s if it went
+  # away, and brings it to the front if it came up out of sight (after `open`
+  # gave up waiting for it). After a close, `sweep` takes away a window that
+  # was still on its way: `chromium --app` hands the URL over and exits, and
+  # the window comes up a moment later.
+  #
   # Touches on the saver land in its page (daemon/web/screensaver.js), which
   # pages through photos on a swipe and asks the daemon to stop on a tap or a
   # swipe up from the bottom edge.
@@ -896,6 +909,10 @@ let
     }
     kill_saver() {
       present && ${pkgs.sway}/bin/swaymsg '[app_id="${saverAppIds}"] kill' >/dev/null 2>&1
+    }
+    in_front() {
+      ${pkgs.sway}/bin/swaymsg -t get_workspaces 2>/dev/null \
+        | ${lib.getExe pkgs.jq} -e '.[] | select(.focused) | .name == "${saverWorkspace}"' >/dev/null
     }
     case "''${1:-}" in
       open)
@@ -913,46 +930,76 @@ let
         ${pkgs.coreutils}/bin/sleep 0.3
         ${pkgs.sway}/bin/swaymsg workspace ${saverWorkspace} >/dev/null
         ;;
-      ensure) present || exec "$0" open "''${2:-}" ;;
+      ensure)
+        if present; then
+          in_front || ${pkgs.sway}/bin/swaymsg workspace ${saverWorkspace} >/dev/null
+        else
+          exec "$0" open "''${2:-}"
+        fi
+        ;;
+      keep)
+        while ${pkgs.coreutils}/bin/sleep 2; do
+          "$0" ensure "''${2:-}" || true
+        done
+        ;;
       close)
         kill_saver
         ${pkgs.sway}/bin/swaymsg workspace 1 >/dev/null 2>&1 || true
+        ;;
+      sweep)
+        for _ in 1 2 3; do
+          ${pkgs.coreutils}/bin/sleep 2
+          kill_saver || true
+        done
         ;;
     esac
   '';
 
   # Screen saver agent: the daemon writes "start <name>" / "stop" to the screen
   # saver FIFO and this in-session loop applies it, hiding the bottom bar while a
-  # saver is up and bringing it back after. While a saver is up, a background
-  # loop opens its window again every 2s if it went away (the kiosk browser
-  # relaunched, say). A session start means no saver, so it reports that to the
-  # daemon first. De-orphaned and held open read-write exactly like the other
-  # agents (the pgrep also catches a previous session's loop).
+  # saver is up and bringing it back after. While a saver is up, saverWindow
+  # keep runs in the background; after it, saverWindow sweep. Each runs in a
+  # session of its own, and the next command kills its whole process group:
+  # an `open` it started must not bring a window back after a stop.
+  #
+  # The saver page is the only thing that stops a saver on a tap (docs/adr/0022),
+  # so a saver whose window does not open is reported off: the daemon would
+  # otherwise keep the screen dimmed and the bar hidden with nothing on it to
+  # tap. A session start means no saver, so it reports that to the daemon
+  # first. De-orphaned and held open read-write exactly like the other agents
+  # (the pgrep also catches a previous session's loop).
   screensaverAgent = pkgs.writeShellScript "ha-screensaver-agent" ''
     for pid in $(${pkgs.procps}/bin/pgrep -f ha-screensaver-agent); do
       [ "$pid" = "$$" ] || kill "$pid" 2>/dev/null || true
     done
+    # And what a previous agent left running: keep would open its saver again.
+    ${pkgs.procps}/bin/pkill -f ha-kiosk-saver-window || true
     ${reportDisplayState} saver off
     pidfile="''${XDG_RUNTIME_DIR:-/tmp}/ha-kiosk-waybar.pid"
     keep=""
     exec 3<> ${screensaverFifo}
     while IFS=' ' read -r cmd arg <&3; do
-      [ -n "$keep" ] && kill "$keep" 2>/dev/null
+      [ -n "$keep" ] && kill -- -"$keep" 2>/dev/null
       keep=""
       case "$cmd" in
         start)
           old=$(${pkgs.coreutils}/bin/cat "$pidfile" 2>/dev/null)
           [ -n "$old" ] && kill "$old" 2>/dev/null || true
-          ${saverWindow} open "$arg" || true
-          (
-            while ${pkgs.coreutils}/bin/sleep 2; do
-              ${saverWindow} ensure "$arg" || true
-            done
-          ) &
-          keep=$!
+          if ${saverWindow} open "$arg"; then
+            ${pkgs.util-linux}/bin/setsid ${saverWindow} keep "$arg" &
+            keep=$!
+          else
+            ${saverWindow} close
+            ${pkgs.util-linux}/bin/setsid ${saverWindow} sweep &
+            keep=$!
+            ${waybarStart} >/dev/null 2>&1 &
+            ${reportDisplayState} saver off
+          fi
           ;;
         stop)
           ${saverWindow} close
+          ${pkgs.util-linux}/bin/setsid ${saverWindow} sweep &
+          keep=$!
           ${waybarStart} >/dev/null 2>&1 &
           ;;
       esac
@@ -1340,6 +1387,22 @@ let
   '';
   voiceModuleRef = lib.optionalString voice.enable ''"custom/voice", '';
 
+  # Call button (licensed/intercom.nix, docs/adr/0026): opens the dialer.
+  # `da-dialer bar` prints the 📞 button while the intercom is idle and an empty text
+  # otherwise (ringing, in a call, or the intercom off), which hides the button
+  # as for the voice button above. Icon-only on both bars.
+  callModule = lib.optionalString intercom.enable ''
+    "custom/call": {
+      "exec": "${lib.getExe intercom.dialer} bar",
+      "return-type": "json",
+      "format": "{}",
+      "hide-empty-text": true,
+      "on-click": "${lib.getExe intercom.dialer}",
+      "tooltip": false
+    },
+  '';
+  callModuleRef = lib.optionalString intercom.enable ''"custom/call", '';
+
   # The labelled bar, in each language it speaks. waybarStart picks one by the
   # device locale (regionEnv), which Home Assistant sets; a locale change
   # restarts the session, so the bar follows it. The compact bar has no words.
@@ -1370,8 +1433,9 @@ let
         "height": 50,
         "modules-left": ["custom/home"],
         "modules-center": ["custom/prev", "custom/sponsor", "custom/next"],
-        "modules-right": [${vncModuleRef}${voiceModuleRef}"custom/kbd"],
+        "modules-right": [${vncModuleRef}${callModuleRef}${voiceModuleRef}"custom/kbd"],
         ${vncModule "●  ${l.remote}"}
+        ${callModule}
         ${voiceModule}
         "custom/kbd": {
           "format": "⌨  ${l.keyboard}",
@@ -1419,8 +1483,9 @@ let
       "height": 50,
       "modules-left": ["custom/home"],
       "modules-center": ["custom/prev", "custom/sponsor", "custom/next"],
-      "modules-right": [${vncModuleRef}${voiceModuleRef}"custom/kbd"],
+      "modules-right": [${vncModuleRef}${callModuleRef}${voiceModuleRef}"custom/kbd"],
       ${vncModule "●"}
+      ${callModule}
       ${voiceModule}
       "custom/kbd":     { "format": "⌨", "tooltip": false, "on-click": "${oskToggle}" },
       "custom/home":    { "format": "🏠", "tooltip": false, "on-click": "${navHome}" },
@@ -1501,6 +1566,13 @@ let
     #custom-voice.processing { background-color: #7c3aed; }
     #custom-voice.responding { background-color: #059669; }
     #custom-voice.error { background-color: #b91c1c; }
+    /* Call button: the intercom's dialer, shown while the intercom is idle. */
+    #custom-call {
+      padding: 0 16px;
+      margin: 5px;
+      background-color: #1e2633;
+      border-radius: 10px;
+    }
     #custom-sponsor {
       padding: 0 20px;
       min-width: 32px;
@@ -1518,6 +1590,7 @@ let
     window#waybar.compact #custom-next,
     window#waybar.compact #custom-kbd,
     window#waybar.compact #custom-vnc,
+    window#waybar.compact #custom-call,
     window#waybar.compact #custom-voice {
       padding: 0 10px;
       margin: 5px 3px;
@@ -1584,6 +1657,7 @@ let
     default_floating_border none
     xwayland disable
     seat * hide_cursor 5000
+    ${config.dashboardAssistant.kiosk.extraSwayConfig}
 
     # A fullscreen window covers floating surfaces (the OSK) and the bottom bar,
     # so keep Chromium windowed. Its --app windows use app_id
@@ -1657,6 +1731,10 @@ let
       # The voice assistant's avatar, on the overlay layer while a request is
       # under way (licensed/da-voice-overlay, docs/adr/0019).
       exec ${lib.getExe voice.overlay}''}
+    ${lib.optionalString intercom.enable ''
+      # The intercom's ring screen, on the overlay layer while a call rings or
+      # is under way (licensed/da-intercom-overlay, docs/adr/0023).
+      exec ${lib.getExe intercom.overlay}''}
     ${lib.optionalString vnc.enable ''
       # Runs wayvnc while Home Assistant has VNC switched on (modules/core/vnc.nix).
       exec ${vnc.agent}''}
@@ -1710,6 +1788,15 @@ in
     type = lib.types.attrsOf lib.types.path;
     internal = true;
     readOnly = true;
+  };
+
+  # Lines for the session's Sway config, ahead of everything it starts. Only
+  # for the dev VM (modules/vm.nix), which picks its screen size this way.
+  options.dashboardAssistant.kiosk.extraSwayConfig = lib.mkOption {
+    type = lib.types.lines;
+    default = "";
+    internal = true;
+    description = "Extra lines for the kiosk's Sway config. Dev VM only.";
   };
 
   # Exposed so a flake check can assert on the flags the browser is launched

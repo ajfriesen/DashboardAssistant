@@ -15,7 +15,7 @@ A separate license only protects the code it covers. If only the check were in `
 - `licensed/license/`: the license check (Go).
 - `licensed/voice/`: the voice assistant's state, switch and tunnel end (Go, used by the daemon).
 - `licensed/da-voice-agent/`, `licensed/da-wakeword/`, `licensed/da-voice-overlay/`: the agent, the wake word detector and the overlay.
-- `licensed/immich/`: the Immich screen saver, its client and its page (license feature `immich`, [0022](0022-the-screen-saver-is-its-own-browser-window.md)).
+- `licensed/immich/`: the Immich screen saver, its client and its page ([0022](0022-the-screen-saver-is-its-own-browser-window.md)).
 - `licensed/voice.nix`, `licensed/license.nix`: the NixOS modules.
 
 The daemon (`daemon/`, PolyForm) imports `licensed/` as a Go module through a `replace` in `daemon/go.mod`. The daemon's `voice.go` and `license.go` only wire the two to the device API. The Nix build copies `licensed/` into the vendor directory at build time, so the daemon's `vendorHash` only changes when go.mod does or a new licensed package is imported, not with every change to `licensed/`.
@@ -24,8 +24,9 @@ evcc does the same with an MIT repository and about 90 files marked "NOT covered
 
 ## The check is online
 
-A device with a license key asks the license server about it: when the key is set, at daemon start, and once a day (once an hour while the last check failed). The server answers with a grant: the key, the device, the features the key unlocks there, and a `valid_until`. The grant is signed twice, with Ed25519 and with ML-DSA-65 (FIPS 204, which a quantum computer can't break). The daemon takes it only if both signatures check against the public keys the image carries (`licensed/keys/`, as `dashboardAssistant.license.publicKeys`), and the grant names this key and this device. It keeps the grant in `/var/lib/dashboard-assistant/license.json`, readable by the daemon alone.
+A device with a license key asks the license server about it: when the key is set, at daemon start, and once a day (once an hour while the last check failed). The server answers with a grant: the key, the device and a `valid_until`. The grant is signed twice, with Ed25519 and with ML-DSA-65 (FIPS 204, which a quantum computer can't break). The daemon takes it only if both signatures check against the public keys the image carries (`licensed/keys/`, as `dashboardAssistant.license.publicKeys`), and the grant names this key and this device. It keeps the grant in `/var/lib/dashboard-assistant/license.json`, readable by the daemon alone.
 
+- **Licensed or not.** A grant unlocks every licensed feature; it names none. One license sells one thing, so a list of features in the grant would only be a way to get a device's license wrong.
 - **Without a key nothing calls out.** The license server is the first thing a device asks on its own, besides updates. A device whose owner never set a key never asks it.
 - **The device is a hash.** The request carries an HMAC of `/etc/machine-id`, never the machine-id itself, so the id the license server sees is not one anything else sees. The machine-id survives updates and factory resets, so the license does too. A newly flashed card is a new device and needs the key moved.
 - **Offline for a while is fine.** A device that can't reach the license server keeps its grant until `valid_until` (30 days from the last good check, as the server sets it). A server that refuses the key (a 4xx) takes the grant away at once.
@@ -37,7 +38,7 @@ A device with a license key asks the license server about it: when the key is se
 
 The license server answers `POST {"key", "device"}` with `{"grant": base64(JSON), "signature_ed25519": base64, "signature_mldsa65": base64}`, both signatures over exactly the grant's bytes, ML-DSA with an empty context. A refused key is a 4xx with the reason as plain text.
 
-Home Assistant sets the key with `POST /api/ha/license {"key": "…"}`, over TLS only, like the voice settings. The daemon asks the license server before it answers, so an unknown key comes back as a 400 with the server's reason. An empty key removes it. The snapshot's `license` section shows whether a key is set, its last 4 characters, the features and until when, never the whole key.
+Home Assistant sets the key with `POST /api/ha/license {"key": "…"}`, over TLS only, like the voice settings. The daemon asks the license server before it answers, so an unknown key comes back as a 400 with the server's reason. An empty key removes it. The snapshot's `license` section shows whether a key is set, its last 4 characters, whether the device is licensed and until when, never the whole key.
 
 `licensed/license/license_test.go` holds the check against a stand-in server. `daemon/license_test.go` holds the device API. `tests/voice.nix` holds it on a booted device: voice is refused without a key, nothing is asked before one is set, the machine-id is not sent, and the agent starts once the key is set.
 

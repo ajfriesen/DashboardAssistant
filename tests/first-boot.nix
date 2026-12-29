@@ -161,7 +161,8 @@ pkgs.testers.runNixOSTest {
     machine.succeed("grep -qE '^hosts:.*mdns[46]?_minimal' /etc/nsswitch.conf")
     # ...and the resolver reaches a daemon that answers: the device's own name is
     # the one .local record guaranteed to exist on an isolated test network.
-    machine.succeed('getent hosts "$(hostname).local"')
+    # Avahi may still be registering the addresses, so wait for the name.
+    machine.wait_until_succeeds('getent hosts "$(hostname).local"', timeout=60)
 
     # The HA API answers on the LAN port with the device identity.
     ident = json.loads(machine.succeed("curl -fsS http://localhost:8081/api/ha/identify"))

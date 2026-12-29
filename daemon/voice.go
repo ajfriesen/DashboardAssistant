@@ -20,8 +20,8 @@ type Voice = voice.Voice
 
 // NewVoice reads what the build ships from the environment voice.nix sets on
 // the daemon.
-// licensed is the license check (licensed/license): whether the device's
-// license covers the voice assistant.
+// licensed is the license check (licensed/license): whether the device is
+// licensed.
 func NewVoice(licensed func() bool) *Voice {
 	return newVoice(
 		func(on bool) error { return setUnitActive(voice.Unit, on) },

@@ -96,8 +96,18 @@ With a license, the screen saver can show photos from your
 album or your whole library. Swipe left or right for the next or the previous
 photo; tap, or swipe up from the bottom edge, to go back to the dashboard.
 
-1. In Immich, open **Account settings → API keys** and create a key with the
-   permissions `album.read`, `asset.read` and `asset.view`.
+1. In Immich, open **Account Settings → API Keys → New API Key**. Tick these
+   three permissions, all of them read-only, and nothing else (not **Select
+   all**):
+
+   | Permission | What the device uses it for |
+   |---|---|
+   | `album.read` | the list of albums to pick from |
+   | `asset.read` | picking the next photo at random |
+   | `asset.view` | loading that photo |
+
+   The key sees what its owner sees: their library, their albums and the
+   albums shared with them. Create it as the user whose photos should show.
 2. In Home Assistant, open **Configure** on the device's card and pick
    **Immich screen saver**. Enter the address the device reaches Immich at,
    for example `http://192.168.1.20:2283`, and the key.
@@ -108,6 +118,10 @@ photo; tap, or swipe up from the bottom edge, to go back to the dashboard.
 The device fetches the photos itself, in the size Immich makes for screens, so
 Immich must be reachable from the device. The key stays on the device: Home
 Assistant never shows it again, and a factory reset removes it.
+
+To show another album, open **Immich screen saver** again. It opens on the
+album list and doesn't ask for the key. To change the address or the key, tick
+**Change the Immich address or API key** there.
 
 ## Updates
 
@@ -290,6 +304,142 @@ next, so the app only asks again after a factory reset.
 - Remote desktop only answers on your local network, like the rest of the device.
 - If you don't want remote access at all, leave the switch off. Nothing listens
   for VNC connections while it is off.
+
+## Doorbell without SIP {#doorbell}
+
+If Home Assistant can detect a ring and has a camera entity, it can show
+the visitor on your device. You can use a separate doorbell button and camera.
+
+1. Create a Home Assistant automation with your doorbell press as the trigger.
+2. Add **Dashboard Assistant → Show doorbell camera**
+   (`dashboard_assistant.show_doorbell`).
+3. Select the device and the camera entity. Save the automation and run its
+   actions to test the preview.
+
+The device wakes up and shows refreshed camera images for up to 30 seconds.
+Tap anywhere to dismiss. The camera must provide JPEG, PNG or WebP images
+up to 2 MiB each. Home Assistant requests up to two images per second.
+If updates stop, the device hides the last image after five seconds.
+
+This preview has no microphone or door controls. For live RTSP video with
+two-way audio and door release, use the [intercom](#intercom). An incoming
+SIP call takes priority over an automation preview.
+
+## Intercom {#intercom}
+
+With a license, the device is the indoor station of your door intercom. When
+someone rings at the door, the screen wakes up and shows who is ringing, with
+big buttons to answer, talk, open the door and hang up. Every device you set up
+rings at once, and the first one answered takes the call.
+
+It works with any door station that speaks SIP through a registrar on your
+network. A Fritz!Box is one: it is the telephone system most German homes
+already have. The device registers with it like any other IP telephone, so
+nothing else needs to run, not even Home Assistant.
+
+### What you need {#intercom-what-you-need}
+
+- A device with a speaker and a microphone. Built-in audio works, but the other
+  person hears themselves less with a USB speakerphone, which has its own echo
+  cancellation.
+- A SIP door station, such as a 2N IP Verso, a DoorBird or an Akuvox, and a
+  registrar both talk to, such as a Fritz!Box.
+- A license key that includes the intercom.
+
+### Setting it up {#intercom-setting-it-up}
+
+1. In the Fritz!Box, add the device as an IP telephone: **Telephony → Telephony
+   Devices → Configure New Device → Telephone → LAN/WLAN (IP telephone)**.
+   Pick a user name and a password for it, for example `dashboard-kitchen`.
+   Do this once for each device.
+2. Set up the door station in the Fritz!Box too, and let its bell button ring
+   the devices that should ring. Note its internal number.
+3. In Home Assistant, open **Configure** on the device's card and pick
+   **Intercom**. Enter the registrar (`fritz.box`, or its address), the user
+   name and password from step 1, the door station's number from step 2, and
+   the door code.
+4. Switch on **Intercom**.
+
+The **door code** is what the device sends to the door station to open the
+door, as touch tones during the call. You set it in the door station: on a
+2N IP Verso, for example, it is the code of the switch that drives the door
+opener.
+
+The **door station's number** tells its calls apart from everyone else's. Only
+a call from that number rings as the door, and only such a call gets the door
+code. If you're not sure which number the registrar shows for it, ring at the
+door and look at the device's **Call** event in Home Assistant: it shows the
+number the call came from.
+
+### Door camera {#door-camera}
+
+Under **Configure → Intercom**, enter the **Door camera** RTSP URL, for
+example `rtsp://camera:8554/front`. Use a local stream that supports RTSP over
+TCP. An H.264 substream at 640 × 360 is a good starting point. The device
+decodes video in software and shows up to ten frames per second.
+
+The preview appears when the configured door station calls and stays while
+you talk. Other callers never show the camera. Audio still comes from SIP, so
+you can answer and open the door even when the camera is offline. The device
+retries the stream during the call and disconnects when the call ends.
+
+Leave the address blank to keep it. Select **Remove door camera** to return
+to audio only. Use a trusted local network because `rtsp://` is unencrypted.
+
+### Using it {#intercom-using-it}
+
+When it rings, tap **Answer** to talk, or **Decline**. During the call, tap
+**Open door** to send the door code, and **Hang up** when you're done. Home
+Assistant can do all of this too, and fires a doorbell event on every ring,
+for automations such as a notification on your phone or a light in the
+hallway.
+
+Anyone else can call the device through the registrar too, for example from
+another phone on the Fritz!Box. It rings the same way, but the screen says
+**Incoming call** and there is no **Open door**. In Home Assistant, such a call
+fires the device's **Call** event instead of the doorbell event.
+
+### Calling out {#intercom-calling-out}
+
+The device can place a call too, to the door station or to any other number the
+registrar knows, such as another phone on the Fritz!Box. While the intercom is
+idle, the bar shows a **📞** button. Tap it and the dialer opens over the whole
+screen: a keypad, **📞** to call, **✕** to close and **⌫** to delete the last
+digit. A call to a number you type is an outgoing call.
+
+Quick dial is the list of numbers you call often. It shows beside the keypad,
+or under it on a screen taller than wide. A tap on an entry calls at once.
+
+The dialer closes by itself after 60 seconds without a tap, and when any call
+starts. An outgoing call then shows on the ring screen as the number you
+called, **Calling…** and **Hang up**. Once the other end answers, it is a call
+like any other. An outgoing call ends by itself after 60 minutes.
+
+To set up quick dial, open **Configure → Intercom** and fill in **Quick dial**,
+one `Name = number` per line, for example `Kitchen = 612`. It takes up to 20
+entries. A name is up to 40 characters. A number is digits, `*` and `#`, with
+an optional `+` in front. If one entry is wrong, Home Assistant refuses the
+whole list and says which. Leave the field empty to clear the list.
+
+> [!NOTE] Give the registrar as an address if your network has no DNS for it
+> If you enter the registrar by name, such as `fritz.box`, the device must be
+> able to look that name up. If it can't, an outgoing call waits tens of seconds
+> before it fails. Enter the registrar's IP address instead.
+
+There's no keypad during a call yet, so you can't send touch tones from the
+device. Home Assistant sees an outgoing call as **in call**, without the
+number. It doesn't count it, fires no event for it, and can't place one.
+
+### Good to know {#intercom-good-to-know}
+
+- The microphone is only on during a call, never while it rings or is idle.
+- Only the registrar can ring the device. A call from anywhere else on the
+  network is refused, and nothing outside your network is reachable for it.
+- Only the door station gets the door code. Nobody else who calls the device
+  can open the door through it, not even when someone taps **Open door** in
+  Home Assistant during their call.
+- The password and the door code stay on the device. Home Assistant never shows
+  them again, and a factory reset removes them.
 
 ## Bluetooth proxy {#bluetooth}
 

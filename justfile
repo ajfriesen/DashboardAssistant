@@ -11,6 +11,9 @@ help:
   @echo "  deploy-rpi5-dev HOST   Push the working tree to a dev Pi over SSH (no reflash)"
   @echo
   @echo "Run / connect (QEMU):"
+  @echo "  vm                     Boot the dev system in a QEMU window, no disk image"
+  @echo "  vm-lan [BRIDGE]        The same VM on the LAN through a host bridge, for pairing"
+  @echo "  vm-res WxH [SCALE]     Switch the VM screen (800x480, 1280x720, 1920x1200, portrait too)"
   @echo "  qemu-run               Boot the built disk image in QEMU"
   @echo "  qemu-ssh               SSH into the VM, tunnelling the daemon (:8080) and CDP (:9222)"
   @echo "  net-check              Hit the networking API from inside the guest"
@@ -20,6 +23,9 @@ help:
   @echo "  cdp-eval EXPR          Evaluate arbitrary JS in the kiosk page over CDP"
   @echo
   @echo "Hardware bench (labgrid — see labgrid/README.md):"
+  @echo "  test-doorbell-ha       Run the x86 Home Assistant camera preview VM"
+  @echo "  test-doorbell          Run the x86 SIP, camera and overlay VMs"
+  @echo "  test-weather           Run the x86 weather clock VM and save its screenshot"
   @echo "  hw-status              Show the place, its resources and who holds it"
   @echo "  hw-seed --wifi-ssid S  Provision the bench board from a real seed file"
   @echo "  hw-preflight           Check the bench is healthy before trusting a run"
@@ -196,6 +202,43 @@ qemu-run:
     -device virtio-serial-pci \
     -chardev qemu-vdagent,id=vdagent,name=vdagent,clipboard=on \
     -device virtserialport,chardev=vdagent,name=com.redhat.spice.0
+
+# Boot the x86 dev system in a QEMU window at 1024x600, for iterating on what
+# the screen shows: change something, close the window, run this again. No
+# disk image: the VM mounts the host's Nix store, so a rebuild takes seconds
+# (modules/vm.nix). The device's state lives in .vm-disk.qcow2 and survives
+# the rebuild; delete it to boot as a fresh device. `just qemu-ssh` reaches
+# it, as it does qemu-run.
+[doc('Boot the dev system in a QEMU window, no disk image')]
+vm: _vm-build
+  NIX_DISK_IMAGE=.vm-disk.qcow2 result-vm/bin/run-*-vm
+
+# The same VM, on the LAN through a host bridge instead of QEMU's private
+# network: it takes an address from the LAN's DHCP, and Home Assistant
+# discovers it and pairs with it as with a real device. The MAC is fixed, so
+# the router hands it the same address every run. Reach it with
+# `ssh root@<its address>`; `just qemu-ssh` is for `just vm` only.
+#
+# The host needs the bridge, and QEMU's setuid bridge helper allowed onto it
+# in /etc/qemu/bridge.conf (what virtualisation.libvirtd.allowedBridges sets
+# up on NixOS). With Docker on the host, frames crossing the bridge also have
+# to be let through iptables' FORWARD chain, whose policy Docker sets to DROP.
+[doc('Boot the dev VM on the LAN through a host bridge, for pairing')]
+vm-lan BRIDGE="br0": _vm-build
+  QEMU_NETWORK="-nic bridge,br={{BRIDGE}},helper=/run/wrappers/bin/qemu-bridge-helper,model=virtio-net-pci,mac=52:54:00:da:5e:01" \
+    NIX_DISK_IMAGE=.vm-disk.qcow2 result-vm/bin/run-*-vm
+
+# Switch the running VM's screen to WxH, at SCALE (the Touch Display 2 runs
+# at 1.5). It stays so across session restarts and reboots. Sizes: 800x480,
+# 1024x600, 1280x720 and 1920x1200, and each the other way round for portrait.
+# `just vm` only: it goes through the SSH port forward.
+[doc('Switch the VM screen: 800x480, 1280x720, 1920x1200, … (WxH [SCALE])')]
+vm-res SIZE SCALE="1":
+  ssh -p 2222 -o UserKnownHostsFile=/dev/null -o StrictHostKeyChecking=no -o LogLevel=ERROR \
+    root@localhost da-vm-resolution {{SIZE}} {{SCALE}}
+
+_vm-build:
+  nix build .#nixosConfigurations.dashboard-assistant-x86-disk-dev.config.system.build.vm --out-link result-vm
 
 # SSH into the running VM with the daemon tunnelled to the host. The -L tunnel
 # delivers to the guest's *loopback*, which satisfies the wizard's loopback-only
@@ -506,3 +549,14 @@ options:
     sort_by(.name)[] |
     "\(.name)   (\(.type), default: \(.default))\n    \((.description // "") | gsub("[[:space:]]+";" ") | ltrimstr(" ") | if length>180 then .[0:180]+"…" else . end)\n"
   '
+
+# Exercise the weather clock in Chromium without flashing a device.
+test-weather:
+  nix build -L .#checks.x86_64-linux.screensaver-weather --out-link result-weather
+
+# Test a SIP call with a live RTSP stream and capture the overlay in Sway.
+test-doorbell:
+  nix build -L .#checks.x86_64-linux.intercom-overlay .#checks.x86_64-linux.intercom --out-link result-doorbell
+
+test-doorbell-ha:
+  nix build -L .#checks.x86_64-linux.doorbell --out-link result-doorbell-ha

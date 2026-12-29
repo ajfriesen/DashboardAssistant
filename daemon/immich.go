@@ -14,16 +14,13 @@ import (
 // and to the screen saver (docs/adr/0021, 0022).
 type Immich = immich.Immich
 
-// immichFeature is what a license grant names for it.
-const immichFeature = immich.Feature
-
 // NewImmich reads the settings kept from before.
 func NewImmich(licensed func() bool) *Immich {
 	return immich.New(immich.Config{StateFile: immichFile, Licensed: licensed})
 }
 
 // SetImmich gives the hub the Immich saver, set after SetScreensaver, and
-// offers it among the savers while the license grants it.
+// offers it among the savers while the device is licensed.
 func (h *HAHub) SetImmich(i *Immich) {
 	h.immich = i
 	h.scr.AddSaver("immich", immich.Page(), func() bool { return i.Status().Licensed })
@@ -58,7 +55,7 @@ func (h *HAHub) immichRequestFrom(w http.ResponseWriter, r *http.Request) (*immi
 
 // handleImmich: POST {"url", "api_key", "album"} checks the settings with
 // Immich and keeps them; an empty url removes them. An empty album is the
-// whole library.
+// whole library, and an empty api_key the one the device keeps for that url.
 func (h *HAHub) handleImmich(w http.ResponseWriter, r *http.Request) {
 	req, ok := h.immichRequestFrom(w, r)
 	if !ok {
@@ -80,7 +77,9 @@ func (h *HAHub) handleImmich(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleImmichAlbums: POST {"url", "api_key"} lists the albums the key can
-// read, for Home Assistant to offer before it sets anything.
+// read, for Home Assistant to offer before it sets anything. An empty api_key
+// is the one the device keeps for that url, so the album can change without
+// the key.
 func (h *HAHub) handleImmichAlbums(w http.ResponseWriter, r *http.Request) {
 	req, ok := h.immichRequestFrom(w, r)
 	if !ok {

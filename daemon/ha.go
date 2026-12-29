@@ -15,6 +15,7 @@ package main
 
 import (
 	"dashboard-assistant-licensed/immich"
+	"dashboard-assistant-licensed/intercom"
 	"dashboard-assistant-licensed/license"
 	"dashboard-assistant-licensed/voice"
 
@@ -147,6 +148,26 @@ func (h *HAHub) SetVoice(v *Voice) {
 	})
 }
 
+// SetIntercom gives the hub the intercom, set after construction like
+// SetVoice. A call coming in, a ring or anyone else's, wakes the display and
+// stops the screen saver: someone wants an answer.
+func (h *HAHub) SetIntercom(ic *Intercom) {
+	h.intercom = ic
+	ic.SetObserver(func() { h.broadcast() })
+	ic.SetOnIncoming(func() {
+		if h.disp != nil {
+			if err := h.disp.Set(true); err != nil {
+				log.Printf("intercom: wake display: %v", err)
+			}
+		}
+		if h.scr != nil {
+			if err := h.scr.Stop(); err != nil {
+				log.Printf("intercom: stop screen saver: %v", err)
+			}
+		}
+	})
+}
+
 // SetRegion gives the hub the timezone and locale, set after construction like
 // SetScreensaver, and wires its observer to the SSE broadcast.
 func (h *HAHub) SetRegion(r *Region) {
@@ -257,6 +278,9 @@ type stateSnapshot struct {
 	License *license.Status `json:"license,omitempty"`
 	// The Immich screen saver (licensed/immich): never the API key.
 	Immich *immich.Status `json:"immich,omitempty"`
+	// The intercom (licensed/intercom, docs/adr/0023): never the password or
+	// the door code. Omitted on builds without it, like Sendspin.
+	Intercom *intercom.State `json:"intercom,omitempty"`
 	// Omitted on builds without the audio stack, and until the audio agent
 	// has listed the devices.
 	Audio *AudioState `json:"audio,omitempty"`
@@ -339,17 +363,18 @@ type HAHub struct {
 	snd   *Sendspin
 	// Set after construction (SetNetwork): factory reset needs to drop saved Wi-Fi
 	// profiles, and the two reset paths must not drift apart on that.
-	nm     *NetworkManager
-	scr    *Screensaver
-	vnc    *VNC
-	bt     *Bluetooth
-	region *Region
-	charge *ChargeControl
-	bar    *Bar
-	audio  *Audio
-	voice  *Voice
-	lic    *License
-	immich *Immich
+	nm       *NetworkManager
+	scr      *Screensaver
+	vnc      *VNC
+	bt       *Bluetooth
+	region   *Region
+	charge   *ChargeControl
+	bar      *Bar
+	audio    *Audio
+	voice    *Voice
+	lic      *License
+	immich   *Immich
+	intercom *Intercom
 
 	mu   sync.Mutex
 	subs map[chan []byte]struct{}
@@ -512,6 +537,10 @@ func (h *HAHub) snapshot() stateSnapshot {
 		vs := h.voice.Snapshot()
 		s.Voice = &vs
 	}
+	if h.intercom != nil && h.intercom.Available() {
+		is := h.intercom.Snapshot()
+		s.Intercom = &is
+	}
 	s.Audio = h.audio.State()
 	s.Region = h.region.Prefs()
 
@@ -599,6 +628,7 @@ func (h *HAHub) routes() http.Handler {
 	mux.HandleFunc("/api/ha/rotation", h.auth(h.handleRotation))
 	mux.HandleFunc("/api/ha/bar", h.auth(h.handleBar))
 	mux.HandleFunc("/api/ha/battery", h.auth(h.handleBattery))
+	mux.HandleFunc("/api/ha/doorbell", h.auth(h.handleDoorbell))
 	mux.HandleFunc("/api/ha/screensaver", h.auth(h.handleScreensaver))
 	mux.HandleFunc("/api/ha/sendspin", h.auth(h.handleSendspin))
 	mux.HandleFunc("/api/ha/bluetooth", h.auth(h.handleBluetooth))
@@ -606,6 +636,8 @@ func (h *HAHub) routes() http.Handler {
 	mux.HandleFunc("/api/ha/audio", h.auth(h.handleAudio))
 	mux.HandleFunc("/api/ha/vnc", h.auth(h.handleVNC))
 	mux.HandleFunc("/api/ha/voice", h.auth(h.handleVoice))
+	mux.HandleFunc("/api/ha/intercom", h.auth(h.handleIntercom))
+	mux.HandleFunc("/api/ha/intercom/call", h.auth(h.handleIntercomCall))
 	mux.HandleFunc("/api/ha/license", h.auth(h.handleLicense))
 	mux.HandleFunc("/api/ha/immich", h.auth(h.handleImmich))
 	mux.HandleFunc("/api/ha/immich/albums", h.auth(h.handleImmichAlbums))
@@ -846,6 +878,7 @@ func (h *HAHub) handleInfo(w http.ResponseWriter, r *http.Request) {
 		"has_bluetooth_proxy": h.bt != nil && h.bt.Available(),
 		"has_vnc":             h.vnc != nil && h.vnc.Available(),
 		"has_voice":           h.voice != nil && h.voice.Available(),
+		"has_intercom":        h.intercom != nil && h.intercom.Available(),
 		// The first page is the device's home: it starts there and the Home
 		// button goes there. Before, both used the kiosk login's ha_url, so the
 		// integration keeps sending a home in it to a device without this.
@@ -1214,10 +1247,11 @@ func (h *HAHub) handleBattery(w http.ResponseWriter, r *http.Request) {
 // pick a saver and show it.
 func (h *HAHub) handleScreensaver(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Name       *string `json:"name"`
-		Timeout    *int    `json:"timeout"`
-		Brightness *int    `json:"brightness"`
-		Active     *bool   `json:"active"`
+		Weather    *Weather `json:"weather"`
+		Name       *string  `json:"name"`
+		Timeout    *int     `json:"timeout"`
+		Brightness *int     `json:"brightness"`
+		Active     *bool    `json:"active"`
 	}
 	if !decodeJSON(w, r, &req) {
 		return
@@ -1233,6 +1267,9 @@ func (h *HAHub) handleScreensaver(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.Brightness != nil {
 		h.scr.SetBrightness(*req.Brightness)
+	}
+	if req.Weather != nil {
+		h.scr.setWeather(req.Weather)
 	}
 	if req.Active != nil {
 		var err error
@@ -1287,17 +1324,9 @@ func (h *HAHub) handleReset(w http.ResponseWriter, r *http.Request) {
 	if !requirePost(w, r) {
 		return
 	}
-	// Before the state goes: back to charging fully, which a ThinkPad's
-	// controller would otherwise not do with nothing left to change it.
-	if h.charge != nil {
-		h.charge.Reset()
-	}
-	if err := clearProvisioningState(); err != nil {
+	if err := h.factoryReset(); err != nil {
 		writeErr(w, err)
 		return
-	}
-	if err := forgetWifi(h.nm); err != nil {
-		log.Printf("ha: factory reset — could not forget Wi-Fi profiles: %v", err)
 	}
 	log.Printf("ha: factory reset — provisioning cleared, rebooting")
 	writeJSON(w, http.StatusOK, map[string]string{"status": "resetting"})
@@ -1309,6 +1338,28 @@ func (h *HAHub) handleReset(w http.ResponseWriter, r *http.Request) {
 			log.Printf("ha: reboot after reset: %v", err)
 		}
 	}()
+}
+
+// factoryReset is the reset without the reboot: what goes, and what is put
+// back as it was.
+func (h *HAHub) factoryReset() error {
+	// Before the state goes: back to charging fully, which a ThinkPad's
+	// controller would otherwise not do with nothing left to change it.
+	if h.charge != nil {
+		h.charge.Reset()
+	}
+	// And before its files go: the intercom stops and keeps nothing more, so
+	// a ring before the reboot cannot write this home's account back.
+	if h.intercom != nil {
+		h.intercom.Forget()
+	}
+	if err := clearProvisioningState(); err != nil {
+		return err
+	}
+	if err := forgetWifi(h.nm); err != nil {
+		log.Printf("ha: factory reset — could not forget Wi-Fi profiles: %v", err)
+	}
+	return nil
 }
 
 // handleRollback boots an earlier generation: it switches the system profile and

@@ -1,0 +1,40 @@
+<!doctype html>
+<html>
+<meta charset="utf-8">
+<style>
+body { margin: 0; background: #080b10; color: white; font: 500 4vmin system-ui; }
+main { height: 100vh; display: grid; grid-template-rows: 1fr auto; }
+section { position: relative; display: grid; place-items: center; color: #a4b4c8; }
+img { position: absolute; width: 100%; height: 100%; object-fit: contain; background: #080b10; }
+footer { display: flex; padding: 2vmin 4vmin; justify-content: space-between; align-items: center; gap: 2vmin; }
+button { font: inherit; background: #e6edf7; color: #111820; border-radius: 2em; padding: .5em 1.4em; border: 0; }
+</style>
+<script src="/i18n.js"></script>
+<script src="/screensaver.js"></script>
+<main>
+<section><span data-i18n="doorbell.wait"></span><img hidden alt=""></section>
+<footer><span data-i18n="doorbell.title"></span><button data-i18n="doorbell.dismiss"></button></footer>
+</main>
+<script>
+const camera = document.querySelector("img");
+async function refresh() {
+  let next;
+  try {
+    const response = await fetch("/api/doorbell/frame", {signal: AbortSignal.timeout(2000)});
+    if (response.status !== 200) throw new Error();
+    next = URL.createObjectURL(await response.blob());
+    const image = new Image();
+    image.src = next;
+    await image.decode();
+    camera.src = next;
+    camera.hidden = false;
+  } catch {
+    camera.hidden = true;
+  } finally {
+    if (next) URL.revokeObjectURL(next);
+    setTimeout(refresh, 400);
+  }
+}
+refresh();
+</script>
+</html>

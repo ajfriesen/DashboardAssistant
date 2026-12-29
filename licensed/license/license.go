@@ -1,18 +1,18 @@
 // Copyright 2026 Andrej Friesen. All rights reserved.
 // Not covered by the PolyForm Noncommercial license: see licensed/LICENSE.md.
 
-// Package license is the license check for the features in licensed/
-// (docs/adr/0021).
+// Package license is the license check for the apps in licensed/
+// (docs/adr/0021). A device is licensed or not: a license unlocks every
+// licensed app, there is no list of features.
 //
 // A device with a license key asks the license server about it: at daemon
 // start, once a day, and when the key is set. The server answers with a
-// grant: the features the key unlocks on this device, and until when. The
-// grant is signed twice, with Ed25519 and with ML-DSA-65 (FIPS 204, safe
+// grant: this key on this device, until when. The grant is signed twice, with Ed25519 and with ML-DSA-65 (FIPS 204, safe
 // against a quantum computer), and taken only if both signatures check
 // against the public keys the image carries. So a grant can't be made up or
 // moved to another device, even if one of the two schemes is broken. It is
 // kept on disk, so a device that can't reach the server
-// keeps its features until the grant runs out, and gets a fresh one when it
+// stays licensed until the grant runs out, and gets a fresh one when it
 // can. A device without a key never calls out.
 package license
 
@@ -31,7 +31,6 @@ import (
 	"log"
 	"net/http"
 	"os"
-	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -51,12 +50,11 @@ type Config struct {
 	Now    func() time.Time // nil: time.Now
 }
 
-// Grant is what the license server signs: the features a key unlocks on one
-// device, and until when.
+// Grant is what the license server signs: a key on one device, and until
+// when.
 type Grant struct {
 	Key        string    `json:"key"`
 	Device     string    `json:"device"`
-	Features   []string  `json:"features"`
 	Trial      bool      `json:"trial,omitempty"` // a trial key's grant
 	IssuedAt   time.Time `json:"issued_at"`
 	ValidUntil time.Time `json:"valid_until"`
@@ -80,7 +78,7 @@ type response struct {
 type Status struct {
 	KeySet     bool      `json:"key_set"`
 	Key        string    `json:"key,omitempty"` // only its last characters
-	Features   []string  `json:"features"`
+	Licensed   bool      `json:"licensed"`
 	Trial      bool      `json:"trial,omitempty"`
 	ValidUntil time.Time `json:"valid_until,omitzero"`
 	CheckedAt  time.Time `json:"checked_at,omitzero"`
@@ -157,21 +155,22 @@ func (l *License) notify() {
 	}
 }
 
-// Has reports whether the current grant unlocks feature on this device now.
-func (l *License) Has(feature string) bool {
+// Valid reports whether the device is licensed now: a grant for its key that
+// has not run out.
+func (l *License) Valid() bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	g := l.grant
-	return g != nil && l.cfg.Now().Before(g.ValidUntil) && slices.Contains(g.Features, feature)
+	return g != nil && l.cfg.Now().Before(g.ValidUntil)
 }
 
 // Status is the snapshot's license section.
 func (l *License) Status() Status {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	s := Status{KeySet: l.key != "", Key: redact(l.key), Features: []string{}, CheckedAt: l.checkedAt, LastError: l.lastErr}
+	s := Status{KeySet: l.key != "", Key: redact(l.key), CheckedAt: l.checkedAt, LastError: l.lastErr}
 	if g := l.grant; g != nil && l.cfg.Now().Before(g.ValidUntil) {
-		s.Features = slices.Clone(g.Features)
+		s.Licensed = true
 		s.Trial = g.Trial
 		s.ValidUntil = g.ValidUntil
 	}

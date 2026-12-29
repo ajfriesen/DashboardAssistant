@@ -100,8 +100,19 @@ Album oder aus der ganzen Bibliothek. Wisch nach links oder rechts für das
 nächste oder vorige Foto; tipp, oder wisch vom unteren Rand nach oben, um
 zurück zum Dashboard zu kommen.
 
-1. Öffne in Immich **Kontoeinstellungen → API-Schlüssel** und erstelle einen
-   Schlüssel mit den Berechtigungen `album.read`, `asset.read` und `asset.view`.
+1. Öffne in Immich **Kontoeinstellungen → API-Schlüssel → Neuer
+   API-Schlüssel**. Hak diese drei Berechtigungen an, alle nur zum Lesen, und
+   sonst keine (nicht **Alles auswählen**):
+
+   | Berechtigung | Wofür das Gerät sie braucht |
+   |---|---|
+   | `album.read` | die Liste der Alben zur Auswahl |
+   | `asset.read` | das nächste Foto zufällig auswählen |
+   | `asset.view` | dieses Foto laden |
+
+   Der Schlüssel sieht, was sein Besitzer sieht: dessen Bibliothek, dessen
+   Alben und die mit ihm geteilten Alben. Erstell ihn als der Nutzer, dessen
+   Fotos erscheinen sollen.
 2. Öffne in Home Assistant auf der Karte des Geräts **Konfigurieren** und wähle
    **Immich-Bildschirmschoner**. Gib die Adresse ein, unter der das Gerät Immich
    erreicht, zum Beispiel `http://192.168.1.20:2283`, und den Schlüssel.
@@ -112,6 +123,11 @@ zurück zum Dashboard zu kommen.
 Das Gerät holt die Fotos selbst, in der Größe, die Immich für Bildschirme
 erzeugt. Immich muss also vom Gerät aus erreichbar sein. Der Schlüssel bleibt auf
 dem Gerät: Home Assistant zeigt ihn nie wieder an, und ein Werksreset entfernt ihn.
+
+Für ein anderes Album öffne **Immich-Bildschirmschoner** erneut. Es öffnet sich
+mit der Liste der Alben und fragt nicht nach dem Schlüssel. Um die Adresse oder
+den Schlüssel zu ändern, hak dort **Immich-Adresse oder API-Schlüssel ändern**
+an.
 
 ## Updates {#updates}
 
@@ -301,6 +317,155 @@ zu Sitzung gleich, die App fragt also erst nach einem Werksreset wieder.
 - Der Remotedesktop antwortet nur in deinem lokalen Netzwerk, wie der Rest des Geräts.
 - Wenn du gar keinen Fernzugriff willst, lass den Schalter aus. Solange er aus ist,
   lauscht nichts auf VNC-Verbindungen.
+
+## Türklingel ohne SIP {#doorbell}
+
+Wenn Home Assistant das Klingeln erkennt und eine Kameraentität hat, kann es
+den Besuch auf deinem Gerät anzeigen. Klingeltaster und Kamera können
+getrennte Geräte sein.
+
+1. Erstelle in Home Assistant eine Automation, die beim Klingeln auslöst.
+2. Füge **Dashboard Assistant → Türkamera anzeigen** hinzu
+   (`dashboard_assistant.show_doorbell`).
+3. Wähle das Gerät und die Kameraentität aus. Speichere die Automation und
+   führe die Aktionen zum Testen aus.
+
+Das Gerät wacht auf und zeigt bis zu 30 Sekunden lang aktuelle Kamerabilder.
+Tippe zum Schließen auf das Bild. Die Kamera muss JPEG-, PNG- oder WebP-Bilder
+mit höchstens 2 MiB pro Bild liefern. Home Assistant fordert bis zu zwei Bilder
+pro Sekunde an. Nach fünf Sekunden ohne neues Bild verschwindet das letzte.
+
+Die Vorschau hat kein Mikrofon und keinen Türöffner. Für RTSP-Livevideo mit
+Gegensprechen und Türöffner nutze die [Gegensprechanlage](#intercom). Ein
+eingehender SIP-Anruf hat Vorrang vor der Vorschau.
+
+## Gegensprechanlage {#intercom}
+
+Mit einer Lizenz ist das Gerät die Innenstation deiner Türsprechanlage. Klingelt
+jemand an der Tür, wacht der Bildschirm auf und zeigt, wer klingelt, mit großen
+Tasten zum Annehmen, Sprechen, Tür öffnen und Auflegen. Alle Geräte, die du
+einrichtest, klingeln zugleich, und das erste, das annimmt, bekommt den Anruf.
+
+Sie funktioniert mit jeder Türstation, die SIP über eine Registrierungsstelle in
+deinem Netz spricht. Eine Fritz!Box ist eine: die Telefonanlage, die die meisten
+Haushalte in Deutschland schon haben. Das Gerät meldet sich dort an wie jedes
+andere IP-Telefon. Sonst muss nichts laufen, nicht einmal Home Assistant.
+
+### Was du brauchst {#intercom-what-you-need}
+
+- Ein Gerät mit Lautsprecher und Mikrofon. Eingebauter Ton geht, aber mit einer
+  USB-Freisprecheinrichtung, die ihre eigene Echounterdrückung mitbringt, hört
+  sich dein Gegenüber weniger selbst.
+- Eine SIP-Türstation, etwa eine 2N IP Verso, ein DoorBird oder eine Akuvox, und
+  eine Registrierungsstelle, mit der beide sprechen, etwa eine Fritz!Box.
+- Einen Lizenzschlüssel, der die Gegensprechanlage enthält.
+
+### Einrichten {#intercom-setting-it-up}
+
+1. Richte das Gerät in der Fritz!Box als IP-Telefon ein: **Telefonie →
+   Telefoniegeräte → Neues Gerät einrichten → Telefon → LAN/WLAN (IP-Telefon)**.
+   Wähl einen Benutzernamen und ein Kennwort dafür, zum Beispiel
+   `dashboard-kitchen`. Das machst du einmal für jedes Gerät.
+2. Richte auch die Türstation in der Fritz!Box ein, und lass ihre Klingeltaste
+   die Geräte klingeln, die klingeln sollen. Merk dir ihre interne Nummer.
+3. Öffne in Home Assistant auf der Karte des Geräts **Konfigurieren** und wähle
+   **Gegensprechanlage**. Gib die Registrierungsstelle ein (`fritz.box` oder ihre
+   Adresse), Benutzername und Kennwort aus Schritt 1, die Nummer der Türstation
+   aus Schritt 2 und den Türcode.
+4. Schalte **Gegensprechanlage** ein.
+
+Der **Türcode** ist das, was das Gerät während des Gesprächs als Tastentöne an
+die Türstation schickt, um die Tür zu öffnen. Du legst ihn in der Türstation
+fest: bei einer 2N IP Verso zum Beispiel ist es der Code des Schalters, der den
+Türöffner steuert.
+
+Die **Nummer der Türstation** unterscheidet ihre Anrufe von allen anderen. Nur
+ein Anruf von dieser Nummer klingelt als Tür, und nur er bekommt den Türcode.
+Weißt du nicht, welche Nummer die Registrierungsstelle für sie zeigt, klingel an
+der Tür und schau dir das Ereignis **Anruf** des Geräts in Home Assistant an: Es
+zeigt die Nummer, von der der Anruf kam.
+
+### Türkamera {#door-camera}
+
+Trage unter **Konfigurieren → Gegensprechanlage** die RTSP-URL der **Türkamera**
+ein, zum Beispiel `rtsp://kamera:8554/eingang`. Nutze einen lokalen Stream,
+der RTSP über TCP unterstützt. Ein H.264-Stream mit 640 × 360 Pixeln eignet
+sich für den Einstieg. Das Gerät dekodiert das Video in Software und zeigt
+bis zu zehn Bilder pro Sekunde.
+
+Das Kamerabild erscheint, wenn die eingerichtete Türstation anruft, und bleibt
+während des Gesprächs sichtbar. Bei anderen Anrufen bleibt die Kamera aus.
+Der Ton kommt über SIP. Du kannst auch bei einem Kameraausfall antworten und
+die Tür öffnen. Das Gerät versucht während des Anrufs, die Kamera wieder zu
+erreichen, und trennt die Verbindung beim Auflegen.
+
+Lass das Feld leer, um die Adresse beizubehalten. Mit **Türkamera entfernen**
+schaltest du auf reinen Ton zurück. Nutze ein vertrauenswürdiges lokales Netz,
+denn `rtsp://` ist unverschlüsselt.
+
+### Benutzung {#intercom-using-it}
+
+Klingelt es, tipp auf **Annehmen**, um zu sprechen, oder auf **Ablehnen**.
+Während des Gesprächs schickt **Tür öffnen** den Türcode, und **Auflegen**
+beendet es. Home Assistant kann all das auch und löst bei jedem Klingeln ein
+Türklingel-Ereignis aus, für Automationen wie eine Nachricht aufs Handy oder
+Licht im Flur.
+
+Auch andere können das Gerät über die Registrierungsstelle anrufen, etwa von
+einem anderen Telefon an der Fritz!Box. Es klingelt genauso, aber der Bildschirm
+zeigt **Eingehender Anruf**, und **Tür öffnen** gibt es nicht. In Home Assistant
+löst so ein Anruf das Ereignis **Anruf** des Geräts aus statt des
+Türklingel-Ereignisses.
+
+### Anrufen {#intercom-calling-out}
+
+Das Gerät kann auch selbst anrufen, die Türstation oder jede andere Nummer, die
+die Registrierungsstelle kennt, etwa ein anderes Telefon an der Fritz!Box.
+Solange die Gegensprechanlage ruht, zeigt die Leiste eine Taste **📞**. Tipp
+darauf, und die Wähltastatur öffnet sich über dem ganzen Bildschirm: eine
+Tastatur, **📞** zum Anrufen, **✕** zum Schließen und **⌫**, um die letzte Ziffer
+zu löschen. Ein Anruf an eine getippte Nummer ist ein ausgehender Anruf.
+
+Die Kurzwahl ist die Liste der Nummern, die du oft anrufst. Sie steht neben der
+Tastatur, auf einem Bildschirm, der höher als breit ist, darunter. Ein Tipp auf
+einen Eintrag ruft sofort an.
+
+Die Wähltastatur schließt sich von selbst nach 60 Sekunden ohne Tipp und
+sobald ein Anruf beginnt. Ein ausgehender Anruf erscheint dann auf dem
+Klingelbildschirm als die gewählte Nummer, **Wird angerufen…** und **Auflegen**.
+Sobald die Gegenseite annimmt, ist es ein Gespräch wie jedes andere. Ein
+ausgehender Anruf endet von selbst nach 60 Minuten.
+
+Die Kurzwahl richtest du unter **Konfigurieren → Gegensprechanlage** im Feld
+**Kurzwahl** ein, einen Eintrag `Name = Nummer` pro Zeile, zum Beispiel
+`Küche = 612`. Es sind bis zu 20 Einträge möglich. Ein Name hat bis zu 40
+Zeichen. Eine Nummer besteht aus Ziffern, `*` und `#`, optional mit einem `+`
+davor. Ist ein Eintrag falsch, lehnt Home Assistant die ganze Liste ab und sagt,
+welcher. Lass das Feld leer, um die Liste zu löschen.
+
+> [!NOTE] Gib die Registrierungsstelle als Adresse an, wenn dein Netz keinen DNS dafür hat
+> Gibst du die Registrierungsstelle als Namen an, etwa `fritz.box`, muss das
+> Gerät diesen Namen auflösen können. Kann es das nicht, wartet ein ausgehender
+> Anruf mehrere Dutzend Sekunden, bevor er fehlschlägt. Trag stattdessen die
+> IP-Adresse der Registrierungsstelle ein.
+
+Während eines Gesprächs gibt es noch keine Tastatur, du kannst vom Gerät also
+keine Tastentöne senden. Home Assistant sieht einen ausgehenden Anruf als **im
+Gespräch**, ohne die Nummer. Es zählt ihn nicht, löst kein Ereignis dafür aus
+und kann keinen auslösen.
+
+### Gut zu wissen {#intercom-good-to-know}
+
+- Das Mikrofon ist nur während eines Gesprächs an, nie während es klingelt oder
+  ruht.
+- Nur die Registrierungsstelle kann das Gerät anrufen. Ein Anruf von irgendwo
+  sonst im Netz wird abgewiesen, und nichts außerhalb deines Netzes ist dafür
+  erreichbar.
+- Nur die Türstation bekommt den Türcode. Niemand sonst, der das Gerät anruft,
+  kann darüber die Tür öffnen, auch nicht, wenn während seines Anrufs jemand in
+  Home Assistant auf **Tür öffnen** tippt.
+- Kennwort und Türcode bleiben auf dem Gerät. Home Assistant zeigt sie nie
+  wieder an, und ein Werksreset entfernt sie.
 
 ## Bluetooth-Proxy {#bluetooth}
 
