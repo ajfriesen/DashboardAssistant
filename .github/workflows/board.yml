@@ -82,7 +82,7 @@ jobs:
       # system level it is honoured unconditionally, so the pull does not depend
       # on the CI user being a trusted Nix user — an already-pushed toplevel
       # substitutes instead of recompiling.
-      - uses: cachix/install-nix-action@v31
+      - uses: cachix/install-nix-action@v32
         with:
           extra_nix_config: |
             experimental-features = nix-command flakes
@@ -234,7 +234,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: cachix/install-nix-action@v31
+      - uses: cachix/install-nix-action@v32
         with:
           # extra-platforms is harmless for the x86 board and load-bearing for
           # the Pis: nixos-install chroots into the aarch64 system.
