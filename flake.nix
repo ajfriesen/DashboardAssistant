@@ -319,6 +319,7 @@
         };
         screensaver-window = import ./tests/screensaver-window.nix { inherit pkgs version; };
         sendspin = import ./tests/sendspin.nix { inherit pkgs version; };
+        bluetooth-proxy = import ./tests/bluetooth-proxy.nix { inherit pkgs version; };
         audio = import ./tests/audio.nix { inherit pkgs version; };
 
         # da-wakeword on real audio: models load, features match

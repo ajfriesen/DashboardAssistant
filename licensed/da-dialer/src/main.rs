@@ -1,7 +1,7 @@
 // Copyright 2026 Andrej Friesen. All rights reserved.
 // Not covered by the PolyForm Noncommercial license: see licensed/LICENSE.md.
 
-//! The intercom's dialer (docs/adr/0025): a keypad over the whole screen that
+//! The intercom's dialer (docs/adr/0026): a keypad over the whole screen that
 //! places an outgoing call through the intercom agent
 //! (licensed/da-intercom-agent, `dial <number>` on its control socket). Once
 //! the call is placed the ring screen (da-intercom-overlay) shows it, so the

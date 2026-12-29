@@ -64,6 +64,7 @@ var (
 	screenshotFile  = runtimeDir + "/screenshot.jpg"
 	dmiFile         = stateDir + "/dmi.env"          // hardware serial, written by the daemon's root ExecStartPre (DMI is root-only)
 	sendspinFile    = stateDir + "/sendspin"         // persisted on/off for the Sendspin audio player, reapplied to its unit at daemon start
+	bluetoothFile   = stateDir + "/bluetooth"        // persisted on/off for the Bluetooth proxy, reapplied to the adapter at daemon start
 	tlsCertFile     = stateDir + "/tls-cert.pem"     // self-signed cert for the LAN HA API; the integration pins its fingerprint
 	tlsKeyFile      = stateDir + "/tls-key.pem"      // its private key (0600 — nothing else on the device reads this)
 	screensaverFifo = stateDir + "/screensaver.fifo" // daemon writes "start <name>"/"stop"; in-session agent overlays the saver over CDP
@@ -85,7 +86,7 @@ var (
 	// licensed/intercom.nix. Both 0600.
 	intercomFile    = stateDir + "/intercom.json"
 	intercomEnvFile = stateDir + "/intercom.env"
-	// The intercom's quick-dial list (ADR 0025): a JSON array of name and
+	// The intercom's quick-dial list (ADR 0026): a JSON array of name and
 	// number, written for the dialer, which runs as the kiosk user and reads
 	// it through the intercom-control group. 0640.
 	quickDialFile = stateDir + "/quick-dial.json"

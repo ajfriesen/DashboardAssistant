@@ -10,6 +10,7 @@
     ./configimport.nix
     ./seed.nix
     ./sendspin.nix
+    ./bluetooth.nix
     ../../licensed/voice.nix
     ../../licensed/intercom.nix
     ../../licensed/license.nix

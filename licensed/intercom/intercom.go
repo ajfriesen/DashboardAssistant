@@ -36,7 +36,7 @@ var (
 )
 
 // QuickDialEntry is one line of the quick-dial list: a name to show and the
-// number to dial (ADR 0025).
+// number to dial (ADR 0026).
 type QuickDialEntry struct {
 	Name   string `json:"name"`
 	Number string `json:"number"`
@@ -49,7 +49,7 @@ type QuickDialEntry struct {
 // is opened to; a call from anyone else is just a call. Rings and Calls count
 // each kind since the device was set up, so Home Assistant announces each.
 //
-// An outgoing call the device placed (ADR 0025) is reported as in_call from
+// An outgoing call the device placed (ADR 0026) is reported as in_call from
 // the first ring at the far end, with no Caller or Number, and is counted
 // in neither Rings nor Calls.
 type State struct {
@@ -135,7 +135,7 @@ type agentStatus struct {
 	Caller string `json:"caller"`
 	Number string `json:"number"`
 	Ring   bool   `json:"ring"`
-	// Outgoing is a call the device placed (ADR 0025).
+	// Outgoing is a call the device placed (ADR 0026).
 	Outgoing bool `json:"outgoing"`
 }
 
@@ -272,7 +272,7 @@ func (ic *Intercom) Snapshot() State {
 		}
 	}
 	if st.State == "calling" {
-		// Home Assistant never sees "calling" (ADR 0025): an outgoing call is
+		// Home Assistant never sees "calling" (ADR 0026): an outgoing call is
 		// a call in progress.
 		st.State = "in_call"
 	}

@@ -2,7 +2,7 @@
 # Not covered by the PolyForm Noncommercial license: see licensed/LICENSE.md.
 #
 # da-dialer: the intercom's dialer, a keypad on the Sway overlay layer that
-# places an outgoing call (ADR 0025). Rust and GTK4 (ADR 0024).
+# places an outgoing call (ADR 0026). Rust and GTK4 (ADR 0024).
 { callPackage }:
 callPackage ../da-overlay/package.nix {
   pname = "da-dialer";

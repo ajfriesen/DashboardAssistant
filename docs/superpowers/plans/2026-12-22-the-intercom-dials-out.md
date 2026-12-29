@@ -8,7 +8,7 @@
 
 **Tech Stack:** Go (agent, daemon, `licensed/intercom`), Rust with gtk4-rs and gtk4-layer-shell (`da-overlay`), NixOS modules and VM tests, Asterisk as test registrar, Python (Home Assistant integration, pytest).
 
-**Spec:** `docs/adr/0025-the-intercom-dials-out.md`. Read it, ADR 0023 and ADR 0024 before starting. The throwaway prototype is on branch `prototype/dialer` (commits `a15b865`, `cd7c933`): copy from it where a task says so, never merge it.
+**Spec:** `docs/adr/0026-the-intercom-dials-out.md`. Read it, ADR 0023 and ADR 0024 before starting. The throwaway prototype is on branch `prototype/dialer` (commits `a15b865`, `cd7c933`): copy from it where a task says so, never merge it.
 
 ## Global Constraints
 
@@ -37,7 +37,7 @@
 **Files:** none
 
 - [ ] **Step 1:** `git switch feat/intercom && git cherry-pick f42872f ea20773`, which brings the ADR and the `CONTEXT.md` terms. Then copy this plan file from `prototype/dialer`: `git checkout prototype/dialer -- docs/superpowers/plans/2026-12-22-the-intercom-dials-out.md`.
-- [ ] **Step 2:** Commit the plan: `docs: the plan for ADR 0025`.
+- [ ] **Step 2:** Commit the plan: `docs: the plan for ADR 0026`.
 
 ### Task 1: The dev VM's screen sizes and sound card
 
@@ -105,7 +105,7 @@ Copy these from `cd7c933` and `a15b865`, without `vm-dialer-prototype.nix` and i
   - `idle` → `Busy()` is false.
   - `Rings` and `Calls` are unchanged throughout, and no display `on` command was sent.
 - [ ] **Step 2:** Run `cd daemon && go test -run TestIntercomReportsAnOutgoingCall ./...`. Expected: FAIL.
-- [ ] **Step 3: Implement** in `Snapshot()`: `calling` becomes `in_call`, and `agent.Outgoing` blanks `Caller` and `Number`. Extend `Busy()` with `calling`. Update the `State` doc comment to cite ADR 0025.
+- [ ] **Step 3: Implement** in `Snapshot()`: `calling` becomes `in_call`, and `agent.Outgoing` blanks `Caller` and `Number`. Extend `Busy()` with `calling`. Update the `State` doc comment to cite ADR 0026.
 - [ ] **Step 4:** Run `cd daemon && go test ./...` and `cd licensed && go test ./intercom/`. Expected: PASS.
 - [ ] **Step 5:** Commit: `feat(core): Home Assistant sees an outgoing call as in a call, without its number`.
 
@@ -280,7 +280,7 @@ Copy these from `cd7c933` and `a15b865`, without `vm-dialer-prototype.nix` and i
 
 **Files:**
 - Modify: the intercom page in `website/content/` and its twin in `website/content-de/` (find it with `grep -rl -i intercom website/content`). Add a section on calling out: the 📞 button, the keypad and quick dial, setting quick dial under Configure → Intercom, and the 60-minute limit. Keep the heading ids identical across the two languages.
-- Modify: `docs/adr/0025-the-intercom-dials-out.md`: `status: accepted`.
+- Modify: `docs/adr/0026-the-intercom-dials-out.md`: `status: accepted`.
 
 - [ ] **Step 1:** `just website-serve`. Both pages render, and the German one is under `/de/`.
 - [ ] **Step 2:** Commit: `docs: calling out from the intercom, on the website`.

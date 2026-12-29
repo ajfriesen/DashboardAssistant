@@ -28,6 +28,10 @@ _Avoid_: add-on, plugin, service
 **Sendspin**:
 The music player running on a device that lets audio be streamed to it.
 
+**Bluetooth proxy**:
+The app that makes a device one more of Home Assistant's Bluetooth adapters: it passes on the Bluetooth Low Energy advertisements the device hears.
+_Avoid_: BLE proxy, Bluetooth bridge, Bluetooth gateway
+
 **FIRMWARE partition**:
 The small FAT partition every board has, readable from any computer, where the boot files and seed file live.
 _Avoid_: ESP, seed drop zone (in prose)
@@ -81,7 +85,7 @@ Anyone but the door station calling a device through its registrar, such as anot
 _Avoid_: internal call, intercom call, phone call
 
 **Outgoing call**:
-The device calling a number through its registrar, typed on the dialer or picked from quick dial (ADR 0025). Never a ring, whatever the number, so it never gets the door code. Not a _call_ in the sense above, which is someone calling the device.
+The device calling a number through its registrar, typed on the dialer or picked from quick dial (ADR 0026). Never a ring, whatever the number, so it never gets the door code. Not a _call_ in the sense above, which is someone calling the device.
 _Avoid_: phone call, dial-out, outbound call
 
 **Dialer**:

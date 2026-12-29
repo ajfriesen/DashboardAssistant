@@ -449,7 +449,7 @@ func TestIntercomCountsCallsApartFromRings(t *testing.T) {
 	}
 }
 
-// Home Assistant sees an outgoing call (ADR 0025) as a call in progress, with
+// Home Assistant sees an outgoing call (ADR 0026) as a call in progress, with
 // no number, and it is neither a ring nor a call that wakes the screen.
 func TestIntercomReportsAnOutgoingCallAsInACall(t *testing.T) {
 	ic, _, dir := newTestIntercom(t, licensed)

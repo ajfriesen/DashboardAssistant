@@ -21,7 +21,7 @@
 # - stuck: a tap the agent refuses, a line it cannot read, a ring that never
 #   ends and an agent that goes away all take it off the screen; a refused
 #   Open door does not, as the call goes on
-# - the dialer (licensed/da-dialer, docs/adr/0025): its bar button only while
+# - the dialer (licensed/da-dialer, docs/adr/0026): its bar button only while
 #   idle, a number typed on the keypad and a quick-dial entry are dialled, and
 #   it hides when a ring comes, when left alone, and when run again. It logs
 #   where its buttons are, and each tap goes there
