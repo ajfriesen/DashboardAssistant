@@ -20,10 +20,30 @@ pytestmark = pytest.mark.board("rpi4", "rpi5")
 API = "https://localhost:8443/api/ha"
 
 
+#: Written on the first use of the device token; closes pairing (daemon/pairing.go).
+PAIRED = "/var/lib/dashboard-assistant/paired"
+
+
+def reopen_pairing(shell):
+    """Stopped first: the daemon also remembers in memory that it is paired."""
+    shell.run_check("systemctl stop dashboard-assistant-daemon")
+    shell.run_check(f"rm -f {PAIRED}")
+    shell.run_check("systemctl start dashboard-assistant-daemon")
+    shell.run_check(
+        "curl -fsS --retry 30 --retry-delay 1 --retry-all-errors -o /dev/null"
+        " http://localhost:8081/api/ha/identify"
+    )
+
+
 @pytest.fixture
 def auth(shell):
+    """The device token. Using it closes pairing, which test_journey.py needs
+    open later in the run, so a device that was unpaired is left unpaired."""
+    unpaired = shell.run(f"test -e {PAIRED}")[2] != 0
     token = shell.run_check("cat /var/lib/dashboard-assistant/api-token")[0].strip()
-    return f"-H 'Authorization: Bearer {token}'"
+    yield f"-H 'Authorization: Bearer {token}'"
+    if unpaired:
+        reopen_pairing(shell)
 
 
 def proxy(shell, auth, on):
