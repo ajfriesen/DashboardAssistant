@@ -583,7 +583,7 @@ let
     set -u
     url="$1"
     ws=$(${lib.getExe pkgs.curl} -s --max-time 2 http://localhost:9222/json 2>/dev/null \
-      | ${lib.getExe pkgs.jq} -r '[.[] | select(.type=="page")][0].webSocketDebuggerUrl // empty' 2>/dev/null)
+      | ${lib.getExe pkgs.jq} -r '[.[] | select(.type=="page" and (.url | contains("/screensaver/") | not))][0].webSocketDebuggerUrl // empty' 2>/dev/null)
     if [ -z "$ws" ]; then exit 0; fi
     # "reload" (from the daemon's Pages.Reload) loads the current page again;
     # page URLs are always http(s), so it can never be one.
@@ -661,7 +661,7 @@ let
     pct="''${1:-}"
     case "$pct" in ""|*[!0-9]*) exit 0 ;; esac
     ws=$(${lib.getExe pkgs.curl} -s --max-time 2 http://localhost:9222/json 2>/dev/null \
-      | ${lib.getExe pkgs.jq} -r '[.[] | select(.type=="page")][0].webSocketDebuggerUrl // empty' 2>/dev/null)
+      | ${lib.getExe pkgs.jq} -r '[.[] | select(.type=="page" and (.url | contains("/screensaver/") | not))][0].webSocketDebuggerUrl // empty' 2>/dev/null)
     if [ -z "$ws" ]; then exit 1; fi
     ${lib.getExe pkgs.jq} -cn --arg e "window.postMessage({type:'dashboard-assistant-zoom',percent:$pct},'*')" \
       '{id:1,method:"Runtime.evaluate",params:{expression:$e}}' \
@@ -723,7 +723,7 @@ let
     dark=false
     [ "$mode" = dark ] && dark=true
     ws=$(${lib.getExe pkgs.curl} -s --max-time 2 http://localhost:9222/json 2>/dev/null \
-      | ${lib.getExe pkgs.jq} -r '[.[] | select(.type=="page")][0].webSocketDebuggerUrl // empty' 2>/dev/null)
+      | ${lib.getExe pkgs.jq} -r '[.[] | select(.type=="page" and (.url | contains("/screensaver/") | not))][0].webSocketDebuggerUrl // empty' 2>/dev/null)
     if [ -z "$ws" ]; then exit 1; fi
     expr="(function(){var el=document.querySelector('home-assistant');if(!el||!el.hass)return 'wait';if(el.hass.themes&&el.hass.themes.darkMode===$dark)return 'ok';el.dispatchEvent(new CustomEvent('settheme',{detail:{dark:$dark},bubbles:true,composed:true}));return 'ok';})()"
     val=$(${lib.getExe pkgs.jq} -cn --arg e "$expr" \
@@ -873,62 +873,61 @@ let
     done
   '';
 
-  # Show or hide a screen saver over the live page via Chromium's loopback CDP
-  # port. The saver's HTML comes from the daemon (/screensaver/<name>) and is laid
-  # over the page as a srcdoc iframe in a fixed full-screen div: an overlay, not a
-  # navigation, so the dashboard underneath stays loaded and waking is instant.
-  # srcdoc, not src, because the page fetches nothing: an HA page embedding
-  # localhost would trip Chromium's local-network-access checks.
+  # The screen saver is its own window (docs/adr/0022): an app window of the
+  # running kiosk browser, opened by `chromium --app=<saver page>`, which hands
+  # the URL to the browser already running and exits. Sway assigns the window to
+  # a workspace of its own (see swayConfig), so the dashboard on workspace 1 is
+  # never touched: switching back shows it as it was, not reloaded.
   #
-  # The div swallows the waking tap (so it doesn't press whatever is underneath)
-  # and fades itself out; the same tap reaches the daemon over libinput, which
-  # sends "stop" to bring the bar back. Removal is idempotent for that reason.
+  # The window is only opened into a running kiosk browser: with none running,
+  # `chromium --app` would start a bare browser of its own. Once the window is
+  # there, a moment for its first paint, then the switch to its workspace.
   #
-  # "ensure" re-shows the saver on a page that lost it — any reload or navigation
-  # wipes the overlay, and on the HA login screen the token injector reloads every
-  # few seconds. A tap marks the document dismissed, so "ensure" never undoes a
-  # wake in the gap before the daemon's "stop" arrives; a fresh document has no
-  # mark, so a reload does get the saver back.
-  #
-  # A fixed overlay does not cover the page's own scrollbar, so the root's
-  # overflow is set to hidden while the saver is up and the page's previous value
-  # restored when it goes (kept in a data attribute, so a re-start doesn't lose it).
-  #
-  # Chromium also lists its own UI (chrome://omnibox-popup…) as "page" targets,
-  # so those are skipped: an overlay injected there would never be seen.
-  cdpScreensaver = pkgs.writeShellScript "ha-kiosk-screensaver" ''
+  # Touches on the saver land in its page (daemon/web/screensaver.js), which
+  # pages through photos on a swipe and asks the daemon to stop on a tap or a
+  # swipe up from the bottom edge.
+  saverWorkspace = "screensaver";
+  saverAppIds = "__screensaver_"; # app_id chrome-localhost__screensaver_<name>-Default
+  saverWindow = pkgs.writeShellScript "ha-kiosk-saver-window" ''
     set -u
-    ws=$(${lib.getExe pkgs.curl} -s --max-time 2 http://localhost:9222/json 2>/dev/null \
-      | ${lib.getExe pkgs.jq} -r '[.[] | select(.type=="page" and (.url | test("^(chrome|devtools)") | not))][0].webSocketDebuggerUrl // empty' 2>/dev/null)
-    if [ -z "$ws" ]; then exit 1; fi
-    hide="(function(){window.__daDismissed=1;var o=document.getElementById('da-screensaver');if(o&&!o.dataset.closing){o.dataset.closing=1;o.style.opacity='0';setTimeout(function(){o.remove();var r=document.documentElement;if('daOverflow' in r.dataset){r.style.overflow=r.dataset.daOverflow;delete r.dataset.daOverflow}},400)}})()"
+    present() {
+      ${pkgs.sway}/bin/swaymsg -t get_tree 2>/dev/null \
+        | ${lib.getExe pkgs.jq} -e '[.. | objects | select((.app_id? // "") | contains("${saverAppIds}"))] | length > 0' >/dev/null
+    }
+    kill_saver() {
+      present && ${pkgs.sway}/bin/swaymsg '[app_id="${saverAppIds}"] kill' >/dev/null 2>&1
+    }
     case "''${1:-}" in
-      start | ensure)
-        html=$(${lib.getExe pkgs.curl} -sf --max-time 2 "${daemonBase}/screensaver/''${2:-}") || exit 1
-        htmljson=$(printf '%s' "$html" | ${lib.getExe pkgs.jq} -Rs .)
-        show="function(h){window.__daDismissed=0;var o=document.getElementById('da-screensaver');if(o)o.remove();o=document.createElement('div');o.id='da-screensaver';o.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#000;opacity:0;transition:opacity .4s';var f=document.createElement('iframe');f.srcdoc=h;f.style.cssText='border:0;width:100%;height:100%;display:block;pointer-events:none';o.appendChild(f);var hide=function(e){e.preventDefault();e.stopPropagation();$hide};['pointerdown','touchstart','mousedown','click'].forEach(function(t){o.addEventListener(t,hide,{capture:true,passive:false})});var r=document.documentElement;if(!('daOverflow' in r.dataset))r.dataset.daOverflow=r.style.overflow;r.style.overflow='hidden';r.appendChild(o);requestAnimationFrame(function(){o.style.opacity='1'})}"
-        if [ "$1" = start ]; then
-          expr="($show)($htmljson)"
-        else
-          expr="if(!document.getElementById('da-screensaver')&&!window.__daDismissed)($show)($htmljson)"
-        fi
+      open)
+        # Another saver, say: the old window goes, the screen stays on its
+        # workspace until the new one is there.
+        kill_saver
+        ${lib.getExe pkgs.curl} -sf --max-time 2 http://localhost:9222/json/version >/dev/null || exit 1
+        ${lib.getExe pkgs.chromium} --ozone-platform=wayland \
+          --app="${daemonBase}/screensaver/''${2:-}" >/dev/null 2>&1 &
+        for _ in $(${pkgs.coreutils}/bin/seq 50); do
+          present && break
+          ${pkgs.coreutils}/bin/sleep 0.1
+        done
+        present || exit 1
+        ${pkgs.coreutils}/bin/sleep 0.3
+        ${pkgs.sway}/bin/swaymsg workspace ${saverWorkspace} >/dev/null
         ;;
-      stop) expr="$hide" ;;
-      *) exit 0 ;;
+      ensure) present || exec "$0" open "''${2:-}" ;;
+      close)
+        kill_saver
+        ${pkgs.sway}/bin/swaymsg workspace 1 >/dev/null 2>&1 || true
+        ;;
     esac
-    ${lib.getExe pkgs.jq} -cn --arg e "$expr" \
-      '{id:1,method:"Runtime.evaluate",params:{expression:$e}}' \
-      | ${pkgs.coreutils}/bin/timeout 5 ${pkgs.websocat}/bin/websocat "$ws" >/dev/null 2>&1 || true
   '';
 
   # Screen saver agent: the daemon writes "start <name>" / "stop" to the screen
   # saver FIFO and this in-session loop applies it, hiding the bottom bar while a
-  # saver is up (the overlay lives inside Chromium and can't cover the bar) and
-  # bringing it back after. While a saver is up, a background loop re-shows it
-  # every 2s if a reload took it away (see "ensure" above), so it holds over the
-  # HA login screen too. A session start means no overlay, so it reports that to
-  # the daemon first. De-orphaned and held open read-write exactly like the other
-  # agents (the pgrep also catches a previous session's ensure loop).
+  # saver is up and bringing it back after. While a saver is up, a background
+  # loop opens its window again every 2s if it went away (the kiosk browser
+  # relaunched, say). A session start means no saver, so it reports that to the
+  # daemon first. De-orphaned and held open read-write exactly like the other
+  # agents (the pgrep also catches a previous session's loop).
   screensaverAgent = pkgs.writeShellScript "ha-screensaver-agent" ''
     for pid in $(${pkgs.procps}/bin/pgrep -f ha-screensaver-agent); do
       [ "$pid" = "$$" ] || kill "$pid" 2>/dev/null || true
@@ -942,18 +941,18 @@ let
       keep=""
       case "$cmd" in
         start)
-          ${cdpScreensaver} start "$arg" >/dev/null 2>&1 || true
           old=$(${pkgs.coreutils}/bin/cat "$pidfile" 2>/dev/null)
           [ -n "$old" ] && kill "$old" 2>/dev/null || true
+          ${saverWindow} open "$arg" || true
           (
             while ${pkgs.coreutils}/bin/sleep 2; do
-              ${cdpScreensaver} ensure "$arg" >/dev/null 2>&1 || true
+              ${saverWindow} ensure "$arg" || true
             done
           ) &
           keep=$!
           ;;
         stop)
-          ${cdpScreensaver} stop >/dev/null 2>&1 || true
+          ${saverWindow} close
           ${waybarStart} >/dev/null 2>&1 &
           ;;
       esac
@@ -1591,6 +1590,11 @@ let
     # "chrome-<url>-Default", so match "chrom" broadly. This catches the
     # fullscreen-at-map case; the watcher below catches later requests.
     for_window [app_id="chrom"] fullscreen disable, border none
+
+    # The screen saver is an app window of the same browser, on a workspace of
+    # its own so it covers the whole screen and leaves the dashboard as it is
+    # (see saverWindow, docs/adr/0022).
+    assign [app_id="${saverAppIds}"] workspace ${saverWorkspace}
 
     # Belt-and-suspenders: some Chromium/HA fullscreen requests arrive *after*
     # the window maps, which for_window can't catch — so watch window events and

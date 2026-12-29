@@ -1,0 +1,78 @@
+<!doctype html>
+<!-- Copyright 2026 Andrej Friesen. All rights reserved.
+     Not covered by the PolyForm Noncommercial license: see licensed/LICENSE.md.
+
+     Immich screen saver: a photo from Immich every 30 seconds, crossfaded.
+     A swipe left or right goes to the next or the previous photo at once
+     (/screensaver.js sends saver-next / saver-previous). The photos come from
+     the daemon (/api/screensaver/immich/photo), which holds the API key; this
+     page never sees it. Shown in a window of its own (ADR 0022). -->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  img {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: contain; opacity: 0; transition: opacity 1.2s ease;
+  }
+  img.shown { opacity: 1; }
+  #note {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    max-width: 80vw; text-align: center;
+    color: #e8ecf2; opacity: 0.7;
+    font: 300 min(4vmin, 3.2vw)/1.4 system-ui, sans-serif;
+  }
+</style>
+<script src="/i18n.js"></script>
+<script src="/screensaver.js"></script>
+</head>
+<body>
+<img id="a" alt=""><img id="b" alt="">
+<div id="note" hidden></div>
+<script>
+  const EVERY = 30000;
+  const layers = [document.getElementById("a"), document.getElementById("b")];
+  const note = document.getElementById("note");
+  let front = 0, timer = null, loading = false, shownAny = false;
+  const WHY = {
+    403: () => t("immich.unlicensed"),
+    409: () => t("immich.not_configured"),
+    other: () => t("immich.unreachable"),
+  };
+
+  async function show(dir) {
+    if (loading) return;
+    loading = true;
+    clearTimeout(timer);
+    try {
+      const r = await fetch("/api/screensaver/immich/photo?dir=" + dir, { cache: "no-store" });
+      if (!r.ok) throw r.status;
+      const url = URL.createObjectURL(await r.blob());
+      const back = layers[1 - front];
+      await new Promise((ok, fail) => { back.onload = ok; back.onerror = fail; back.src = url; });
+      const old = layers[front].src;
+      back.classList.add("shown");
+      layers[front].classList.remove("shown");
+      front = 1 - front;
+      if (old) setTimeout(() => URL.revokeObjectURL(old), 1500);
+      shownAny = true;
+      note.hidden = true;
+    } catch (status) {
+      // Keep the last photo if there is one; say why only on an empty screen.
+      if (!shownAny) {
+        note.textContent = (WHY[status] || WHY.other)();
+        note.hidden = false;
+      }
+    } finally {
+      loading = false;
+      timer = setTimeout(() => show("next"), EVERY);
+    }
+  }
+
+  addEventListener("saver-next", () => show("next"));
+  addEventListener("saver-previous", () => show("previous"));
+  show("next");
+</script>
+</body>
+</html>

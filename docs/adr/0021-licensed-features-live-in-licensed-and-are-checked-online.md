@@ -15,6 +15,7 @@ A separate license only protects the code it covers. If only the check were in `
 - `licensed/license/`: the license check (Go).
 - `licensed/voice/`: the voice assistant's state, switch and tunnel end (Go, used by the daemon).
 - `licensed/da-voice-agent/`, `licensed/da-wakeword/`, `licensed/da-voice-overlay/`: the agent, the wake word detector and the overlay.
+- `licensed/immich/`: the Immich screen saver, its client and its page (license feature `immich`, [0022](0022-the-screen-saver-is-its-own-browser-window.md)).
 - `licensed/voice.nix`, `licensed/license.nix`: the NixOS modules.
 
 The daemon (`daemon/`, PolyForm) imports `licensed/` as a Go module through a `replace` in `daemon/go.mod`. The daemon's `voice.go` and `license.go` only wire the two to the device API. The Nix build copies `licensed/` into the vendor directory at build time, so the daemon's `vendorHash` only changes when go.mod does or a new licensed package is imported, not with every change to `licensed/`.
