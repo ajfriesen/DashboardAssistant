@@ -406,9 +406,8 @@ func TestIntercomFollowsTheAgentAndCountsRings(t *testing.T) {
 	waitFor(t, "a second ring", func() bool { return ic.Snapshot().Rings == 2 })
 
 	// The count survives a restart, so Home Assistant never sees it go back.
-	if got := NewIntercom(licensed).Snapshot().Rings; got != 2 {
-		t.Fatalf("rings after a restart: %d", got)
-	}
+	// The watch keeps it just after it counts it, so wait for the file.
+	waitFor(t, "the second ring to be kept", func() bool { return NewIntercom(licensed).Snapshot().Rings == 2 })
 }
 
 // A call from anyone but the door station is counted apart from the rings,
